@@ -64,10 +64,11 @@ class MainActivity : ComponentActivity() {
  * read when the shelves are put together.
  */
 class Extras(cachedBoxes: Map<String, BoxScan>, cachedShots: Map<String, List<java.io.File>>,
-             cachedPosters: Map<String, java.io.File> = emptyMap()) {
+             cachedPosters: Map<String, java.io.File> = emptyMap(), cachedPosterPicks: Map<String, String> = emptyMap()) {
     val art = ConcurrentHashMap<String, Art>()
     val posters = ConcurrentHashMap(cachedPosters)   // btttr.cc posters on the TV, by IMDb id
     val boxes = ConcurrentHashMap(cachedBoxes)
+    val posterPicks = ConcurrentHashMap(cachedPosterPicks)   // TMDB posters picked in the review app, by title key
     val shots = ConcurrentHashMap(cachedShots)
     val picking: MutableSet<String> = ConcurrentHashMap.newKeySet()
     val pending = AtomicBoolean(false)
@@ -76,21 +77,24 @@ class Extras(cachedBoxes: Map<String, BoxScan>, cachedShots: Map<String, List<ja
     fun dress(t: Title, artRepo: ArtRepo, posterColors: PosterColors): Title {
         val a = t.withArt(art[t.key] ?: artRepo.cached(t))
             .let { a -> if (a.adult) a else a.copy(box = boxes[a.key] ?: a.tmdbId?.takeIf { a.tmdbType == "movie" }?.let { boxes["tmdb:$it"] }) }
-        // no real box: the btttr.cc poster when there is one, TMDB's otherwise
-        val p = if (a.box == null && !a.adult) a.art?.imdbId?.let { posters[it] } else null
-        val poster = p?.let(::posterUri) ?: a.poster
+        // no real box: the TMDB poster picked in the review app, else btttr.cc's when there is one, else TMDB's
+        val picked = if (a.box == null && !a.adult) pickedPoster(a) else null
+        val p = if (picked == null && a.box == null && !a.adult) a.art?.imdbId?.let { posters[it] } else null
+        val poster = picked ?: p?.let(::posterUri) ?: a.poster
         return a.copy(
             poster = poster,
-            posterFrom = if (p != null) "btttr.cc" else "TMDB",
+            posterFrom = if (picked == null && p != null) "btttr.cc" else "TMDB",
             shots = shots[a.key] ?: a.tmdbId?.let { shots["tmdb:$it"] } ?: emptyList(),
             // colours for a made-up spine and back: from the real box front when there is one, else the poster
             colors = a.box?.front?.let { f -> posterColors.cached(posterColors.keyOf(f)) } ?: poster?.let { posterColors.cached(it) },
         )
     }
 
-    /** IMDb ids of the movies that have no real box yet, for btttr.cc posters. */
+    private fun pickedPoster(t: Title): String? = posterPicks[t.key] ?: t.tmdbId?.let { posterPicks["tmdb:$it"] }
+
+    /** IMDb ids of the movies that have no real box yet (and no poster picked), for btttr.cc posters. */
     fun wantsPoster(titles: List<Title>, artRepo: ArtRepo): List<String> = titles.mapNotNull { t ->
-        if (t.adult || boxes[t.key] != null || t.tmdbId?.let { boxes["tmdb:$it"] } != null) null
+        if (t.adult || boxes[t.key] != null || t.tmdbId?.let { boxes["tmdb:$it"] } != null || pickedPoster(t) != null) null
         else (art[t.key] ?: artRepo.cached(t))?.imdbId
     }
 
@@ -122,7 +126,7 @@ fun App(repo: Repo, artRepo: ArtRepo, boxRepo: BoxArtRepo, posterRepo: PosterRep
     var raw by remember { mutableStateOf<Catalog?>(null) }
     // What arrives while the store loads (TMDB info, real box scans, tape screenshots, box colours) is collected here,
     // and the shelves are refreshed from it every so often instead of once for every single movie.
-    val extras = remember { Extras(boxRepo.cached(), boxRepo.cachedShots(), posterRepo.cached()) }
+    val extras = remember { Extras(boxRepo.cached(), boxRepo.cachedShots(), posterRepo.cached(), boxRepo.posterPicks()) }
     var version by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val changed: () -> Unit = remember {
@@ -197,6 +201,12 @@ fun App(repo: Repo, artRepo: ArtRepo, boxRepo: BoxArtRepo, posterRepo: PosterRep
                 if (posterColors.colorsFor(b.front) != null) changed()
             }
         } }
+        // posters picked in the review app (the list just came in with the boxes)
+        val picks = boxRepo.posterPicks()
+        if (picks != extras.posterPicks.toMap()) {
+            extras.posterPicks.clear(); extras.posterPicks.putAll(picks); changed()
+        }
+        picks.values.forEach { pickColors(it, it) }
         runCatching { boxRepo.refreshShots(keys) { k, f -> if (extras.shots.put(k, f) != f) changed() } }
         // only once the real boxes are in, so movies that have one never ask btttr.cc
         fetchPosters(c)

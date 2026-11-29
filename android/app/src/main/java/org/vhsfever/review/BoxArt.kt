@@ -164,6 +164,11 @@ class BoxArtRepo(private val token: String) {
                 .put("top", cut.top.toDouble()).put("bottom", cut.bottom.toDouble())))
     }
 
+    /** Sets (or with null, removes) the TMDB poster a movie shows when it has no real box. */
+    fun savePoster(key: String, path: String?) = change(key, "Poster pick from phone") { e ->
+        if (path == null) e.remove("poster") else e.put("poster", JSONObject().put("path", path))
+    }
+
     /** Changes one movie's entry in choices.json, merged into whatever it holds now. */
     private fun change(key: String, message: String, edit: (JSONObject) -> Unit) {
         repeat(3) { attempt ->
@@ -189,7 +194,12 @@ class BoxArtRepo(private val token: String) {
             val s = sha("choices.json")
             val now = (if (s != null) read("choices.json") else null)?.let { JSONObject(it) } ?: JSONObject()
             val titles = now.optJSONObject("titles") ?: JSONObject().also { now.put("titles", it) }
-            if (pick == null) titles.remove(key)
+            val poster = titles.optJSONObject(key)?.optJSONObject("poster")
+            if (pick == null) {
+                // back to the bot's box; a poster Brian picked stays picked
+                if (poster != null) titles.put(key, JSONObject().put("poster", poster).put("at", Instant.now().toString()))
+                else titles.remove(key)
+            }
             else titles.put(key, JSONObject().put("pick", pick).put("at", Instant.now().toString())
                 .apply {
                     val before = titles.optJSONObject(key)
@@ -200,6 +210,7 @@ class BoxArtRepo(private val token: String) {
                     else before?.optJSONObject("adjust")?.let { put("adjust", it) }
                     before?.optJSONObject("back")?.let { put("back", it) }
                     before?.optJSONObject("spine")?.let { put("spine", it) }
+                    poster?.let { put("poster", it) }
                 })
             now.put("about", "Box art picked in the review app. \"none\" = show the TMDB poster.")
             val body = JSONObject().put("message", "Box art pick from phone").put("branch", "main")
@@ -216,6 +227,37 @@ private class NoAccess : Exception("no access to the box art repository")
 /** Box art screen state: what the bot found, what's on the TV now, and Brian's picks. */
 class BoxArtModel(private val scope: CoroutineScope, private val token: () -> String) {
     var titles by mutableStateOf<List<ArtTitle>>(emptyList()); private set
+    /** TMDB posters Brian picked: title key → TMDB picture path ("/abc.jpg"). */
+    var posterPicks by mutableStateOf<Map<String, String>>(emptyMap()); private set
+    /** Every English (or wordless) TMDB poster of a movie, looked up when its box screen opens. */
+    var tmdbPosters by mutableStateOf<Map<String, List<Tmdb.Poster>>>(emptyMap()); private set
+    var postersNote by mutableStateOf<Map<String, String>>(emptyMap()); private set
+
+    fun loadPosters(t: ArtTitle) {
+        val id = t.tmdb ?: return
+        if (t.key in tmdbPosters || !Tmdb.available) return
+        postersNote = postersNote + (t.key to "Loading TMDB posters…")
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { Tmdb.posters(id) } }
+            r.onSuccess { tmdbPosters = tmdbPosters + (t.key to it)
+                postersNote = postersNote + (t.key to if (it.isEmpty()) "TMDB has no English posters for this one." else "") }
+                .onFailure { postersNote = postersNote + (t.key to "Couldn't load TMDB posters: ${it.message}") }
+        }
+    }
+
+    /** Pick the TMDB poster a movie shows when it has no real box (null goes back to the usual poster). */
+    fun setPoster(key: String, path: String?) {
+        val before = posterPicks
+        posterPicks = if (path == null) posterPicks - key else posterPicks + (key to path)
+        status = "Saving…"
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { BoxArtRepo(token()).savePoster(key, path) } }
+            status = r.fold({ if (path == null) "Back to the usual poster. The TV shows it after its next refresh, in a few minutes."
+                else "Poster saved. The TV shows it after its next refresh, in a few minutes." },
+                { posterPicks = before; "Couldn't save: ${it.message}" })
+        }
+    }
+
     /** Brian's picks: title key → candidate id, or "none" for the TMDB poster. */
     var picks by mutableStateOf<Map<String, String>>(emptyMap()); private set
     /** What each movie shows on the TV right now (candidate id). */
@@ -313,6 +355,7 @@ class BoxArtModel(private val scope: CoroutineScope, private val token: () -> St
                 val foundKeys = found.map { it.key }.toSet()
                 titles = found + tvBoxes.filterKeys { it !in foundKeys }.values.map { it.first }
                 picks = choices?.let { parsePicks(it) } ?: emptyMap()
+                posterPicks = choices?.let { parsePosterPicks(it) } ?: emptyMap()
                 custom = choices?.let { parseCustom(it) } ?: emptyMap()
                 adjusts = choices?.let { parseAdjusts(it) } ?: emptyMap()
                 backs = choices?.let { parseBacks(it) } ?: emptyMap()
@@ -446,6 +489,12 @@ class BoxArtModel(private val scope: CoroutineScope, private val token: () -> St
                 c.optString("kind", "unknown"), c.optInt("score"), c.optJSONArray("why").strings(), label, link,
                 c.optStringOrNull("back_url") != null, item = c.optStringOrNull("item"),
                 itemTitle = c.optStringOrNull("item_title"), folds = foldsOf(c.optJSONObject("folds")))
+        }
+
+        fun parsePosterPicks(text: String): Map<String, String> {
+            val o = JSONObject(text).optJSONObject("titles") ?: return emptyMap()
+            return o.keys().asSequence().mapNotNull { k ->
+                o.optJSONObject(k)?.optJSONObject("poster")?.optStringOrNull("path")?.let { k to it } }.toMap()
         }
 
         fun parsePicks(text: String): Map<String, String> {

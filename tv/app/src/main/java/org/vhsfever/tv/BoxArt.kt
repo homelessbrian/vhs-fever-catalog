@@ -78,6 +78,13 @@ class BoxArtRepo(private val ctx: Context) {
         if (o.outWidth > 0 && o.outHeight > 0) o.outWidth.toFloat() / o.outHeight else VHS_ASPECT
     }.getOrDefault(VHS_ASPECT)
 
+    /** TMDB posters picked in the review app for movies with no real box: title key → picture address. */
+    fun posterPicks(): Map<String, String> = runCatching {
+        val o = JSONObject(indexFile.readText()).optJSONObject("posters") ?: return@runCatching emptyMap<String, String>()
+        o.keys().asSequence().associateWith { o.optString(it) }
+            .filterValues { it.startsWith("https://image.tmdb.org/t/p/") && !it.contains("..") }
+    }.getOrDefault(emptyMap())
+
     /** Boxes already on the TV, by TMDB id. */
     fun cached(): Map<String, BoxScan> = runCatching {
         parse(indexFile.readText()).mapNotNull { (id, e) -> scan(e)?.let { id to it } }.toMap()

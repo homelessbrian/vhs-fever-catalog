@@ -132,8 +132,9 @@ fun BoxArtPickScreen(m: AppModel, key: String) {
     val picked = b.picks[key]
     val onTv = b.onTv[key]
     var big by remember { mutableStateOf<ArtCandidate?>(null) }
+    var bigPoster by remember { mutableStateOf<Tmdb.Poster?>(null) }
     var query by remember(key) { mutableStateOf(t.name) }
-    LaunchedEffect(key) { b.clearSearch(); b.loadInfo(t) }
+    LaunchedEffect(key) { b.clearSearch(); b.loadInfo(t); b.loadPosters(t) }
     val listed = b.candidatesOf(t)
     val uri = LocalUriHandler.current
     Column(Modifier.fillMaxSize()) {
@@ -182,6 +183,10 @@ fun BoxArtPickScreen(m: AppModel, key: String) {
             if (picked != null) item(span = { GridItemSpan(2) }) {
                 TextButton(onClick = { b.pick(key, null) }) { Text("Let the bot choose again", color = C.gold) }
             }
+            // which TMDB poster goes on the VHS sleeve when there's no real box
+            if (t.tmdb != null) item(span = { GridItemSpan(2) }) {
+                PosterPicker(m, t, showsPoster = picked == "none" || b.shown(t) == null) { big = null; bigPoster = it }
+            }
             // look for a box yourself: any words, or paste an Archive link or item id
             item(span = { GridItemSpan(2) }) {
                 Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -203,6 +208,22 @@ fun BoxArtPickScreen(m: AppModel, key: String) {
                     isSpine = b.spines[key]?.first?.id == c.id,
                     onPick = { b.pick(key, c.id, c) }, onLook = { big = c },
                     onBack = { b.setBack(key, if (b.backs[key]?.id == c.id) null else c) })
+            }
+        }
+    }
+    bigPoster?.let { p ->
+        Dialog(onDismissRequest = { bigPoster = null }) {
+            Column(Modifier.clip(RoundedCornerShape(12.dp)).background(C.panel).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AsyncImage(model = p.big, contentDescription = null, contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxWidth().height(460.dp))
+                Text(posterLabel(p), color = C.muted, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (b.posterPicks[key] == p.path) TextButton(onClick = { b.setPoster(key, null); bigPoster = null }) {
+                        Text("Go back to the usual poster", color = C.gold) }
+                    else TextButton(onClick = { b.setPoster(key, p.path); bigPoster = null }) { Text("Use this poster", color = C.gold) }
+                    TextButton(onClick = { bigPoster = null }) { Text("Close", color = C.muted) }
+                }
             }
         }
     }
@@ -237,6 +258,61 @@ fun BoxArtPickScreen(m: AppModel, key: String) {
         }
     }
 }
+
+/** The movie's TMDB posters to choose from; the picked one goes on the VHS sleeve whenever there's no real box. */
+@Composable
+private fun PosterPicker(m: AppModel, t: ArtTitle, showsPoster: Boolean, onLook: (Tmdb.Poster) -> Unit) {
+    val b = m.boxArt
+    val list = b.tmdbPosters[t.key].orEmpty()
+    val mine = b.posterPicks[t.key]
+    Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionLabel("Poster for the VHS sleeve")
+        Text(if (showsPoster) "This movie shows a poster on a VHS sleeve. Tap one to use it; tap the picture to see it bigger."
+            else "Only used if this movie has no real box (or you pick \"No box: use the poster\"). Tap one to use it.",
+            color = C.muted, fontSize = 12.sp)
+        b.postersNote[t.key]?.takeIf { it.isNotEmpty() }?.let { Text(it, color = C.muted, fontSize = 12.sp) }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // the poster the TV picks by itself: btttr.cc's, or TMDB's main one
+            PosterTile(chosen = mine == null, onPick = { if (mine != null) b.setPoster(t.key, null) }) {
+                Box(Modifier.fillMaxSize().background(C.panel2), contentAlignment = Alignment.Center) {
+                    Text("Usual\nposter", color = C.muted, fontSize = 13.sp)
+                }
+            }
+            if (mine != null && list.none { it.path == mine }) PosterTile(chosen = true, onPick = {}) {
+                AsyncImage(model = "https://image.tmdb.org/t/p/w342$mine", contentDescription = null,
+                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
+            list.forEach { p ->
+                PosterTile(chosen = mine == p.path, onPick = { if (mine != p.path) b.setPoster(t.key, p.path) },
+                    tag = if (p.language == null) "NO WORDS" else null) {
+                    AsyncImage(model = p.thumb, contentDescription = null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().clickable { onLook(p) })
+                }
+            }
+        }
+        if (list.isNotEmpty()) Text("${list.size} posters on TMDB", color = C.muted, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun PosterTile(chosen: Boolean, onPick: () -> Unit, tag: String? = null, picture: @Composable () -> Unit) {
+    Column(Modifier.size(width = 112.dp, height = 196.dp).clip(RoundedCornerShape(10.dp)).background(C.panel)
+        .border(if (chosen) 3.dp else 1.dp, if (chosen) C.gold else C.line, RoundedCornerShape(10.dp))
+        .clickable(onClick = onPick).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)).background(Color.Black)) {
+            picture()
+            tag?.let { Box(Modifier.padding(4.dp)) { Tag(it, C.panel2, C.muted) } }
+        }
+        Text(if (chosen) "Using this" else "Use this", color = if (chosen) C.gold else C.text, fontSize = 12.sp,
+            fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal)
+    }
+}
+
+private fun posterLabel(p: Tmdb.Poster) = listOfNotNull(
+    if (p.language == null) "No words" else "English",
+    if (p.width > 0) "${p.width}×${p.height}" else null,
+    if (p.votes > 0) "liked ${"%.1f".format(p.rating)} by ${p.votes}" else null,
+).joinToString(" · ")
 
 @Composable
 private fun ArtCard(c: ArtCandidate, chosen: Boolean, bot: Boolean, onTv: Boolean, onPick: () -> Unit, onLook: () -> Unit,

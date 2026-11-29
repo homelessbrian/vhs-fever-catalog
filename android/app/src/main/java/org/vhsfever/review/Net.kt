@@ -98,6 +98,23 @@ object Tmdb {
             tooNew = ceiling != null && y?.toIntOrNull()?.let { it > ceiling } == true, genres = genres)
     }
 
+    /** One TMDB poster: its picture path ("/abc.jpg"), language (null = no words) and how well liked it is. */
+    data class Poster(val path: String, val language: String?, val votes: Int, val rating: Double, val width: Int, val height: Int) {
+        val thumb get() = "https://image.tmdb.org/t/p/w342$path"
+        val big get() = "https://image.tmdb.org/t/p/w780$path"
+    }
+
+    /** Every English or wordless poster TMDB has for a movie, English first, best liked first. */
+    fun posters(id: Int): List<Poster> {
+        val o = JSONObject(Http.request("$API/movie/$id/images?include_image_language=en,null", headers = auth))
+        return o.optJSONArray("posters").objects().mapNotNull { p ->
+            val path = p.optStringOrNull("file_path") ?: return@mapNotNull null
+            Poster(path, p.optStringOrNull("iso_639_1"), p.optInt("vote_count"), p.optDouble("vote_average", 0.0),
+                p.optInt("width"), p.optInt("height"))
+        }.distinctBy { it.path }
+            .sortedWith(compareBy<Poster> { it.language != "en" }.thenByDescending { it.rating }.thenByDescending { it.votes })
+    }
+
     /** What the box art screen shows about a movie, to tell versions apart (cartoon or live action, which year). */
     data class Summary(val title: String, val year: String?, val poster: String?, val overview: String?, val runtime: Int?,
                        val director: String?, val cast: List<String>, val genres: List<String>, val imdbId: String?)
