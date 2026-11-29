@@ -65,6 +65,8 @@ class PlayerActivity : ComponentActivity() {
     private var index = 0
     private val problems = mutableListOf<String>()
     private var videoCheckDone = false
+    /** Whether this file's sound track has been checked for English yet. */
+    private var audioCheckDone = false
     private var audioRefs = listOf<Pair<Tracks.Group, Int>>()
     private var subRefs = listOf<Pair<Tracks.Group, Int>>()
     /** A key whose press we used (e.g. to bring up the deck), so its release doesn't also press a button. */
@@ -96,6 +98,10 @@ class PlayerActivity : ComponentActivity() {
             .setRenderersFactory(DefaultRenderersFactory(this).setEnableDecoderFallback(true)
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER))
             .setMediaSourceFactory(DefaultMediaSourceFactory(http))
+            .build()
+        // English sound first, even when it isn't the file's first track (e.g. a dubbed tape with the original second)
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setPreferredAudioLanguages("en")
             .build()
 
         // The picture is sized by us (aspect × zoom) and may be bigger than the screen; the frame crops it.
@@ -159,6 +165,7 @@ class PlayerActivity : ComponentActivity() {
             override fun onRenderedFirstFrame() { vcr.started = true }
             override fun onTracksChanged(tracks: Tracks) {
                 readTracks(tracks)
+                pickEnglish(tracks)
                 // a tape with sound but no picture never draws a first frame
                 if (tracks.groups.isNotEmpty() && tracks.groups.none { it.type == C.TRACK_TYPE_VIDEO }) vcr.started = true
                 if (videoCheckDone || tracks.groups.isEmpty()) return
@@ -221,6 +228,30 @@ class PlayerActivity : ComponentActivity() {
             .setTrackTypeDisabled(type, false)
             .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i))
             .build()
+    }
+
+    /**
+     * Once per file: if the English sound isn't the one playing, switch to it. Files whose tracks carry a
+     * language tag are already handled by the preferred language; this also catches tracks that are only
+     * named ("English", "Inglês", "Original") without a tag. Picking a track in the AUDIO menu still wins.
+     */
+    private fun pickEnglish(tracks: Tracks) {
+        if (audioCheckDone) return
+        val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+        if (audio.isEmpty()) return
+        audioCheckDone = true
+        if (audio.sumOf { it.length } < 2) return
+        fun english(f: Format): Boolean {
+            val lang = f.language?.lowercase()?.substringBefore('-')
+            if (lang == "en" || lang == "eng") return true
+            val label = f.label?.lowercase() ?: return false
+            return Regex("\\b(english|eng|ingl[eê]s|ingles|anglais|englisch|inglese|original)\\b").containsMatchIn(label)
+        }
+        val pairs = audio.flatMap { g -> (0 until g.length).filter { g.isTrackSupported(it) }.map { g to it } }
+        val playing = pairs.firstOrNull { (g, i) -> g.isTrackSelected(i) }
+        if (playing != null && english(playing.first.getTrackFormat(playing.second))) return
+        val en = pairs.firstOrNull { (g, i) -> english(g.getTrackFormat(i)) } ?: return
+        choose(C.TRACK_TYPE_AUDIO, en.first, en.second)
     }
 
     /** The sound tracks and subtitles on this file, for the AUDIO and SUBTITLES menus. */
@@ -312,6 +343,7 @@ class PlayerActivity : ComponentActivity() {
     private fun start(i: Int, resume: Boolean, fromMs: Long = 0L) {
         index = i
         videoCheckDone = false
+        audioCheckDone = false
         vcr.started = false
         player.setMediaItem(MediaItem.fromUri(urls[i]))
         val pos = if (resume) prefs.getLong(fileId, 0L) else fromMs
