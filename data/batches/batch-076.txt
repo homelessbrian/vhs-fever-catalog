@@ -1,0 +1,11 @@
+# Batch 76: 9 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+scooby-doo-and-the-cyber-chase-intro
+the-emperors-new-groove-demo-mode
+lilo-stitch-part-03-mea-kanu-trail
+scenes-for-the-young-6-of-notre-dame-part-15-for-the-mane-sixand-young-six-2022
+crash-bandicoot-3-warped-demo-mode_202409
+my-halloween-video-intro-2024
+hercules-part-03
+spyro-2-riptos-rage-glimmer
+spyro-the-dragon-part-10-ice-cavern
