@@ -1,0 +1,3 @@
+# Batch 109: 1 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+barney-in-outer-space-1998-1998-vhs-release-canadian-release_202611
