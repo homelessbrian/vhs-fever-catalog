@@ -19,10 +19,12 @@ def row(**kw):
     return base
 
 
-def title(conf="sure", media="movie", status="one_likely_candidate", display="Bambi"):
+def title(conf="sure", media="movie", status="one_likely_candidate", display="Bambi", runtime=None):
+    cand = {"tmdb_id": 3170, "media_type": media, "title": "Bambi"}
+    if runtime:
+        cand["runtime"] = runtime
     return {"title_suggestion_id": "t1", "display_title": display,
-            "tmdb": {"status": status, "confidence": conf,
-                     "candidates": [{"tmdb_id": 3170, "media_type": media, "title": "Bambi"}] if conf else []}}
+            "tmdb": {"status": status, "confidence": conf, "candidates": [cand] if conf else []}}
 
 
 class KeepLong(unittest.TestCase):
@@ -71,6 +73,28 @@ class WhatIsKept(unittest.TestCase):
             self.assertIn("TV", vm.why_not_kept(row(name=name), title()), name)
         for name in ["Snoopy Come Home (1996 VHS).mp4", "Step Up (2006 VHS).mp4", "The Muppet Movie (1979 VHS).mp4"]:
             self.assertIsNone(vm.why_not_kept(row(name=name), title()), name)
+
+    def test_a_confident_film_match_beats_the_name_check(self):
+        # "Teenage Mutant Ninja Turtles" reads as a kids' show, but TMDB has the 93-minute film
+        turtles = title(runtime=93)
+        self.assertIsNone(vm.why_not_kept(row(kind="kids_show", duration_seconds=103 * 60), turtles))
+        self.assertIsNone(vm.why_not_kept(row(kind="tv_movie", duration_seconds=95 * 60), title(conf="likely", runtime=93)))
+        self.assertIsNone(vm.why_not_kept(row(name="1989 The Caddy (Cinemax).mp4", duration_seconds=95 * 60),
+                                          title(runtime=95)))
+        self.assertIsNone(vm.why_not_kept(row(format="LASERDISC"), title(runtime=70)))
+        self.assertIsNone(vm.why_not_kept(row(format="BETAMAX"), title(runtime=70)))
+        # but not when the length doesn't fit, the match is weak, or the name says it's an extra
+        self.assertIn("not a movie", vm.why_not_kept(row(kind="kids_show", duration_seconds=45 * 60), turtles))
+        self.assertIn("not a movie", vm.why_not_kept(row(kind="kids_show", duration_seconds=95 * 60),
+                                                     title(conf="weak", runtime=93)))
+        self.assertIn("not a movie", vm.why_not_kept(row(kind="workout", duration_seconds=70 * 60), title(runtime=70)))
+        self.assertIn("not a movie", vm.why_not_kept(row(kind="extra", duration_seconds=70 * 60), title(runtime=70)))
+        self.assertIn("TV", vm.why_not_kept(row(name="CBeebies shows 2002.mp4"), title()))
+        self.assertIn("not VHS", vm.why_not_kept(row(format="DVD", duration_seconds=95 * 60), title(runtime=95)))
+
+    def test_those_rescued_movies_always_wait_for_review(self):
+        self.assertTrue(vm.bot_sure(row(kind="kids_show"), title(runtime=93)))
+        self.assertTrue(vm.bot_sure(row(name="1989 The Caddy (Cinemax).mp4"), title(runtime=95)))
 
     def test_bot_is_sure_only_with_a_clear_match_a_clear_tape_and_good_sound(self):
         self.assertEqual([], vm.bot_sure(row(), title()))

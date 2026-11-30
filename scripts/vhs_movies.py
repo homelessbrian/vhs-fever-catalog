@@ -248,6 +248,24 @@ def tape_sign(row: dict[str, Any], title: dict[str, Any] | None, page: dict[str,
     return None
 
 
+# Kinds the file-name check guesses that TMDB can overrule: a confident feature-film match whose
+# running time fits is a movie, whatever the name looks like ("Teenage Mutant Ninja Turtles" is a
+# cartoon and a film). Extras, workouts, instructional, trailers, sports and the like stay out.
+OVERRULED_KINDS = {"kids_show", "tv_recording", "tv_movie", "tv_special", "religious", "documentary",
+                   "kids_learning", "animated_feature"}
+TAPE_FORMATS = {"VHS", "BETAMAX", "LASERDISC"}
+
+
+def is_feature_film(row: dict[str, Any], title: dict[str, Any] | None) -> bool:
+    """TMDB's best match is a feature film and the file's length fits its running time.
+    ("several" counts: the top match is usually right, and these only ever wait in the review app.)"""
+    cand, conf = best_candidate(title)
+    rt = cand.get("runtime") or 0
+    mins = (row.get("duration_seconds") or 0) / 60
+    return (conf in {"sure", "likely", "several"} and cand.get("media_type") == "movie" and rt >= 70
+            and abs(mins - rt) <= max(0.25 * rt, 15))
+
+
 def why_not_kept(row: dict[str, Any], title: dict[str, Any] | None,
                  page: dict[str, Any] | None = None, check_tape: bool = False, by_hand: bool = False) -> str | None:
     if by_hand:
@@ -263,11 +281,12 @@ def why_not_kept(row: dict[str, Any], title: dict[str, Any] | None,
                                    (page or {}).get("archive_title"))
     if words:
         return f"not a movie ({words})"
-    if taped_off_tv(row.get("name") or "") or taped_off_tv((title or {}).get("display_title") or ""):
+    film = is_feature_film(row, title)
+    if not film and (taped_off_tv(row.get("name") or "") or taped_off_tv((title or {}).get("display_title") or "")):
         return "taped off TV or a TV episode"
-    if row["kind"] != "movie":
+    if row["kind"] != "movie" and not (film and row["kind"] in OVERRULED_KINDS):
         return "not a movie (" + row["kind"] + ")"
-    if row["format"] != "VHS":
+    if row["format"] not in TAPE_FORMATS:
         return "not VHS (" + row["format"] + ")"
     if (row.get("duration_seconds") or 0) < MIN_SECONDS:
         return "shorter than 40 minutes"
@@ -295,6 +314,10 @@ def bot_sure(row: dict[str, Any], title: dict[str, Any] | None, is_adult: bool =
                         "several": "several possible TMDB matches",
                         "weak": "only weak TMDB matches",
                         None: "not looked up on TMDB"}.get(conf, "no TMDB match"))
+    if row.get("kind") not in (None, "movie"):
+        worries.append("file name looks like a " + str(row["kind"]).replace("_", " ") + ", but TMDB says it's a film")
+    if taped_off_tv(row.get("name") or ""):
+        worries.append("file name looks taped off TV, but TMDB says it's a film")
     if row["format_confidence"] != "high":
         worries.append("not clear it's a VHS tape")
     if row["verdict"] != "good":
@@ -497,11 +520,8 @@ def finish(model_dir: Path, sort_path: Path, audio_path: Path, out: Path, cache_
         # A page title only counts when the page is about this one video.
         page_titles = [(pages.get(p) or {}).get("archive_title") for p in rec_pages.get(rid, set())
                        if 0 < ((pages.get(p) or {}).get("video_file_count") or 0) <= 2]
-        cand, conf = best_candidate(title)
-        mins = max((r.get("duration_seconds") or 0) for r in group) / 60
-        rt = cand.get("runtime") or 0
-        feature = (conf in {"sure", "likely"} and cand.get("media_type") == "movie" and rt >= 70
-                   and abs(mins - rt) <= 0.25 * rt)
+        feature = is_feature_film(dict(group[0], duration_seconds=max((r.get("duration_seconds") or 0) for r in group)),
+                                  title)
         why = unsure_kinds.reason(title.get("display_title"), *page_titles, foreign_check=_foreign_name,
                                   file_names=[r.get("name") for r in group], feature_film=feature)
         if why:
