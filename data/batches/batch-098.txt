@@ -1,0 +1,32 @@
+# Batch 98: 30 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+robocop-reboot-2014
+robocop-2-1990_202501
+robocop-3-1993
+robocop-1987_202501
+himitsu-channel-with-chiec-cau-avignon
+magical-channel-with-le-duyen
+magical-channel-with-co-be-mua-xuan
+kirapawa-tube-with-ngoi-sao-dem-nay-fame
+enter-the-dragon-mortal-scene
+enter-the-dragon-1973_202501
+rookie-of-the-year-1993
+the-good-son-ending-1993
+the-chinese-connection-1972
+magimajo-pures-1980s-with-quynh-chau
+child-play-2-1990_202501
+mua-xuan-cua-be-with-tsubasa-aiba
+chiec-cau-avignon-with-sakurai-kokomi
+lovepat-tube-with-con-heo-dat
+miracle-tunes-1970s-with-minh-chien
+canh-buom-vuon-xuan-with-sakurai-kokomi
+phantomirage-with-chiec-cau-avignon
+lovepat-tube-chanel-with-nhung-con-heo-dat
+lovepat-tube-with-mua-xuan-cua-be
+nang-co-con-xuan-kha-thi-kaitou-sentai-lupinranger-feat.-phantomirage-avignon-beauty
+mua-xuan-cua-em-le-nguyen-phuong-uyen-keisatsu-sentai-patranger-feat.-lovepatrina-babys-spring
+lovepatrina-babys-spring-with-mua-xuan-cua-be
+phantomirage-with-canh-buom-vuon-xuan
+magimajo-pures-1980s-with-co-be-mua-xuan
+miracle-tunes-1970s-with-tuoi-hong
+g4tv.com-video14762
