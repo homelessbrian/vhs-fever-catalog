@@ -1,0 +1,31 @@
+# Batch 132: 29 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+vhs_sp_20261130_204911
+mtv-european-top-20-of-october-1993
+mtv-european-top-20-of-october-1994
+mtv-european-top-20-of-april-1994
+club-rotation-97-3
+club-rotation-97-2
+mtv-europe-1993
+club-rotation-jan-wayne-live
+mtv-00s-29-may-2020-rebrand-of-mtv-omg
+mtv-10th-anniversary-special
+mtv-european-top-20-of-february-1995-week-of-february-19nd
+mtv-european-top-20-of-august-1993-week-of-august-1nd
+mayday-1994-komplett-the-raving-society-berlin-live-25.11.1994
+tandas-comerciales-mtv-latinoamerica-feed-chile-agosto-octubre-2000
+mtv-house-of-style-summer-edition-1992
+housefrau-mike-ink-02.09.1994
+mtv-2-odc-40-classics
+club-rotation-alex-c.-moderiert
+mtv-ads-from-1998
+mtv-2-dance-hits-2002-vhs
+mtv-2-odc-40-2003
+club-rotation-cj-stone-airheadz
+club-rotation-98-5-folgen-1
+mtv-2-club-inferno
+mtv-latino-en-telemundo-dancemix-y-top-10-telemundo-2000
+spezzoni-spot-mtv-paneuropea-anno-1994
+mtvjapan-1980s
+20200410_20200410_0114
+mtv10
