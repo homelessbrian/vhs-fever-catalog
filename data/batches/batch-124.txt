@@ -1,0 +1,5 @@
+# Batch 124: 3 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+entertainment-tonight-september-25-1987
+avhsa-030
+avhsa-025
