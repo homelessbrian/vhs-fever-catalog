@@ -1,0 +1,33 @@
+# Batch 125: 31 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+videoplayback_20260101_2000
+videoplayback_20251203
+videoplayback_20251130_1146
+videoplayback_20251129_1707
+shining-time-station-agree-to-disagree-s-1-e-7-stsepisode-central-480p-h-264-youtube
+videoplayback_20250920_2117
+royal-space-force-the-wings-of-honneamise_202409
+100-2866
+100-2818
+mr-rogers-naberhood-funding-1968-trial-0
+100-2707
+100-2704
+planet-earth-season-1-episode-1-2026-trial-0
+columbia-tristar-vhs-openings-2026
+disney-vhs-openings-2026
+angry-germen-kid-season-9-episode-95-2026
+movie-experence-season-4-episode-7-2026
+every-15-minnites-season-4-episode-3-2025
+wgvu-35-wgvk-52-pbs-pledge-break-3-15-1988
+wgvu-35-wgvk-52-pbs-pledge-break-3-13-1988-3
+wgvu-35-wgvk-52-pbs-pledge-break-3-13-1988-2
+wgvu-35-wgvk-52-pbs-pledge-break-3-13-1988-1
+wnit-34-pbs-pledge-breaks-12-5-1987
+wnit-34-pbs-pledge-break-march-2007-4
+wnit-34-pbs-pledge-break-march-2007-3
+wnit-34-pbs-pledge-break-march-2007-2
+wnit-34-pbs-pledge-break-march-2007-1
+wnit-34-pbs-pledge-break-8-25-2006-3
+wnit-34-pbs-pledge-break-8-25-2006-2
+wnit-34-pbs-pledge-break-8-25-2006-1
+prevue-channel-on-tci-cablevision-michiana-area-6-30-1994
