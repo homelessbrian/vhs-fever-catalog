@@ -196,7 +196,8 @@ fun CounterTv(t: Title, tape: Tape?, playPreview: Boolean, w: Float, h: Float, o
             },
             modifier = Modifier.size(w.px, h.px).onFocusChanged { focused = it.isFocused },
             shape = ClickableSurfaceDefaults.shape(shape),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+            // no focus scale: the photo's bezel is drawn over this in Detail.kt and wouldn't grow with it
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
             colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
             border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(3.px, Ink.Gold), shape = shape)),
             glow = ClickableSurfaceDefaults.glow(focusedGlow = androidx.tv.material3.Glow(Ink.Gold.alpha(0.3f), 18.px)),
@@ -207,12 +208,7 @@ fun CounterTv(t: Title, tape: Tape?, playPreview: Boolean, w: Float, h: Float, o
                     onTime = { trailerTime = it }, onFailed = { showing = false; trailerFailed = true }, onPlayer = { yt = it })
                 else if (tape != null && playPreview && trailers != null) TapeVideo(tape, onShowing = { showing = it }, onPosition = { position = it })
                 CrtGlass()
-                // the bezel's shadow on the glass, so the picture sits inside the set
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                    listOf(Color.Black.alpha(0.28f), Color.Transparent, Color.Transparent, Color.Black.alpha(0.28f)))))
-                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-                    listOf(Color.Black.alpha(0.22f), Color.Transparent, Color.Transparent, Color.Black.alpha(0.22f)))))
-                Text("PLAY ▶", modifier = Modifier.padding(start = 16.px, top = 10.px), style = vt)
+                Text("PLAY ▶", modifier = Modifier.padding(start = 24.px, top = 18.px), style = vt)
                 Text((if (showsTrailer) "TRAILER " else "SP ") + clock(if (showsTrailer) (trailerTime * 1000).toLong() else position),
                     modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.px, bottom = 10.px), style = vt)
             }

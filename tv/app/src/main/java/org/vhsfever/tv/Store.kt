@@ -25,6 +25,8 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -260,10 +262,30 @@ private const val HERO_W = 2352 * PHOTO_SCALE
 private const val HERO_X = 1280 - HERO_W
 private const val PHOTO_X = 0f
 private const val PHOTO_Y = -30f
-private const val TV_X = PHOTO_X + 1625 * PHOTO_SCALE
-private const val TV_Y = PHOTO_Y + 369 * PHOTO_SCALE
-private const val TV_W = 359 * PHOTO_SCALE
-private const val TV_H = 382 * PHOTO_SCALE
+private const val TV_X = PHOTO_X + 1583 * PHOTO_SCALE
+private const val TV_Y = PHOTO_Y + 347 * PHOTO_SCALE
+private const val TV_W = 397 * PHOTO_SCALE
+private const val TV_H = 404 * PHOTO_SCALE
+
+/*
+ * The TV's glass is cut out of tv_overlay.webp (a crop of the banner at 1450,330 sized 800×570,
+ * with the screen's exact curved shape made transparent). The video plays in the rect above —
+ * a touch bigger than the glass all round — and the overlay is drawn over it, so the photo's own
+ * bezel overlaps the picture's edges however the set sits in the photo.
+ */
+internal const val OVERLAY_X = 1450f
+internal const val OVERLAY_Y = 330f
+internal const val OVERLAY_W = 800f
+internal const val OVERLAY_H = 570f
+
+/** The banner crop with the TV screen cut out, drawn over the video so it sits inside the set. */
+@Composable
+internal fun TvOverlay(scale: Float, originX: Float, originY: Float) {
+    Image(painterResource(R.drawable.tv_overlay), null, contentScale = ContentScale.FillBounds,
+        modifier = Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)
+            .offset((originX + OVERLAY_X * scale).px, (originY + OVERLAY_Y * scale).px)
+            .size((OVERLAY_W * scale).px, (OVERLAY_H * scale).px))
+}
 
 /** The poster frames on the banner's back wall, in banner pixels (x, y, width, height). */
 internal val POSTER_RECTS = listOf(
@@ -272,20 +294,55 @@ internal val POSTER_RECTS = listOf(
     floatArrayOf(1957f, 8f, 155f, 279f),
 )
 
+/**
+ * The posters a real rental store would pin on its wall: iconic tapes, in roughly the order
+ * you'd want them seen. Matched against the catalog by name, so only ones the store actually
+ * has (with art) can show.
+ */
+internal val WALL_CLASSICS = listOf(
+    "The Toxic Avenger", "The Evil Dead", "Evil Dead II", "Re-Animator", "Halloween",
+    "Friday the 13th", "A Nightmare on Elm Street", "The Texas Chain Saw Massacre",
+    "The Thing", "Escape from New York", "They Live", "Big Trouble in Little China",
+    "The Terminator", "RoboCop", "Predator", "Aliens", "Ghostbusters", "Back to the Future",
+    "The Goonies", "Gremlins", "Beetlejuice", "Killer Klowns from Outer Space",
+    "Night of the Demons", "Maniac Cop", "Basket Case", "Street Trash", "Videodrome",
+    "Critters", "Child's Play", "Hellraiser", "Phantasm", "The Return of the Living Dead",
+    "Dawn of the Dead", "Day of the Dead", "C.H.U.D.", "Ghoulies", "Troll 2",
+    "Sleepaway Camp", "The Lost Boys", "Fright Night", "An American Werewolf in London",
+    "The Howling", "Poltergeist", "The Exorcist", "Jaws", "Raiders of the Lost Ark",
+    "Mad Max", "The Road Warrior", "Death Race 2000", "Class of Nuke 'Em High",
+    "The Blob", "Night of the Comet", "Chopping Mall", "Waxwork", "Pumpkinhead",
+)
+
+/** Picks the wall posters: classics the catalog has, rotated daily so the wall changes. */
+internal fun wallPosters(titles: List<Title>): List<Title> {
+    val withArt = titles.filter { it.poster != null || it.box != null }
+    val found = WALL_CLASSICS.mapNotNull { want ->
+        withArt.firstOrNull { it.name.equals(want, ignoreCase = true) }
+            ?: withArt.firstOrNull { it.name.contains(want, ignoreCase = true) }
+    }.distinct()
+    if (found.size <= POSTER_RECTS.size) return (found + withArt).distinct().take(POSTER_RECTS.size)
+    val start = java.time.LocalDate.now().dayOfYear % found.size
+    return (0 until POSTER_RECTS.size).map { found[(start + it) % found.size] }
+}
+
 /** Real catalog posters pinned over the banner's poster frames, dimmed to sit in the photo's light. */
 @Composable
 internal fun BannerPosters(titles: List<Title>, scale: Float, originX: Float, originY: Float) {
+    val faded = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.65f) }) }
     titles.take(POSTER_RECTS.size).forEachIndexed { i, t ->
         val r = POSTER_RECTS[i]
         Box(Modifier.offset((originX + r[0] * scale).px, (originY + r[1] * scale).px)
             .size((r[2] * scale).px, (r[3] * scale).px)
-            .shadow(6.px, RoundedCornerShape(2.px))
+            .shadow(3.px, RoundedCornerShape(2.px))
             .border(2.px, Color(0xFF141414), RoundedCornerShape(2.px))
             .clip(RoundedCornerShape(2.px)).background(Color.Black)) {
             val model: Any? = t.box?.front ?: t.poster
             if (model != null) AsyncImage(model = model, contentDescription = t.name,
-                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Color.Black.alpha(0.14f)))
+                contentScale = ContentScale.Crop, colorFilter = faded, modifier = Modifier.fillMaxSize())
+            // dimmed and warmed, so the posters sit in the store's light instead of glowing off the wall
+            Box(Modifier.fillMaxSize().background(Color.Black.alpha(0.38f)))
+            Box(Modifier.fillMaxSize().background(Color(0xFF3A2410).alpha(0.10f)))
         }
     }
 }
@@ -303,24 +360,27 @@ private fun HeroPhoto(playing: Title?, posters: List<Title> = emptyList()) {
         val trailers = rememberTrailers(playing)
         var trailerFailed by remember(playing?.key) { mutableStateOf(false) }
         val trailerKeys = trailers?.takeIf { it.isNotEmpty() && !trailerFailed }
-        val tape = playing?.tapes?.firstOrNull()?.takeIf { trailers != null && trailerKeys == null }
+        // if the trailer lookup drags, play a clip of the tape meanwhile instead of a blank set
+        var lookupSlow by remember(playing?.key) { mutableStateOf(false) }
+        LaunchedEffect(playing?.key) { delay(5000); lookupSlow = true }
+        val tape = playing?.tapes?.firstOrNull()?.takeIf {
+            (trailers != null && trailerKeys == null) || (trailers == null && lookupSlow)
+        }
         var trailerShowing by remember { mutableStateOf(false) }
         var tapeShowing by remember(playing?.key) { mutableStateOf(false) }
         val on = (trailerKeys != null && trailerShowing) || (tape != null && tapeShowing)
-        Box(Modifier.offset(TV_X.px, TV_Y.px).size(TV_W.px, TV_H.px).clip(RoundedCornerShape(16.px))
+        // the picture plays behind the photo's TV; the cut-out overlay below puts the set's own
+        // bezel over its edges, so it fills the glass exactly, curve and tilt and all
+        Box(Modifier.offset(TV_X.px, TV_Y.px).size(TV_W.px, TV_H.px)
             .graphicsLayer { alpha = if (on) 1f else 0f }.background(Color.Black)) {
             TrailerVideo(trailerKeys ?: emptyList(), onShowing = { trailerShowing = it }, onTime = {},
                 onFailed = { trailerShowing = false; trailerFailed = true })
             if (tape != null) TapeVideo(tape, onShowing = { tapeShowing = it }, onPosition = {})
             CrtGlass(k = 0.8f, moving = false)
-            // the bezel's shadow falling on the glass, so the picture sits inside the set, not on top of it
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                listOf(Color.Black.alpha(0.28f), Color.Transparent, Color.Transparent, Color.Black.alpha(0.28f)))))
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-                listOf(Color.Black.alpha(0.22f), Color.Transparent, Color.Transparent, Color.Black.alpha(0.22f)))))
-            Text("PLAY ▶", modifier = Modifier.padding(start = 10.px, top = 6.px),
+            Text("PLAY ▶", modifier = Modifier.padding(start = 18.px, top = 14.px),
                 style = TextStyle(fontFamily = Type.Vt, fontSize = 18.fs, color = Color.White, shadow = Shadow(Color.Black, Offset(1f, 1f), 0f)))
         }
+        TvOverlay(PHOTO_SCALE, PHOTO_X, PHOTO_Y)
         // fade the left under the menu and welcome text, and the bottom into the shelves
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
             0f to Ink.NavyTop, 0.08f to Color(0xE60C1340), 0.45f to Color(0x660C1340), 0.6f to Color(0x000C1340))))
@@ -354,10 +414,11 @@ private fun rememberHero(initial: Title?, near: (Title) -> List<Title>): HeroSta
     val scope = rememberCoroutineScope()
     LaunchedEffect(h.highlighted?.key) {
         h.playing = null
+        val t = h.highlighted
+        // look the trailers up while the remote settles, so the picture starts sooner
+        if (t != null && !inspection) scope.launch { Trailers.prefetch(ctx, listOf(t) + near(t)) }
         delay(600)            // wait for the remote to settle before loading a video
         h.playing = h.highlighted
-        val t = h.highlighted
-        if (t != null && !inspection) scope.launch { Trailers.prefetch(ctx, near(t)) }
     }
     return h
 }
@@ -405,7 +466,7 @@ private fun HomeContent(catalog: Catalog, restoreKey: String?, onOpen: (Title) -
                         continueWatching: List<Pair<Title, Float>> = emptyList()) {
     val first = remember { FocusRequester() }
     val displays = remember(catalog) { catalog.displays() }
-    val posters = remember(catalog) { catalog.titles.filter { it.poster != null || it.box != null }.take(3) }
+    val posters = remember(catalog) { wallPosters(catalog.titles) }
     val progressByKey = remember(continueWatching) { continueWatching.associate { it.first.key to it.second } }
     val rows = remember(catalog, displays, continueWatching) {
         buildList {
@@ -581,7 +642,7 @@ private fun ShelfPage(genre: String, titles: List<Title>, restoreKey: String?, o
             repeat(10) { if (runCatching { first.requestFocus() }.isSuccess) return@LaunchedEffect; delay(100) }
     }
     val hero = rememberHero(titles.firstOrNull { it.key == restoreKey } ?: titles.firstOrNull()) { around(titles, it) }
-    val posters = remember(titles) { titles.filter { it.poster != null || it.box != null }.take(3) }
+    val posters = remember(titles) { wallPosters(titles) }
     Box(Modifier.fillMaxSize()) {
         HeroPhotoOf(hero, posters)
         HeroInfoOf(hero) { "$genre  ·  ${titles.size} ${if (titles.size == 1) "tape" else "tapes"}" }

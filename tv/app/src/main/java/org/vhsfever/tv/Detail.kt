@@ -73,10 +73,10 @@ fun tapeRelease(tape: Tape?): String? =
 private const val DETAIL_PHOTO_SCALE = 720f / 1008f * 1.15f
 private const val DETAIL_PHOTO_X = 1280f - 2352f * DETAIL_PHOTO_SCALE
 private const val DETAIL_PHOTO_Y = -54f
-private const val DETAIL_TV_X = DETAIL_PHOTO_X + 1625f * DETAIL_PHOTO_SCALE
-private const val DETAIL_TV_Y = DETAIL_PHOTO_Y + 369f * DETAIL_PHOTO_SCALE
-private const val DETAIL_TV_W = 359f * DETAIL_PHOTO_SCALE
-private const val DETAIL_TV_H = 382f * DETAIL_PHOTO_SCALE
+private const val DETAIL_TV_X = DETAIL_PHOTO_X + 1583f * DETAIL_PHOTO_SCALE
+private const val DETAIL_TV_Y = DETAIL_PHOTO_Y + 347f * DETAIL_PHOTO_SCALE
+private const val DETAIL_TV_W = 397f * DETAIL_PHOTO_SCALE
+private const val DETAIL_TV_H = 404f * DETAIL_PHOTO_SCALE
 
 /** The views of the box, in the order the turn button goes through them. */
 private val BOX_VIEWS = listOf(24f, 0f, 90f, 180f)
@@ -117,7 +117,7 @@ fun DetailScreen(
         Image(painterResource(R.drawable.store_hero), null, contentScale = ContentScale.FillBounds,
             modifier = Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset(DETAIL_PHOTO_X.px, DETAIL_PHOTO_Y.px)
                 .size((2352f * DETAIL_PHOTO_SCALE).px, (1008f * DETAIL_PHOTO_SCALE).px))
-        BannerPosters(remember(catalog) { catalog.titles.filter { it.poster != null || it.box != null }.take(3) },
+        BannerPosters(remember(catalog) { wallPosters(catalog.titles) },
             DETAIL_PHOTO_SCALE, DETAIL_PHOTO_X, DETAIL_PHOTO_Y)
         // darken the aisles on the left for the box and the writing, and the floor for the shelf of spines
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
@@ -130,6 +130,8 @@ fun DetailScreen(
                 if (tape != null) ctx.startActivity(PlayerActivity.intent(ctx, t.name, tape, startMs = pos))
             }
         }
+        // the photo's own bezel over the picture's edges (the glass is cut out of this crop)
+        TvOverlay(DETAIL_PHOTO_SCALE, DETAIL_PHOTO_X, DETAIL_PHOTO_Y)
 
         // top bar
         Row(Modifier.offset(48.px, 24.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.px)) {

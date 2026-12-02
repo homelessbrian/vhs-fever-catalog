@@ -109,7 +109,7 @@ object Trailers {
 
     private fun get(url: String): String {
         val c = URL(url).openConnection() as HttpURLConnection
-        c.connectTimeout = 15000; c.readTimeout = 15000
+        c.connectTimeout = 10000; c.readTimeout = 10000
         c.setRequestProperty("Authorization", "Bearer ${BuildConfig.TMDB_TOKEN}")
         c.setRequestProperty("Accept", "application/json")
         if (c.responseCode !in 200..299) throw Exception("TMDB HTTP ${c.responseCode}")
@@ -146,6 +146,8 @@ class YouTubePlayer(ctx: Context, private val muted: Boolean, private val loop: 
     private var keys: List<String> = emptyList()
     private var index = 0
     private var startAt = 0f
+    private var showingNow = false
+    private var attempt = 0
     var onShowing: (Boolean) -> Unit = {}
     var onTime: (Float) -> Unit = {}
     var onState: (Int) -> Unit = {}
@@ -175,7 +177,7 @@ class YouTubePlayer(ctx: Context, private val muted: Boolean, private val loop: 
         view.addJavascriptInterface(object {
             @JavascriptInterface fun ready() = main.post { ready = true; startCurrent() }.let { }
             @JavascriptInterface fun state(s: Int) = main.post {
-                if (s == 1) onShowing(true)
+                if (s == 1) { showingNow = true; onShowing(true) }
                 onState(s)
             }.let { }
             @JavascriptInterface fun time(t: Float, d: Float) = main.post { time = t; if (d > 0) duration = d; onTime(t) }.let { }
@@ -198,16 +200,34 @@ class YouTubePlayer(ctx: Context, private val muted: Boolean, private val loop: 
     fun play(newKeys: List<String>, first: Int = 0, atSec: Float = 0f) {
         if (newKeys == keys && first == index) return
         keys = newKeys; index = first; startAt = atSec; time = atSec
+        showingNow = false
         onShowing(false)
         if (keys.isEmpty()) js("stop()") else startCurrent()
     }
 
     private fun startCurrent() {
         val k = key ?: return
+        armWatchdog()
         if (ready) js("start('$k', ${startAt})")
     }
 
+    /**
+     * YouTube sometimes never answers at all (its player script fails to load, or an embed
+     * stalls without an error). If nothing is showing 12 seconds after a start, move on to
+     * the next trailer — or give up, so the caller can fall back to a clip of the tape —
+     * instead of leaving a blank set forever.
+     */
+    private fun armWatchdog() {
+        val mine = ++attempt
+        main.postDelayed({
+            if (mine == attempt && !showingNow && keys.isNotEmpty()) {
+                if (ready) next() else onFailed()
+            }
+        }, 12_000)
+    }
+
     private fun next() {
+        showingNow = false
         onShowing(false)
         index++; startAt = 0f
         if (index < keys.size) startCurrent() else onFailed()
@@ -222,7 +242,7 @@ class YouTubePlayer(ctx: Context, private val muted: Boolean, private val loop: 
     fun playNow() = js("playNow()")
     /** Closed captions on or off. They start off. */
     fun captions(on: Boolean) = js("captions($on)")
-    fun release() { view.stopLoading(); view.destroy() }
+    fun release() { attempt++; view.stopLoading(); view.destroy() }
 
     private fun js(code: String) = view.evaluateJavascript("try{$code}catch(e){}", null)
 
