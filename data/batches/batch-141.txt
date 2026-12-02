@@ -1,0 +1,7 @@
+# Batch 141: 5 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+wnit-34-pbs-pledge-break-7-15-1998-3
+wnit-34-pbs-pledge-break-7-15-1998-2
+wnit-34-pbs-pledge-break-7-15-1998-1
+purdue-universitys-a-closer-look-1-2-1995
+afl-cio-voice-of-the-people-1-2-1995-probably-incomplete
