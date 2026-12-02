@@ -1,0 +1,5 @@
+# Batch 140: 3 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+videoplayback_20261202_0143
+barneys-halloween-party-1998-1998-vhs-release-canadian-release
+barneys-big-surprise-live-on-stage-1998-1998-vhs-release-canadian-release
