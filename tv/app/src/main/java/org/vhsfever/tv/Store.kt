@@ -286,8 +286,6 @@ internal const val OVERLAY_Y = 330f
 internal const val OVERLAY_W = 800f
 internal const val OVERLAY_H = 570f
 
-/** The banner crop with the TV screen cut out, drawn over the video so it sits inside the set. */
-@Composable
 /**
  * The photo TV's bezel, drawn as four strips around the glass (top, bottom, left, right of the
  * cut-out crop) so no part of it lies over the picture: YouTube's video surface stays black
