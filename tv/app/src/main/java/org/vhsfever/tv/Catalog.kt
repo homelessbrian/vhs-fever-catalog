@@ -102,32 +102,34 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
      */
     val sectionByKey: Map<String, String> by lazy {
         val out = HashMap<String, String>()
-        fun unify(members: List<Title>, byCollection: Boolean) {
+        fun unify(members: List<Title>) {
             if (members.size < 2) return
-            // unidentified tapes ("Other") don't vote: a series follows its identified members,
-            // so one matched 411VM issue pulls its unmatched siblings onto the same shelf
-            val voters = members.filter { it.section != OTHER }.ifEmpty { members }
-            val counts = voters.groupingBy { it.section }.eachCount()
-            val best = counts.values.max()
-            val chosen = voters.filter { counts[it.section] == best }
-                .minByOrNull { it.year?.take(4)?.toIntOrNull() ?: Int.MAX_VALUE }?.section ?: return
-            for (m in members) {
-                if (m.section == chosen) continue
-                // Classics is an era shelf: a series never pulls a newer remake into it (Mighty Joe
-                // Young 1998 stays out of the 1949 original's Classics), nor an oldie out of it
-                val pre1960 = (m.year?.take(4)?.toIntOrNull() ?: Int.MAX_VALUE) < CLASSICS_BEFORE
-                if (chosen == "Classics" && !pre1960) continue
-                if (m.section == "Classics" && chosen != "Classics") continue
-                // Animation is a medium shelf: name-matched remakes don't cross it (the live-action
-                // Animal Farm 1999 doesn't join the 1954 cartoon) — a TMDB collection still can,
-                // which is what keeps the Dalmatians together
-                if (!byCollection && chosen == "Animation" && "Animation" !in m.genres) continue
-                if (!byCollection && m.section == "Animation" && chosen != "Animation") continue
-                out[m.key] = chosen
+            // A series unifies within its medium: the animated Dalmatians sit together in Animation
+            // (the kids-tagged Christmas special included — it is a cartoon), the live-action ones
+            // together elsewhere, and neither side drags the other across (Animal Farm 1999 stays
+            // out of the 1954 cartoon's shelf)
+            for (group in members.groupBy { "Animation" in it.genres || it.section == "Animation" }.values) {
+                if (group.size < 2) continue
+                // unidentified tapes ("Other") don't vote: a series follows its identified members,
+                // so one matched 411VM issue pulls its unmatched siblings onto the same shelf
+                val voters = group.filter { it.section != OTHER }.ifEmpty { group }
+                val counts = voters.groupingBy { it.section }.eachCount()
+                val best = counts.values.max()
+                val chosen = voters.filter { counts[it.section] == best }
+                    .minByOrNull { it.year?.take(4)?.toIntOrNull() ?: Int.MAX_VALUE }?.section ?: continue
+                for (m in group) {
+                    if (m.section == chosen) continue
+                    // Classics is an era shelf: a series never pulls a newer remake into it (Mighty
+                    // Joe Young 1998 stays out of the 1949 original's Classics), nor an oldie out of it
+                    val pre1960 = (m.year?.take(4)?.toIntOrNull() ?: Int.MAX_VALUE) < CLASSICS_BEFORE
+                    if (chosen == "Classics" && !pre1960) continue
+                    if (m.section == "Classics" && chosen != "Classics") continue
+                    out[m.key] = chosen
+                }
             }
         }
-        titles.filter { it.art?.collection != null }.groupBy { it.art!!.collection!! }.values.forEach { unify(it, byCollection = true) }
-        titles.filter { it.key !in out }.groupBy { seriesKey(it.name) }.values.forEach { unify(it, byCollection = false) }
+        titles.filter { it.art?.collection != null }.groupBy { it.art!!.collection!! }.values.forEach(::unify)
+        titles.filter { it.key !in out }.groupBy { seriesKey(it.name) }.values.forEach(::unify)
         out
     }
 
@@ -475,8 +477,11 @@ fun seriesKey(name: String): String {
     s = s.removePrefix("the ")
     s = s.substringBefore(" - ").substringBefore(": ").trim()
     s = s.replace(Regex("\\s+(part|chapter|episode|issue|vol\\.?|volume)\\s*#?\\S+$"), "")
+    s = s.replace(Regex("\\s+(christmas|holiday)(\\s+special)?$"), "")
     s = s.replace(Regex("\\s+#?(ii|iii|iv|v|vi|vii|viii|ix|x|\\d+)$"), "")
-    s = s.replace(Regex("^\\d+\\s+"), "")
+    // leading numbers, spelled out or not ("One Hundred and One Dalmatians", "1961 101 Dalmatians")
+    s = s.replace(Regex("^(one\\s+)?(hundred\\s+and\\s+)?(one\\s+)?"), "")
+    s = s.replace(Regex("^(\\d+\\s+)+"), "")
     return s.trim()
 }
 

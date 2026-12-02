@@ -112,17 +112,38 @@ class ShelvesTest {
         val special = title("101 Dalmatians Christmas", "Animation").copy(year = "1998", kids = true, art = art(7))
         val other = title("Die Hard", "Action", "Thriller")
         val c = Catalog(listOf(animated, live, special, other))
-        // all three Dalmatians on one shelf (the earliest movie's), none left behind
+        // the cartoons sit together in Animation (the kids-tagged special included);
+        // the live-action remake keeps its own shelf — a series unifies within its medium
         assertEquals("Animation", c.sectionOf(animated))
-        assertEquals("Animation", c.sectionOf(live))
+        assertEquals("Family", c.sectionOf(live))
         assertEquals("Animation", c.sectionOf(special))
         val shelves = c.genreShelves.toMap()
-        assertEquals(3, shelves["Animation"]!!.size)
-        assertEquals(null, shelves["Family"])
+        assertEquals(2, shelves["Animation"]!!.size)
+        assertEquals(1, shelves["Family"]!!.size)
         assertEquals(null, shelves["Kids"])
         assertEquals(c.titles.size, shelves.values.sumOf { it.size })
         // shelfTitles agrees with genreShelves
-        assertEquals(3, c.shelfTitles("Animation").size)
+        assertEquals(2, c.shelfTitles("Animation").size)
+    }
+
+    @Test fun animatedDalmatiansSitTogetherByName() {
+        // the real feed shapes: spelled-out number, Christmas special with the kids flag, sequel marker
+        assertEquals("dalmatians", seriesKey("One Hundred and One Dalmatians"))
+        assertEquals("dalmatians", seriesKey("101 Dalmatians Christmas"))
+        assertEquals("dalmatians", seriesKey("101 Dalmatians II: Patch's London Adventure"))
+        assertEquals("dalmatians", seriesKey("1961 101 Dalmatians"))
+        val original = title("One Hundred and One Dalmatians", "Adventure", "Animation", "Comedy").copy(key = "d61", year = "1961")
+        val sequel = title("101 Dalmatians II: Patch's London Adventure", "Animation", "Adventure", "Comedy").copy(key = "d03", year = "2003")
+        val christmas = title("101 Dalmatians Christmas", "Animation", "Family").copy(key = "d98", year = "1998", kids = true)
+        val live101 = title("101 Dalmatians", "Comedy", "Adventure", "Crime").copy(key = "d96", year = "1996")
+        val live102 = title("102 Dalmatians", "Family", "Comedy", "Adventure").copy(key = "d00", year = "2000")
+        val c = Catalog(listOf(original, sequel, christmas, live101, live102))
+        assertEquals("Animation", c.sectionOf(original))
+        assertEquals("Animation", c.sectionOf(sequel))
+        assertEquals("Animation", c.sectionOf(christmas))
+        // live-action ones together on their own shelf, not with the cartoons
+        assertEquals(c.sectionOf(live101), c.sectionOf(live102))
+        assertEquals("Comedy", c.sectionOf(live101))
     }
 
     @Test fun seriesNamesGroupSequelsWithoutACollection() {
