@@ -165,12 +165,13 @@ fun StoreScreen(
     update: Updater.State = Updater.State.Idle, onCheckUpdate: () -> Unit = {},
     curtainPinSet: Boolean = false, onCurtainPin: (String) -> Boolean = { false }, onCurtainReset: () -> Unit = {},
     restoreGenre: String? = null,
+    continueWatching: List<Pair<Title, Float>> = emptyList(),
 ) {
     val nav = remember { StoreNav() }
     CompositionLocalProvider(LocalNav provides nav) {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Ink.NavyTop, 0.6f to Ink.Navy))) {
         when (section) {
-            Section.Home -> HomeContent(catalog, restoreKey, onOpen, onSection)
+            Section.Home -> HomeContent(catalog, restoreKey, onOpen, onSection, continueWatching)
             Section.Browse -> GridContent("Browse All", "Every tape in the store", catalog.titles, restoreKey, onOpen)
             Section.Genres -> GenresContent(catalog, restoreGenre, onSection)
             is Section.Genre -> ShelfPage(section.name, catalog.shelfTitles(section.name), restoreKey, onOpen)
@@ -366,11 +367,15 @@ private fun HeroInfo(t: Title?, label: String?) {
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun HomeContent(catalog: Catalog, restoreKey: String?, onOpen: (Title) -> Unit, onSection: (Section) -> Unit) {
+private fun HomeContent(catalog: Catalog, restoreKey: String?, onOpen: (Title) -> Unit, onSection: (Section) -> Unit,
+                        continueWatching: List<Pair<Title, Float>> = emptyList()) {
     val first = remember { FocusRequester() }
     val displays = remember(catalog) { catalog.displays() }
-    val rows = remember(catalog, displays) {
+    val progressByKey = remember(continueWatching) { continueWatching.associate { it.first.key to it.second } }
+    val rows = remember(catalog, displays, continueWatching) {
         buildList {
+            // tapes part-watched sit right at the front of the store
+            if (continueWatching.isNotEmpty()) add(Catalog.CONTINUE_WATCHING to continueWatching.map { it.first })
             // holiday displays go at the front of the store while they're up
             // holiday racks, Manager's Picks and Cult Classics go at the front of the store
             for (d in displays) add(d)
@@ -432,7 +437,8 @@ private fun HomeContent(catalog: Catalog, restoreKey: String?, onOpen: (Title) -
                                     Box(if (ri == 0 && i == 0) Modifier.focusRequester(first) else Modifier) {
                                         ShelfBox(t, 86, 152, ri == restoreRow && t.key == restoreKey, onOpen,
                                             onFocused = { hero.highlighted = it; heroRow = ri; focusRow = ri },
-                                            leftEdge = i == 0, entry = ri == 0 && i == 0)
+                                            leftEdge = i == 0, entry = ri == 0 && i == 0,
+                                            progress = if (name == Catalog.CONTINUE_WATCHING) progressByKey[t.key] else null)
                                     }
                                 }
                             }

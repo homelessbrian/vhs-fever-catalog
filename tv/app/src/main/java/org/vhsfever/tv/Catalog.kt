@@ -79,6 +79,22 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
     val newArrivals: List<Title> by lazy { titles.sortedByDescending { it.addedAt } }
 
     /**
+     * Tapes part-watched, most recently watched first, with how far through each one is (0–1).
+     * [positions], [durations] and [watchedAt] are the player's saved places, by tape file id.
+     * Adult tapes never appear here: they stay behind the curtain.
+     */
+    fun continueWatching(positions: Map<String, Long>, durations: Map<String, Long>,
+                         watchedAt: Map<String, Long>): List<Pair<Title, Float>> =
+        titles.mapNotNull { t ->
+            val tape = t.tapes.filter { (positions[it.fileId] ?: 0L) > 30_000L }
+                .maxByOrNull { watchedAt[it.fileId] ?: 0L } ?: return@mapNotNull null
+            val pos = positions.getValue(tape.fileId)
+            val dur = durations[tape.fileId] ?: tape.minutes?.let { it * 60_000L } ?: 0L
+            val frac = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
+            if (frac >= 0.97f) null else Triple(t, frac, watchedAt[tape.fileId] ?: 0L)
+        }.sortedByDescending { it.third }.map { it.first to it.second }
+
+    /**
      * Each store section with its titles, in the store's order (see STORE_SHELVES); empty shelves are left out
      * and movies TMDB gives no genre go on "Other", last. A movie is on one shelf only, like a real rental store.
      */
@@ -115,6 +131,7 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
 
     companion object {
         const val OTHER = "Other"
+        const val CONTINUE_WATCHING = "Continue Watching"
         const val MANAGERS_PICKS = "Manager's Picks"
         const val CULT_CLASSICS = "Cult Classics"
 

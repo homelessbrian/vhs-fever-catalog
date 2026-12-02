@@ -55,6 +55,29 @@ class CatalogTest {
         for (t in catalog.titles) assertTrue(t.name, t.tmdbId != null || t.searchName.isNotBlank())
     }
 
+    @Test fun continueWatchingListsPartWatchedTapes() {
+        val bambi = catalog.titles.single { it.name == "Bambi" }
+        val other = catalog.titles.first { it.key != bambi.key && it.tapes.isNotEmpty() }
+        val positions = mapOf(
+            bambi.tapes[0].fileId to 1_800_000L,   // 30 minutes in
+            other.tapes[0].fileId to 600_000L,     // 10 minutes in
+            "not-a-real-file" to 999_999L,
+        )
+        val durations = mapOf(bambi.tapes[0].fileId to 3_600_000L, other.tapes[0].fileId to 3_600_000L)
+        val watchedAt = mapOf(bambi.tapes[0].fileId to 100L, other.tapes[0].fileId to 200L)
+        val cw = catalog.continueWatching(positions, durations, watchedAt)
+        assertEquals(listOf(other.key, bambi.key), cw.map { it.first.key })   // most recently watched first
+        assertEquals(0.5f, cw.single { it.first.key == bambi.key }.second, 0.001f)
+    }
+
+    @Test fun continueWatchingSkipsBarelyStartedAndNearlyFinished() {
+        val t = catalog.titles.first { it.tapes.isNotEmpty() }
+        val f = t.tapes[0].fileId
+        assertTrue(catalog.continueWatching(mapOf(f to 10_000L), mapOf(f to 3_600_000L), emptyMap()).isEmpty())
+        assertTrue(catalog.continueWatching(mapOf(f to 3_590_000L), mapOf(f to 3_600_000L), emptyMap()).isEmpty())
+        assertTrue(catalog.continueWatching(emptyMap(), emptyMap(), emptyMap()).isEmpty())
+    }
+
     @Test fun archiveLinkMatchesTheBots() {
         // same as scripts/vhs_movies.py archive_url (tests/test_vhs_movies.py)
         assertEquals("https://archive.org/download/item/A%20B/%5Bc%5D%20%C3%A9.mp4", Catalog.archiveUrl("item", "A B/[c] é.mp4"))

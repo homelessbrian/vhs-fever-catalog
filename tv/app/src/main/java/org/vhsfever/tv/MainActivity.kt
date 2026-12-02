@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -150,6 +153,23 @@ fun App(repo: Repo, artRepo: ArtRepo, boxRepo: BoxArtRepo, posterRepo: PosterRep
     var restoreGenre by remember { mutableStateOf<String?>(null) }
     var watchlist by remember { mutableStateOf(prefs.getStringSet("watchlist", emptySet())!!.toSet()) }
     val ctx = LocalContext.current
+    // Coming back from the player: re-read where each tape was left, for the Continue Watching shelf.
+    var resumeTick by remember { mutableIntStateOf(0) }
+    val activity = ctx as? ComponentActivity
+    DisposableEffect(activity) {
+        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) resumeTick++ }
+        activity?.lifecycle?.addObserver(obs)
+        onDispose { activity?.lifecycle?.removeObserver(obs) }
+    }
+    val continueWatching = remember(catalog, resumeTick) {
+        val pos = ctx.getSharedPreferences("positions", Context.MODE_PRIVATE).all
+            .mapNotNull { (k, v) -> (v as? Long)?.let { k to it } }.toMap()
+        catalog?.continueWatching(
+            pos.filterKeys { ':' !in it },
+            pos.filterKeys { it.endsWith(":dur") }.mapKeys { it.key.removeSuffix(":dur") },
+            pos.filterKeys { it.endsWith(":at") }.mapKeys { it.key.removeSuffix(":at") },
+        ) ?: emptyList()
+    }
     // app updates: checked a few seconds after opening, and from Settings
     var update by remember { mutableStateOf<Updater.State>(Updater.State.Idle) }
     var updateDismissed by remember { mutableStateOf(false) }
@@ -250,7 +270,7 @@ fun App(repo: Repo, artRepo: ArtRepo, boxRepo: BoxArtRepo, posterRepo: PosterRep
                         }
                     },
                     onCurtainReset = { prefs.edit().remove("curtain_pin").apply(); curtainPin = null; Curtain.open = false },
-                    restoreGenre = restoreGenre)
+                    restoreGenre = restoreGenre, continueWatching = continueWatching)
             }
             status.startsWith("Couldn’t") -> Text(status, modifier = Modifier.align(Alignment.Center).padding(48.px),
                 style = TextStyle(fontFamily = Type.Barlow, fontSize = 26.fs, color = Ink.Cream, textAlign = TextAlign.Center))

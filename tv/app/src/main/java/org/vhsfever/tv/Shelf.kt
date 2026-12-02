@@ -217,7 +217,7 @@ private fun quadPath(q: FloatArray) = Path().apply {
  */
 @Composable
 fun ShelfBox(t: Title, vhsWidth: Int, h: Int, restore: Boolean, onOpen: (Title) -> Unit, onFocused: (Title) -> Unit = {},
-             leftEdge: Boolean = false, entry: Boolean = false) {
+             leftEdge: Boolean = false, entry: Boolean = false, progress: Float? = null) {
     val fr = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     var tilt by remember { mutableFloatStateOf(14f) }
@@ -296,6 +296,13 @@ fun ShelfBox(t: Title, vhsWidth: Int, h: Int, restore: Boolean, onOpen: (Title) 
             BoxFront(t, scale = vhsWidth / 86f, modifier = Modifier.fillMaxSize().graphicsLayer(), dvd = dvd)
             // the front darkens a touch as it turns from the light
             Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.alpha(abs(angle.value) / 90f * 0.5f)) })
+            // how far through this tape you are (Continue Watching)
+            if (progress != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                .padding(horizontal = 5.px, vertical = 5.px).height(4.px)
+                .background(Color.Black.alpha(0.55f), RoundedCornerShape(2.px))) {
+                Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(4.px)
+                    .background(Ink.Gold, RoundedCornerShape(2.px)))
+            }
         }
     }
 }

@@ -183,7 +183,9 @@ class PlayerActivity : ComponentActivity() {
                 vcr.loading = state == Player.STATE_BUFFERING || state == Player.STATE_IDLE
                 vcr.ended = state == Player.STATE_ENDED
                 if (state == Player.STATE_READY) banner.visibility = View.GONE
-                if (state == Player.STATE_ENDED) { prefs.edit().remove(fileId).apply(); vcr.show("eject") }
+                if (state == Player.STATE_ENDED) {
+                    prefs.edit().remove(fileId).remove("$fileId:dur").remove("$fileId:at").apply(); vcr.show("eject")
+                }
             }
         })
         val from = intent.getLongExtra("startMs", -1L)
@@ -373,7 +375,11 @@ class PlayerActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         if (player.playbackState != Player.STATE_ENDED && player.currentPosition > 30_000) {
-            prefs.edit().putLong(fileId, player.currentPosition).apply()
+            // where you stopped, how long the tape is, and when — the store's Continue Watching shelf uses all three
+            val e = prefs.edit().putLong(fileId, player.currentPosition)
+                .putLong("$fileId:at", System.currentTimeMillis())
+            player.duration.takeIf { it != C.TIME_UNSET && it > 0 }?.let { e.putLong("$fileId:dur", it) }
+            e.apply()
         }
         player.pause()
     }
