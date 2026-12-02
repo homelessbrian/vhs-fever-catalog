@@ -60,6 +60,8 @@ class ShelvesTest {
         // outrank what the movie actually is (Spice World is a comedy, Donnie Darko a drama)
         assertEquals("Comedy", storeSection(listOf("Adventure", "Fantasy", "Drama", "Comedy", "Music")))   // Spice World (TMDB order)
         assertEquals("Drama", storeSection(listOf("Drama", "Mystery", "Science Fiction", "Thriller")))     // Donnie Darko
+        assertEquals("Drama", storeSection(listOf("Fantasy", "Drama", "Thriller", "Science Fiction", "Mystery"))) // Donnie Darko, TMDB id order
+        assertEquals("Drama", storeSection(listOf("Drama", "Fantasy", "Crime")))                            // The Green Mile
         assertEquals("Drama", storeSection(listOf("Drama", "Science Fiction")))                            // Contact
         assertEquals("Science Fiction", storeSection(listOf("Action", "Science Fiction", "Thriller")))     // Total Recall
         assertEquals("Fantasy", storeSection(listOf("Adventure", "Fantasy", "Action")))                    // Conan

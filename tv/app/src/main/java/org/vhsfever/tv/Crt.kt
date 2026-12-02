@@ -202,12 +202,12 @@ fun CounterTv(t: Title, tape: Tape?, playPreview: Boolean, w: Float, h: Float, o
             border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(3.px, Ink.Gold), shape = shape)),
             glow = ClickableSurfaceDefaults.glow(focusedGlow = androidx.tv.material3.Glow(Ink.Gold.alpha(0.3f), 18.px)),
         ) {
-            // dark until the picture starts
-            Box(Modifier.fillMaxSize().clip(shape).background(Color.Black)) {
+            // dark until the picture starts; no clip and no glass over the picture — both can
+            // leave YouTube's video surface black on some TVs (the photo's bezel covers the edges)
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
                 if (playPreview && trailerKeys != null) TrailerVideo(trailerKeys, onShowing = { showing = it },
                     onTime = { trailerTime = it }, onFailed = { showing = false; trailerFailed = true }, onPlayer = { yt = it })
                 else if (tape != null && playPreview && trailers != null) TapeVideo(tape, onShowing = { showing = it }, onPosition = { position = it })
-                CrtGlass()
                 Text("PLAY ▶", modifier = Modifier.padding(start = 24.px, top = 18.px), style = vt)
                 Text((if (showsTrailer) "TRAILER " else "SP ") + clock(if (showsTrailer) (trailerTime * 1000).toLong() else position),
                     modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.px, bottom = 10.px), style = vt)

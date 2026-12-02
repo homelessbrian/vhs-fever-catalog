@@ -378,7 +378,8 @@ private fun HeroPhoto(playing: Title?, posters: List<Title> = emptyList()) {
             TrailerVideo(trailerKeys ?: emptyList(), onShowing = { trailerShowing = it }, onTime = {},
                 onFailed = { trailerShowing = false; trailerFailed = true })
             if (tape != null) TapeVideo(tape, onShowing = { tapeShowing = it }, onPosition = {})
-            CrtGlass(k = 0.8f, moving = false)
+            // no glass drawn over the picture: a canvas over YouTube's video surface can
+            // leave it black on some TVs (the photo's own bezel overlay still sells the set)
             Text("PLAY ▶", modifier = Modifier.padding(start = 18.px, top = 14.px),
                 style = TextStyle(fontFamily = Type.Vt, fontSize = 18.fs, color = Color.White, shadow = Shadow(Color.Black, Offset(1f, 1f), 0f)))
         }

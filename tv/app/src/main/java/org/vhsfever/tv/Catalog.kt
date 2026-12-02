@@ -503,7 +503,7 @@ fun storeSection(genres: List<String>, year: String? = null): String {
         "Western" in g -> "Western"
         "War" in top2 || (main == "History" && "War" in g) -> "War"
         "Sci-Fi" in g && "Drama" !in g -> "Science Fiction"
-        "Fantasy" in g && "Comedy" !in g -> "Fantasy"
+        "Fantasy" in g && "Comedy" !in g && "Drama" !in g -> "Fantasy"
         main == "Thriller" -> when (second) { "Crime" -> "Crime"; "Mystery" -> "Mystery"; else -> "Thriller" }
         main == "Drama" && "Sci-Fi" in g -> "Drama"
         main == "Drama" -> when (second) {
@@ -512,6 +512,9 @@ fun storeSection(genres: List<String>, year: String? = null): String {
         }
         main == "History" -> "Drama"
         main == "Music" -> "Music & Musicals"
+        // a drama with a fantasy or sci-fi premise is still a drama (Donnie Darko, The Green Mile):
+        // TMDB sorts Fantasy/Sci-Fi ahead of Drama by genre id, so they must not win by position
+        (main == "Fantasy" || main == "Sci-Fi") && "Drama" in g -> "Drama"
         main in STORE_SHELVES -> main
         else -> Catalog.OTHER
     }
