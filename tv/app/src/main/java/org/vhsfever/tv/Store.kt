@@ -331,12 +331,14 @@ internal fun wallPosters(titles: List<Title>): List<Title> {
 
 /** Real catalog posters pinned over the banner's poster frames, dimmed to sit in the photo's light. */
 @Composable
-internal fun BannerPosters(titles: List<Title>, scale: Float, originX: Float, originY: Float) {
+internal fun BannerPosters(titles: List<Title>, scale: Float, originX: Float, originY: Float, shrink: Float = 1f) {
     val faded = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.65f) }) }
     titles.take(POSTER_RECTS.size).forEachIndexed { i, t ->
         val r = POSTER_RECTS[i]
-        Box(Modifier.offset((originX + r[0] * scale).px, (originY + r[1] * scale).px)
-            .size((r[2] * scale).px, (r[3] * scale).px)
+        // shrink toward the frame's bottom center, so smaller posters keep their bottoms lined up
+        val w = r[2] * shrink; val h = r[3] * shrink
+        Box(Modifier.offset((originX + (r[0] + (r[2] - w) / 2) * scale).px, (originY + (r[1] + r[3] - h) * scale).px)
+            .size((w * scale).px, (h * scale).px)
             .shadow(3.px, RoundedCornerShape(2.px))
             .border(2.px, Color(0xFF141414), RoundedCornerShape(2.px))
             .clip(RoundedCornerShape(2.px)).background(Color(0xFF0D0A08))) {
@@ -385,10 +387,12 @@ private fun HeroPhoto(playing: Title?, posters: List<Title> = emptyList()) {
                 style = TextStyle(fontFamily = Type.Vt, fontSize = 18.fs, color = Color.White, shadow = Shadow(Color.Black, Offset(1f, 1f), 0f)))
         }
         TvOverlay(PHOTO_SCALE, PHOTO_X, PHOTO_Y)
-        // fade the left under the menu and welcome text, and the bottom into the shelves
+        // fade the left under the menu and welcome text, and the bottom into the shelves —
+        // long and gradual, so no hard line shows where the photo meets the blue
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-            0f to Ink.NavyTop, 0.08f to Color(0xE60C1340), 0.45f to Color(0x660C1340), 0.6f to Color(0x000C1340))))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.72f to Color(0x00080B22), 1f to Ink.Navy)))
+            0f to Ink.NavyTop, 0.2f to Color(0xE60C1340), 0.5f to Color(0x590C1340), 0.8f to Color(0x000C1340))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            0.45f to Color(0x00080B22), 0.72f to Color(0x66080B22), 0.9f to Color(0xCC080B22), 1f to Ink.Navy)))
     }
 }
 

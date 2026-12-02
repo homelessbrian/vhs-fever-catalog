@@ -117,12 +117,16 @@ fun DetailScreen(
         Image(painterResource(R.drawable.store_hero), null, contentScale = ContentScale.FillBounds,
             modifier = Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset(DETAIL_PHOTO_X.px, DETAIL_PHOTO_Y.px)
                 .size((2352f * DETAIL_PHOTO_SCALE).px, (1008f * DETAIL_PHOTO_SCALE).px))
+        // smaller posters here than on Home: at this zoom the full-size ones covered the OPEN sign and shelves
         BannerPosters(remember(catalog) { wallPosters(catalog.titles) },
-            DETAIL_PHOTO_SCALE, DETAIL_PHOTO_X, DETAIL_PHOTO_Y)
-        // darken the aisles on the left for the box and the writing, and the floor for the shelf of spines
+            DETAIL_PHOTO_SCALE, DETAIL_PHOTO_X, DETAIL_PHOTO_Y, shrink = 0.72f)
+        // darken the aisles on the left for the box and the writing, and the floor for the shelf of
+        // spines — long, gradual fades so no hard line shows where the photo meets the blue
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-            0f to Ink.Navy.alpha(0.97f), 0.38f to Ink.Navy.alpha(0.92f), 0.52f to Ink.Navy.alpha(0.5f), 0.6f to Ink.Navy.alpha(0f))))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.7f to Ink.Navy.alpha(0f), 1f to Ink.Navy.alpha(0.85f))))
+            0f to Ink.Navy.alpha(0.97f), 0.3f to Ink.Navy.alpha(0.94f), 0.5f to Ink.Navy.alpha(0.72f),
+            0.68f to Ink.Navy.alpha(0.35f), 0.82f to Ink.Navy.alpha(0f))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            0.45f to Ink.Navy.alpha(0f), 0.7f to Ink.Navy.alpha(0.45f), 0.88f to Ink.Navy.alpha(0.8f), 1f to Ink.Navy.alpha(0.97f))))
 
         // the trailer on the counter TV; select it to watch full screen
         Box(Modifier.offset(DETAIL_TV_X.px, DETAIL_TV_Y.px)) {
