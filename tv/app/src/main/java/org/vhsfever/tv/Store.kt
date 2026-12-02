@@ -398,12 +398,14 @@ private fun HeroPhoto(playing: Title?, posters: List<Title> = emptyList()) {
 private fun HeroPhotoOf(hero: HeroState, posters: List<Title> = emptyList()) = HeroPhoto(hero.playing, posters)
 
 @Composable
-private fun HeroInfoOf(hero: HeroState, label: () -> String?) = HeroInfo(hero.highlighted, label())
+private fun HeroInfoOf(hero: HeroState, label: () -> String?) = HeroInfo(hero.shown, label())
 
 /** The movie the remote is on, and (once the remote settles on it) the one playing on the store TV. */
 @Stable
 private class HeroState(initial: Title?) {
     var highlighted by mutableStateOf(initial)
+    /** The title the info panel shows: follows [highlighted] a beat later, so fast scrolling doesn't re-lay-out text per box. */
+    var shown by mutableStateOf(initial)
     var playing by mutableStateOf<Title?>(null)
 }
 
@@ -419,7 +421,9 @@ private fun rememberHero(initial: Title?, near: (Title) -> List<Title>): HeroSta
         val t = h.highlighted
         // look the trailers up while the remote settles, so the picture starts sooner
         if (t != null && !inspection) scope.launch { Trailers.prefetch(ctx, listOf(t) + near(t)) }
-        delay(600)            // wait for the remote to settle before loading a video
+        delay(120)
+        h.shown = h.highlighted
+        delay(480)            // wait for the remote to settle before loading a video
         h.playing = h.highlighted
     }
     return h
@@ -497,7 +501,8 @@ private fun HomeContent(catalog: Catalog, restoreKey: String?, onOpen: (Title) -
     // keep the shelf you're on lined up at the top, instead of a half-cut shelf above it
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = restoreRow.coerceAtLeast(0))
     LaunchedEffect(focusRow) { if (focusRow >= 0) runCatching { listState.animateScrollToItem(focusRow) } }
-    val rowsTop by animateDpAsState(if (collapsed) 352.px else 452.px, label = "rowsTop")
+    // not animated: sliding the whole list's top padding while it also scrolls made Up/Down jumpy
+    val rowsTop = if (collapsed) 352.px else 452.px
     val genres = displays.map { it.first } + catalog.genreShelves.map { it.first }.take(8)
 
     Box(Modifier.fillMaxSize()) {

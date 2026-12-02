@@ -275,8 +275,13 @@ fun ShelfBox(t: Title, vhsWidth: Int, h: Int, restore: Boolean, onOpen: (Title) 
             else drawPath(quadPath(front), Color.White.alpha(0.2f), style = Stroke(1f))
         }) {
         val faceMod = { face: Int -> Modifier.drawWithContent {
-            val s = density * unit
-            drawOnto(shape.corners(angle.value, grow.value, lift.value, face).scaled(s))
+            // at rest the front is a plain rectangle: draw it straight, with no perspective
+            // mapping, so scrolling a row doesn't re-map every box on every frame
+            if (face == 0 && angle.value == 0f && grow.value == 1f && lift.value == 0f) drawContent()
+            else {
+                val s = density * unit
+                drawOnto(shape.corners(angle.value, grow.value, lift.value, face).scaled(s))
+            }
         } }
         // Each face's printing is kept as a finished picture (graphicsLayer), so while the box turns and lifts only
         // that picture is moved, instead of the poster, title and wear being drawn again on every frame.
