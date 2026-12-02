@@ -474,10 +474,13 @@ fun seriesKey(name: String): String {
  *  - Concert tapes go in Music & Musicals; other documentaries in Documentary.
  *  - Kids' and family movies go in Family (Home Alone, the Muppets, Mary Poppins).
  *  - Anything scary goes in Horror, even a horror comedy or musical.
- *  - Other musicals go in Music & Musicals (Grease, Purple Rain).
  *  - A comedy (Comedy first, or second behind anything but Drama) goes in Comedy. TMDB tags a lot of
- *    comedies "Sci-Fi" or "Fantasy" just for the premise (Back to the Future), so those stay in Comedy.
+ *    comedies "Sci-Fi" or "Fantasy" just for the premise (Back to the Future, Spice World), so those
+ *    stay in Comedy: a Fantasy or Sci-Fi tag never outranks a Comedy one.
+ *  - Other musicals go in Music & Musicals (Grease, Purple Rain).
  *  - Then Western, War, Science Fiction (Star Wars, Total Recall) and Fantasy (Conan, Labyrinth).
+ *    A drama with a sci-fi premise stays in Drama (Donnie Darko, Contact): the Sci-Fi tag only wins
+ *    when the movie isn't a drama first.
  *  - The rest by the movie's main genre: Action, Adventure, Thriller, Mystery, Crime, Romance, Drama.
  */
 fun storeSection(genres: List<String>, year: String? = null): String {
@@ -494,13 +497,15 @@ fun storeSection(genres: List<String>, year: String? = null): String {
         "Documentary" in g -> "Documentary"
         "Family" in g -> "Family"
         "Horror" in g -> "Horror"
+        main == "Comedy" || (second == "Comedy" && main != "Drama") ||
+            ("Comedy" in g && (main == "Adventure" || main == "Fantasy")) -> "Comedy"
         "Music" in top2 -> "Music & Musicals"
-        main == "Comedy" || (second == "Comedy" && main != "Drama") -> "Comedy"
         "Western" in g -> "Western"
         "War" in top2 || (main == "History" && "War" in g) -> "War"
-        "Sci-Fi" in g -> "Science Fiction"
-        "Fantasy" in top2 -> "Fantasy"
+        "Sci-Fi" in g && "Drama" !in g -> "Science Fiction"
+        "Fantasy" in g && "Comedy" !in g -> "Fantasy"
         main == "Thriller" -> when (second) { "Crime" -> "Crime"; "Mystery" -> "Mystery"; else -> "Thriller" }
+        main == "Drama" && "Sci-Fi" in g -> "Drama"
         main == "Drama" -> when (second) {
             "Romance" -> "Romance"; "Crime" -> "Crime"; "Mystery" -> "Mystery"; "Thriller" -> "Thriller"
             "Action" -> "Action"; "Adventure" -> "Adventure"; else -> "Drama"

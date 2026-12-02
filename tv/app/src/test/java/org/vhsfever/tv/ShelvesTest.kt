@@ -56,6 +56,14 @@ class ShelvesTest {
         assertEquals("Animation", storeSection(listOf("Animation", "Family"), "1950"))
         assertEquals("Romance", storeSection(listOf("Drama", "Romance"), "1960"))
         assertEquals(Catalog.OTHER, storeSection(emptyList()))
+        // TMDB's genre order is by genre id, not importance: a stray Fantasy/Sci-Fi tag must not
+        // outrank what the movie actually is (Spice World is a comedy, Donnie Darko a drama)
+        assertEquals("Comedy", storeSection(listOf("Adventure", "Fantasy", "Drama", "Comedy", "Music")))   // Spice World (TMDB order)
+        assertEquals("Drama", storeSection(listOf("Drama", "Mystery", "Science Fiction", "Thriller")))     // Donnie Darko
+        assertEquals("Drama", storeSection(listOf("Drama", "Science Fiction")))                            // Contact
+        assertEquals("Science Fiction", storeSection(listOf("Action", "Science Fiction", "Thriller")))     // Total Recall
+        assertEquals("Fantasy", storeSection(listOf("Adventure", "Fantasy", "Action")))                    // Conan
+        assertEquals("Comedy", storeSection(listOf("Comedy", "Fantasy", "Drama")))                         // Big
         // every shelf a movie can land on is one of Brian's
         for (g in listOf("Action", "Adventure", "Comedy", "Crime", "Documentary", "Drama", "Family", "Fantasy", "History",
                 "Horror", "Music", "Mystery", "Romance", "Science Fiction", "Thriller", "War", "Western", "Kids", "Reality"))

@@ -165,10 +165,13 @@ abstract class ScreensBase(private val tag: String) {
 
     @Test fun homeMenuAndBack() = menuRoundTrip(Section.Home, "8-nav-home")
     @Test fun browseMenuAndBack() = menuRoundTrip(Section.Browse, "8-nav-browse")
-    @Test fun genreMenuAndBack() = menuRoundTrip(Section.Genre(catalog.genreShelves.first().first), "8-nav-genre")
+    // the biggest shelf, so Down/Right always have somewhere to go whatever the shelving rules do
+    private val biggestGenre get() = catalog.genreShelves.maxBy { it.second.size }.first
+
+    @Test fun genreMenuAndBack() = menuRoundTrip(Section.Genre(biggestGenre), "8-nav-genre")
 
     @Test fun genrePage() {
-        show { StoreScreen(catalog, Section.Genre(catalog.genreShelves.first().first), "", emptySet(), null, {}, {}, {}) }
+        show { StoreScreen(catalog, Section.Genre(biggestGenre), "", emptySet(), null, {}, {}, {}) }
         shot("3-genre-page")
     }
 
