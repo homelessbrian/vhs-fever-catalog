@@ -91,6 +91,40 @@ class ShelvesTest {
         assertEquals(Catalog.OTHER, c.genreShelves.last().first)
     }
 
+    @Test fun aSeriesSitsTogetherOnOneShelf() {
+        fun art(collection: Int?) = Art(poster = null, backdrop = null, overview = null, year = null, collection = collection)
+        // the Dalmatians problem: animated original, live-action remake, a kids-tagged special
+        val animated = title("One Hundred and One Dalmatians", "Animation", "Family").copy(year = "1961", art = art(7))
+        val live = title("101 Dalmatians", "Family", "Comedy").copy(year = "1996", art = art(7))
+        val special = title("101 Dalmatians Christmas", "Animation").copy(year = "1998", kids = true, art = art(7))
+        val other = title("Die Hard", "Action", "Thriller")
+        val c = Catalog(listOf(animated, live, special, other))
+        // all three Dalmatians on one shelf (the earliest movie's), none left behind
+        assertEquals("Animation", c.sectionOf(animated))
+        assertEquals("Animation", c.sectionOf(live))
+        assertEquals("Animation", c.sectionOf(special))
+        val shelves = c.genreShelves.toMap()
+        assertEquals(3, shelves["Animation"]!!.size)
+        assertEquals(null, shelves["Family"])
+        assertEquals(null, shelves["Kids"])
+        assertEquals(c.titles.size, shelves.values.sumOf { it.size })
+        // shelfTitles agrees with genreShelves
+        assertEquals(3, c.shelfTitles("Animation").size)
+    }
+
+    @Test fun seriesNamesGroupSequelsWithoutACollection() {
+        assertEquals("friday the 13th", seriesKey("Friday the 13th Part 2"))
+        assertEquals("friday the 13th", seriesKey("Friday the 13th"))
+        assertEquals("dalmatians", seriesKey("102 Dalmatians"))
+        assertEquals("star wars", seriesKey("Star Wars: Episode IV - A New Hope"))
+        assertEquals("rocky", seriesKey("Rocky II"))
+        // no collection: the name alone still keeps the series together, majority shelf wins
+        val a = title("Jaws", "Horror", "Thriller").copy(year = "1975")
+        val b = title("Jaws 2", "Thriller", "Adventure").copy(year = "1978")
+        val c = Catalog(listOf(a, b))
+        assertEquals(c.sectionOf(a), c.sectionOf(b))
+    }
+
     @Test fun realTrailerBeforeTeasersAndClips() {
         fun v(key: String, type: String, official: Boolean = true, site: String = "YouTube") =
             JSONObject().put("key", key).put("type", type).put("official", official).put("site", site).put("iso_639_1", "en")

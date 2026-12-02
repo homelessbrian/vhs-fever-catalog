@@ -95,11 +95,35 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
         }.sortedByDescending { it.third }.map { it.first to it.second }
 
     /**
+     * The shelf a title actually sits on. A series sits together on one shelf, like a real store:
+     * titles in the same TMDB collection (or, with no collection, sharing a series name once sequel
+     * markers are stripped) all take the shelf most of them are on — ties go to the earliest movie's.
+     * So the Dalmatians aren't split between Kids, Animation and Family.
+     */
+    val sectionByKey: Map<String, String> by lazy {
+        val out = HashMap<String, String>()
+        fun unify(members: List<Title>) {
+            if (members.size < 2) return
+            val counts = members.groupingBy { it.section }.eachCount()
+            if (counts.size < 2) return
+            val best = counts.values.max()
+            val chosen = members.filter { counts[it.section] == best }
+                .minByOrNull { it.year?.take(4)?.toIntOrNull() ?: Int.MAX_VALUE }?.section ?: return
+            for (m in members) out[m.key] = chosen
+        }
+        titles.filter { it.art?.collection != null }.groupBy { it.art!!.collection!! }.values.forEach(::unify)
+        titles.filter { it.key !in out }.groupBy { seriesKey(it.name) }.values.forEach(::unify)
+        out
+    }
+
+    fun sectionOf(t: Title): String = sectionByKey[t.key] ?: t.section
+
+    /**
      * Each store section with its titles, in the store's order (see STORE_SHELVES); empty shelves are left out
      * and movies TMDB gives no genre go on "Other", last. A movie is on one shelf only, like a real rental store.
      */
     val genreShelves: List<Pair<String, List<Title>>> by lazy {
-        val bySection = titles.groupBy { it.section }
+        val bySection = titles.groupBy { sectionOf(it) }
         STORE_SHELVES.mapNotNull { s -> bySection[s]?.let { s to it } } +
             listOfNotNull(bySection[OTHER]?.let { OTHER to it })
     }
@@ -116,7 +140,7 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
         CULT_CLASSICS -> cultClassics
         else -> {
             val h: Holiday? = Holidays.ALL.firstOrNull { it.name == name }
-            if (h != null) titles.filter { t -> Holidays.matches(t, h) } else titles.filter { t -> t.section == name }
+            if (h != null) titles.filter { t -> Holidays.matches(t, h) } else titles.filter { t -> sectionOf(t) == name }
         }
     }
 
@@ -425,6 +449,21 @@ val STORE_SHELVES = listOf(
 
 /** Live-action movies made before this year go on the Classics shelf. */
 const val CLASSICS_BEFORE = 1960
+
+/**
+ * The series a title belongs to, for shelving sequels together when TMDB has no collection for them:
+ * the name with subtitles and sequel markers stripped ("Friday the 13th Part 2" → "friday the 13th",
+ * "102 Dalmatians" → "dalmatians"). Deliberately conservative: it only strips clear sequel markers.
+ */
+fun seriesKey(name: String): String {
+    var s = name.lowercase().trim()
+    s = s.removePrefix("the ")
+    s = s.substringBefore(" - ").substringBefore(": ").trim()
+    s = s.replace(Regex("\\s+(part|chapter|episode|vol\\.?|volume)\\s+\\S+$"), "")
+    s = s.replace(Regex("\\s+(ii|iii|iv|v|vi|vii|viii|ix|x|\\d+)$"), "")
+    s = s.replace(Regex("^\\d+\\s+"), "")
+    return s.trim()
+}
 
 /**
  * Where a rental store would file a movie with these TMDB genres, thinking like a Blockbuster clerk:

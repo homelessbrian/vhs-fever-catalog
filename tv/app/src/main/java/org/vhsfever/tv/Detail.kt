@@ -136,7 +136,7 @@ fun DetailScreen(
         // top bar
         Row(Modifier.offset(48.px, 24.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.px)) {
             StoreButton("← BACK TO STORE", Modifier, Ink.Gold, Ink.Gold, onBack, size = 18)
-            val genre = t.section.takeIf { it != Catalog.OTHER && !t.adult } ?: t.shelf
+            val genre = catalog.sectionOf(t).takeIf { it != Catalog.OTHER && !t.adult } ?: t.shelf
             Text("${genre.uppercase()} SHELF", style = TextStyle(fontFamily = Type.Mono, fontSize = 13.fs, letterSpacing = 1.6f.fs, color = Ink.Soft))
         }
 

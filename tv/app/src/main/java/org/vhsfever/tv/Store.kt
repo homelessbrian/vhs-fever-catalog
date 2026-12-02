@@ -398,7 +398,8 @@ private fun HeroPhoto(playing: Title?, posters: List<Title> = emptyList()) {
 private fun HeroPhotoOf(hero: HeroState, posters: List<Title> = emptyList()) = HeroPhoto(hero.playing, posters)
 
 @Composable
-private fun HeroInfoOf(hero: HeroState, label: () -> String?) = HeroInfo(hero.shown, label())
+private fun HeroInfoOf(hero: HeroState, sectionOf: (Title) -> String, label: () -> String?) =
+    HeroInfo(hero.shown, label(), hero.shown?.let(sectionOf))
 
 /** The movie the remote is on, and (once the remote settles on it) the one playing on the store TV. */
 @Stable
@@ -441,7 +442,7 @@ private fun around(list: List<Title>, t: Title, n: Int = 3): List<Title> {
  * (the shelf it's on, or the genre page).
  */
 @Composable
-private fun HeroInfo(t: Title?, label: String?) {
+private fun HeroInfo(t: Title?, label: String?, section: String? = null) {
     val sh = Shadow(Color(0xCC000000), Offset(0f, 3f), 8f)
     Column(Modifier.offset(252.px, 54.px).width(500.px).height(290.px)) {
         if (label != null) Text(label.uppercase(), maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -455,7 +456,7 @@ private fun HeroInfo(t: Title?, label: String?) {
         val a = t.art
         val minutes = a?.runtime ?: t.tapes.firstOrNull()?.minutes
         val meta = listOfNotNull(t.year, a?.rating, minutes?.let { "$it min" },
-            t.section.takeIf { it != Catalog.OTHER && !t.adult }, a?.director?.let { "Dir. $it" }).joinToString("  ·  ")
+            (section ?: t.section).takeIf { it != Catalog.OTHER && !t.adult }, a?.director?.let { "Dir. $it" }).joinToString("  ·  ")
         if (meta.isNotBlank()) Text(meta, modifier = Modifier.padding(top = 12.px), maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = TextStyle(fontFamily = Type.Mono, fontSize = 15.fs, color = Ink.Lavender, shadow = sh))
         val cast = a?.cast?.take(3)?.joinToString(", ")?.takeIf { it.isNotBlank() }
@@ -507,7 +508,7 @@ private fun HomeContent(catalog: Catalog, restoreKey: String?, onOpen: (Title) -
 
     Box(Modifier.fillMaxSize()) {
         HeroPhotoOf(hero, posters)
-        HeroInfoOf(hero) { rows.getOrNull(heroRow)?.first }
+        HeroInfoOf(hero, catalog::sectionOf) { rows.getOrNull(heroRow)?.first }
         AnimatedVisibility(!collapsed && genres.isNotEmpty(), enter = fadeIn(), exit = fadeOut(),
             modifier = Modifier.offset(0.px, 352.px)) {
             RowWithEdgeRoom(start = 20, end = 60) {
@@ -652,7 +653,7 @@ private fun ShelfPage(genre: String, titles: List<Title>, restoreKey: String?, o
     val posters = remember(titles) { wallPosters(titles) }
     Box(Modifier.fillMaxSize()) {
         HeroPhotoOf(hero, posters)
-        HeroInfoOf(hero) { "$genre  ·  ${titles.size} ${if (titles.size == 1) "tape" else "tapes"}" }
+        HeroInfoOf(hero, { genre }) { "$genre  ·  ${titles.size} ${if (titles.size == 1) "tape" else "tapes"}" }
         Box(Modifier.fillMaxSize().padding(top = 352.px)) {
             if (titles.isEmpty()) Text("No tapes here yet.", modifier = Modifier.padding(start = 252.px, top = 20.px),
                 style = TextStyle(fontFamily = Type.Barlow, fontSize = 22.fs, color = Ink.Body))
@@ -701,7 +702,7 @@ private fun SearchContent(catalog: Catalog, restoreKey: String?, onOpen: (Title)
     LaunchedEffect(Unit) { if (restoreKey == null) runCatching { field.requestFocus() } }
     val words = remember(q) { q.lowercase().split(' ').filter { it.isNotBlank() } }
     // by title, year and genre (file names aren't shown anywhere, so they aren't searched either)
-    val hay = remember(catalog) { catalog.titles.map { t -> t to listOfNotNull(t.name, t.year, t.section, *t.genres.toTypedArray()).joinToString(" ").lowercase() } }
+    val hay = remember(catalog) { catalog.titles.map { t -> t to listOfNotNull(t.name, t.year, catalog.sectionOf(t), *t.genres.toTypedArray()).joinToString(" ").lowercase() } }
     val hits = remember(words, hay) { if (words.isEmpty()) emptyList() else hay.filter { (_, h) -> words.all { it in h } }.map { it.first } }
     Column(Modifier.fillMaxSize()) {
         SectionHeader("Search", if (words.isEmpty()) "Type a title" else "${hits.size} found")
