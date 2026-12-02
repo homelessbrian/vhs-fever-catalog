@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -76,7 +77,9 @@ import kotlinx.coroutines.delay
 fun previewStartMs(tape: Tape) = ((tape.minutes ?: 0) * 60_000L * 0.2).toLong()
 
 /**
- * Plays [tape] silently, filling its space. Moves to the Archive's copy if the marked file won't play.
+ * Plays [tape] silently, filling its space: five random seconds, a second of static, five more —
+ * like a store TV left running. Clips only come from the first half of the movie, so nothing
+ * spoils the ending. Moves to the Archive's copy if the marked file won't play.
  * Pauses when the app is in the background. Reports when the picture appears and where it is.
  */
 @OptIn(UnstableApi::class)
@@ -98,8 +101,9 @@ fun TapeVideo(tape: Tape, onShowing: (Boolean) -> Unit, onPosition: (Long) -> Un
         ExoPlayer.Builder(ctx)
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultHttpDataSource.Factory()
                 .setUserAgent("VHS-FEVER-TV").setAllowCrossProtocolRedirects(true)))
-            .build().apply { volume = 0f; repeatMode = Player.REPEAT_MODE_ONE }
+            .build().apply { volume = 0f; repeatMode = Player.REPEAT_MODE_OFF }
     }
+    var static by remember(tape.fileId) { mutableStateOf(false) }
     DisposableEffect(tape.fileId) {
         val startMs = previewStartMs(tape)
         var source = 0
@@ -129,7 +133,42 @@ fun TapeVideo(tape: Tape, onShowing: (Boolean) -> Unit, onPosition: (Long) -> Un
     LaunchedEffect(tape.fileId) {
         while (true) { position(player.currentPosition); delay(500) }
     }
-    AndroidView(factory = { TextureView(it).also { v -> player.setVideoTextureView(v) } }, modifier = modifier.fillMaxSize())
+    // the clip loop: five random seconds from the first half, a second of static, repeat
+    LaunchedEffect(tape.fileId) {
+        val rnd = kotlin.random.Random(tape.fileId.hashCode())
+        while (true) {
+            val dur = player.duration.takeIf { it > 0 } ?: ((tape.minutes ?: 0) * 60_000L)
+            if (dur > 10_000) {
+                val maxStart = dur / 2 - 5_000
+                player.seekTo(if (maxStart > 0) rnd.nextLong(maxStart) else 0L)
+                player.play()
+                delay(5_000)
+                player.pause(); static = true
+                delay(1_000)
+                static = false
+            } else delay(500)
+        }
+    }
+    Box(modifier.fillMaxSize()) {
+        AndroidView(factory = { TextureView(it).also { v -> player.setVideoTextureView(v) } }, modifier = Modifier.fillMaxSize())
+        if (static) StaticNoise()
+    }
+}
+
+/** A second of tube static between clips: random gray snow, redrawn every frame. */
+@Composable
+private fun StaticNoise() {
+    val tick by rememberInfiniteTransition(label = "static").animateFloat(0f, 1f,
+        infiniteRepeatable(tween(50, easing = LinearEasing), RepeatMode.Restart), label = "snow")
+    Canvas(Modifier.fillMaxSize()) {
+        val rnd = kotlin.random.Random((tick * 1_000_000).toInt() + size.width.toInt())
+        drawRect(Color(0xFF101010))
+        repeat(900) {
+            val g = rnd.nextInt(40, 230)
+            drawRect(Color(g, g, g), Offset(rnd.nextFloat() * size.width, rnd.nextFloat() * size.height),
+                Size(3f + rnd.nextFloat() * 7f, 2f + rnd.nextFloat() * 4f))
+        }
+    }
 }
 
 /** Scan lines, phosphor stripes, a rolling bar and a vignette, laid over a picture to make it look like an old tube. */
@@ -202,14 +241,14 @@ fun CounterTv(t: Title, tape: Tape?, playPreview: Boolean, w: Float, h: Float, o
             border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(3.px, Ink.Gold), shape = shape)),
             glow = ClickableSurfaceDefaults.glow(focusedGlow = androidx.tv.material3.Glow(Ink.Gold.alpha(0.3f), 18.px)),
         ) {
-            // dark until the picture starts; no clip and no glass over the picture — both can
-            // leave YouTube's video surface black on some TVs (the photo's bezel covers the edges)
+            // the set plays random clips of the tape itself; the trailer plays full-screen on select.
+            // dark until the picture starts; no clip and no glass over the picture
             Box(Modifier.fillMaxSize().background(Color.Black)) {
-                if (playPreview && trailerKeys != null) TrailerVideo(trailerKeys, onShowing = { showing = it },
+                if (tape != null && playPreview) TapeVideo(tape, onShowing = { showing = it }, onPosition = { position = it })
+                else if (playPreview && trailerKeys != null) TrailerVideo(trailerKeys, onShowing = { showing = it },
                     onTime = { trailerTime = it }, onFailed = { showing = false; trailerFailed = true }, onPlayer = { yt = it })
-                else if (tape != null && playPreview && trailers != null) TapeVideo(tape, onShowing = { showing = it }, onPosition = { position = it })
                 Text("PLAY ▶", modifier = Modifier.padding(start = 24.px, top = 18.px), style = vt)
-                Text((if (showsTrailer) "TRAILER " else "SP ") + clock(if (showsTrailer) (trailerTime * 1000).toLong() else position),
+                Text((if (tape != null) "SP " else "TRAILER ") + clock(if (tape != null) position else (trailerTime * 1000).toLong()),
                     modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.px, bottom = 10.px), style = vt)
             }
         }

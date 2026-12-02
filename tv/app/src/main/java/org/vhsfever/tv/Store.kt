@@ -32,12 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.res.imageResource
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -268,12 +263,10 @@ private const val HERO_W = 2352 * PHOTO_SCALE
 private const val HERO_X = 1280 - HERO_W
 private const val PHOTO_X = 0f
 private const val PHOTO_Y = -30f
-// the picture fills the glass exactly (banner px 1595,359, 373×380 — measured off the photo);
-// nothing is drawn over it, because YouTube's video surface stays black under any overlay
-private const val TV_X = PHOTO_X + 1595 * PHOTO_SCALE
-private const val TV_Y = PHOTO_Y + 359 * PHOTO_SCALE
-private const val TV_W = 373 * PHOTO_SCALE
-private const val TV_H = 380 * PHOTO_SCALE
+private const val TV_X = PHOTO_X + 1583 * PHOTO_SCALE
+private const val TV_Y = PHOTO_Y + 347 * PHOTO_SCALE
+private const val TV_W = 397 * PHOTO_SCALE
+private const val TV_H = 404 * PHOTO_SCALE
 
 /*
  * The TV's glass is cut out of tv_overlay.webp (a crop of the banner at 1450,330 sized 800×570,
@@ -286,26 +279,13 @@ internal const val OVERLAY_Y = 330f
 internal const val OVERLAY_W = 800f
 internal const val OVERLAY_H = 570f
 
-/**
- * The photo TV's bezel, drawn as four strips around the glass (top, bottom, left, right of the
- * cut-out crop) so no part of it lies over the picture: YouTube's video surface stays black
- * under any overlay on some TVs, while the tape clips (TextureView) never minded.
- * Glass in crop pixels: x 145, y 29, 373×380.
- */
+/** The banner crop with the TV screen cut out, drawn over the video so it sits inside the set. */
 @Composable
-internal fun TvBezel(scale: Float, originX: Float, originY: Float) {
-    val img = ImageBitmap.imageResource(R.drawable.tv_overlay)
-    val strips = listOf(
-        intArrayOf(0, 0, 800, 29), intArrayOf(0, 409, 800, 161),
-        intArrayOf(0, 29, 145, 380), intArrayOf(518, 29, 282, 380),
-    )
-    Canvas(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)
-        .offset((originX + OVERLAY_X * scale).px, (originY + OVERLAY_Y * scale).px)
-        .size((OVERLAY_W * scale).px, (OVERLAY_H * scale).px)) {
-        for (s in strips) drawImage(img, IntOffset(s[0], s[1]), IntSize(s[2], s[3]),
-            IntOffset((s[0] * scale).toInt(), (s[1] * scale).toInt()),
-            IntSize((s[2] * scale).toInt(), (s[3] * scale).toInt()))
-    }
+internal fun TvOverlay(scale: Float, originX: Float, originY: Float) {
+    Image(painterResource(R.drawable.tv_overlay), null, contentScale = ContentScale.FillBounds,
+        modifier = Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)
+            .offset((originX + OVERLAY_X * scale).px, (originY + OVERLAY_Y * scale).px)
+            .size((OVERLAY_W * scale).px, (OVERLAY_H * scale).px))
 }
 
 /** The poster frames on the banner's back wall, in banner pixels (x, y, width, height): three equal
@@ -351,14 +331,12 @@ internal fun wallPosters(titles: List<Title>): List<Title> {
 
 /** Real catalog posters pinned over the banner's poster frames, dimmed to sit in the photo's light. */
 @Composable
-internal fun BannerPosters(titles: List<Title>, scale: Float, originX: Float, originY: Float, shrink: Float = 1f) {
+internal fun BannerPosters(titles: List<Title>, scale: Float, originX: Float, originY: Float) {
     val faded = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.65f) }) }
     titles.take(POSTER_RECTS.size).forEachIndexed { i, t ->
         val r = POSTER_RECTS[i]
-        // shrink toward the frame's bottom center, so smaller posters keep their bottoms lined up
-        val w = r[2] * shrink; val h = r[3] * shrink
-        Box(Modifier.offset((originX + (r[0] + (r[2] - w) / 2) * scale).px, (originY + (r[1] + r[3] - h) * scale).px)
-            .size((w * scale).px, (h * scale).px)
+        Box(Modifier.offset((originX + r[0] * scale).px, (originY + r[1] * scale).px)
+            .size((r[2] * scale).px, (r[3] * scale).px)
             .shadow(3.px, RoundedCornerShape(2.px))
             .border(2.px, Color(0xFF141414), RoundedCornerShape(2.px))
             .clip(RoundedCornerShape(2.px)).background(Color(0xFF0D0A08))) {
@@ -386,35 +364,31 @@ private fun HeroPhoto(playing: Title?, posters: List<Title> = emptyList()) {
                     .size((2352 * PHOTO_SCALE).px, (1008 * PHOTO_SCALE).px))
         }
         BannerPosters(posters, PHOTO_SCALE, PHOTO_X, PHOTO_Y)
-        // fade the left under the menu and welcome text, and the bottom into the shelves —
-        // long and gradual, so no hard line shows where the photo meets the blue
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-            0f to Ink.NavyTop, 0.2f to Color(0xE60C1340), 0.5f to Color(0x590C1340), 0.8f to Color(0x000C1340))))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            0.45f to Color(0x00080B22), 0.72f to Color(0x66080B22), 0.9f to Color(0xCC080B22), 1f to Ink.Navy)))
-        // the set's bezel, in strips around the glass; the picture below is drawn last, over nothing
-        TvBezel(PHOTO_SCALE, PHOTO_X, PHOTO_Y)
         // The highlighted movie's trailer; a clip of the tape only when it has no trailer YouTube will play here.
         // One trailer player stays on this TV the whole time and just changes tapes (starting a new one each time is slow).
         val trailers = rememberTrailers(playing)
         var trailerFailed by remember(playing?.key) { mutableStateOf(false) }
         val trailerKeys = trailers?.takeIf { it.isNotEmpty() && !trailerFailed }
-        // if the trailer lookup drags, play a clip of the tape meanwhile instead of a blank set
-        var lookupSlow by remember(playing?.key) { mutableStateOf(false) }
-        LaunchedEffect(playing?.key) { delay(5000); lookupSlow = true }
-        val tape = playing?.tapes?.firstOrNull()?.takeIf {
-            (trailers != null && trailerKeys == null) || (trailers == null && lookupSlow)
-        }
+        // the store TV plays random clips of the tape itself; a trailer only if there's no tape to play
+        val tape = playing?.tapes?.firstOrNull()
         var trailerShowing by remember { mutableStateOf(false) }
         var tapeShowing by remember(playing?.key) { mutableStateOf(false) }
-        // the picture fills the glass exactly, drawn last so nothing lies over YouTube's surface
+        // the picture plays behind the photo's TV; the cut-out overlay below puts the set's own
+        // bezel over its edges, so it fills the glass exactly, curve and tilt and all.
         Box(Modifier.offset(TV_X.px, TV_Y.px).size(TV_W.px, TV_H.px).background(Color.Black)) {
-            TrailerVideo(trailerKeys ?: emptyList(), onShowing = { trailerShowing = it }, onTime = {},
-                onFailed = { trailerShowing = false; trailerFailed = true })
             if (tape != null) TapeVideo(tape, onShowing = { tapeShowing = it }, onPosition = {})
+            else TrailerVideo(trailerKeys ?: emptyList(), onShowing = { trailerShowing = it }, onTime = {},
+                onFailed = { trailerShowing = false; trailerFailed = true })
+            // no glass drawn over the picture: a canvas over YouTube's video surface can
+            // leave it black on some TVs (the photo's own bezel overlay still sells the set)
             Text("PLAY ▶", modifier = Modifier.padding(start = 18.px, top = 14.px),
                 style = TextStyle(fontFamily = Type.Vt, fontSize = 18.fs, color = Color.White, shadow = Shadow(Color.Black, Offset(1f, 1f), 0f)))
         }
+        TvOverlay(PHOTO_SCALE, PHOTO_X, PHOTO_Y)
+        // fade the left under the menu and welcome text, and the bottom into the shelves
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+            0f to Ink.NavyTop, 0.08f to Color(0xE60C1340), 0.45f to Color(0x660C1340), 0.6f to Color(0x000C1340))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.72f to Color(0x00080B22), 1f to Ink.Navy)))
     }
 }
 
