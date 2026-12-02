@@ -141,9 +141,10 @@ class ShelvesTest {
         assertEquals("Animation", c.sectionOf(original))
         assertEquals("Animation", c.sectionOf(sequel))
         assertEquals("Animation", c.sectionOf(christmas))
-        // live-action ones together on their own shelf, not with the cartoons
+        // live-action ones together on their own shelf, not with the cartoons; a family
+        // comedy is a family movie first, so the 1-1 tie goes to Family, not Comedy
         assertEquals(c.sectionOf(live101), c.sectionOf(live102))
-        assertEquals("Comedy", c.sectionOf(live101))
+        assertEquals("Family", c.sectionOf(live101))
     }
 
     @Test fun seriesNamesGroupSequelsWithoutACollection() {

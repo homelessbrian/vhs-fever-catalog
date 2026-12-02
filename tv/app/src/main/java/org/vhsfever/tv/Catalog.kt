@@ -115,8 +115,12 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
                 val voters = group.filter { it.section != OTHER }.ifEmpty { group }
                 val counts = voters.groupingBy { it.section }.eachCount()
                 val best = counts.values.max()
-                val chosen = voters.filter { counts[it.section] == best }
-                    .minByOrNull { it.year?.take(4)?.toIntOrNull() ?: Int.MAX_VALUE }?.section ?: continue
+                val tied = voters.filter { counts[it.section] == best }
+                // a family comedy is a family movie first: on a tie Family beats Comedy (the
+                // live-action Dalmatians split one vote each); otherwise earliest movie wins
+                val chosen = (tied.firstOrNull { it.section == "Family" } ?: tied.minByOrNull {
+                    it.year?.take(4)?.toIntOrNull() ?: Int.MAX_VALUE
+                })?.section ?: continue
                 for (m in group) {
                     if (m.section == chosen) continue
                     // Classics is an era shelf: a series never pulls a newer remake into it (Mighty
