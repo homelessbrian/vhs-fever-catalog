@@ -317,9 +317,10 @@ internal val WALL_CLASSICS = listOf(
 /** Picks the wall posters: classics the catalog has, rotated daily so the wall changes. */
 internal fun wallPosters(titles: List<Title>): List<Title> {
     val withArt = titles.filter { it.poster != null || it.box != null }
+    fun norm(s: String) = s.lowercase().removePrefix("the ").trim()
+    // exact titles only (ignoring a leading "The"), so "Ghostbusters" doesn't land the cartoon
     val found = WALL_CLASSICS.mapNotNull { want ->
-        withArt.firstOrNull { it.name.equals(want, ignoreCase = true) }
-            ?: withArt.firstOrNull { it.name.contains(want, ignoreCase = true) }
+        withArt.firstOrNull { norm(it.name) == norm(want) }
     }.distinct()
     if (found.size <= POSTER_RECTS.size) return (found + withArt).distinct().take(POSTER_RECTS.size)
     val start = java.time.LocalDate.now().dayOfYear % found.size
@@ -337,7 +338,8 @@ internal fun BannerPosters(titles: List<Title>, scale: Float, originX: Float, or
             .shadow(3.px, RoundedCornerShape(2.px))
             .border(2.px, Color(0xFF141414), RoundedCornerShape(2.px))
             .clip(RoundedCornerShape(2.px)).background(Color.Black)) {
-            val model: Any? = t.box?.front ?: t.poster
+            // the movie poster for the wall frames: box scans vary in shape and crop badly here
+            val model: Any? = t.poster ?: t.box?.front
             if (model != null) AsyncImage(model = model, contentDescription = t.name,
                 contentScale = ContentScale.Crop, colorFilter = faded, modifier = Modifier.fillMaxSize())
             // dimmed and warmed, so the posters sit in the store's light instead of glowing off the wall
@@ -368,11 +370,11 @@ private fun HeroPhoto(playing: Title?, posters: List<Title> = emptyList()) {
         }
         var trailerShowing by remember { mutableStateOf(false) }
         var tapeShowing by remember(playing?.key) { mutableStateOf(false) }
-        val on = (trailerKeys != null && trailerShowing) || (tape != null && tapeShowing)
         // the picture plays behind the photo's TV; the cut-out overlay below puts the set's own
-        // bezel over its edges, so it fills the glass exactly, curve and tilt and all
-        Box(Modifier.offset(TV_X.px, TV_Y.px).size(TV_W.px, TV_H.px)
-            .graphicsLayer { alpha = if (on) 1f else 0f }.background(Color.Black)) {
+        // bezel over its edges, so it fills the glass exactly, curve and tilt and all.
+        // No alpha gating: fading a video surface in through a graphics layer can leave
+        // YouTube's picture black on some TVs, so the set is simply dark until it plays.
+        Box(Modifier.offset(TV_X.px, TV_Y.px).size(TV_W.px, TV_H.px).background(Color.Black)) {
             TrailerVideo(trailerKeys ?: emptyList(), onShowing = { trailerShowing = it }, onTime = {},
                 onFailed = { trailerShowing = false; trailerFailed = true })
             if (tape != null) TapeVideo(tape, onShowing = { tapeShowing = it }, onPosition = {})

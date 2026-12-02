@@ -202,8 +202,8 @@ fun CounterTv(t: Title, tape: Tape?, playPreview: Boolean, w: Float, h: Float, o
             border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(3.px, Ink.Gold), shape = shape)),
             glow = ClickableSurfaceDefaults.glow(focusedGlow = androidx.tv.material3.Glow(Ink.Gold.alpha(0.3f), 18.px)),
         ) {
-            // hidden (the photo's own screen shows through) until the picture starts
-            Box(Modifier.fillMaxSize().clip(shape).graphicsLayer { alpha = if (showing) 1f else 0f }.background(Color.Black)) {
+            // dark until the picture starts (no alpha gating: it can leave YouTube's picture black)
+            Box(Modifier.fillMaxSize().clip(shape).background(Color.Black)) {
                 if (playPreview && trailerKeys != null) TrailerVideo(trailerKeys, onShowing = { showing = it },
                     onTime = { trailerTime = it }, onFailed = { showing = false; trailerFailed = true }, onPlayer = { yt = it })
                 else if (tape != null && playPreview && trailers != null) TapeVideo(tape, onShowing = { showing = it }, onPosition = { position = it })

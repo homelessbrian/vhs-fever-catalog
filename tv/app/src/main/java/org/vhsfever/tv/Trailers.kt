@@ -159,6 +159,8 @@ class YouTubePlayer(ctx: Context, private val muted: Boolean, private val loop: 
 
     init {
         view.setBackgroundColor(AColor.BLACK)
+        // YouTube's video surface can come up black in a software layer; keep it on the GPU
+        view.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
         // the remote stays with the app, not the web page
         view.isFocusable = false
         view.isFocusableInTouchMode = false

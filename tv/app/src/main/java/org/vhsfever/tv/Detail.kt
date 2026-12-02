@@ -71,7 +71,7 @@ fun tapeRelease(tape: Tape?): String? =
  * the right, so its TV sits right of middle. Where the TV's screen is, in mockup pixels:
  */
 private const val DETAIL_PHOTO_SCALE = 720f / 1008f * 1.15f
-private const val DETAIL_PHOTO_X = 1280f - 2352f * DETAIL_PHOTO_SCALE
+private const val DETAIL_PHOTO_X = 1280f - 2352f * DETAIL_PHOTO_SCALE + 80f
 private const val DETAIL_PHOTO_Y = -54f
 private const val DETAIL_TV_X = DETAIL_PHOTO_X + 1583f * DETAIL_PHOTO_SCALE
 private const val DETAIL_TV_Y = DETAIL_PHOTO_Y + 347f * DETAIL_PHOTO_SCALE
@@ -160,7 +160,7 @@ fun DetailScreen(
         }
 
         // middle: the writing. Everything shrinks to fit rather than being cut off.
-        Column(Modifier.offset(282.px, 92.px).width(404.px).height(414.px)) {
+        Column(Modifier.offset(282.px, 92.px).width(376.px).height(414.px)) {
             FitText(t.name.uppercase(), modifier = Modifier.fillMaxWidth(), maxLines = 3, minScale = 0.45f,
                 style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = 60.fs, lineHeight = 62.fs,
                     letterSpacing = 1f.fs, color = Color.White, shadow = Shadow(Color.Black, Offset(0f, 3f), 10f)))
