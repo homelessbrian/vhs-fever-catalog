@@ -73,10 +73,11 @@ fun tapeRelease(tape: Tape?): String? =
 private const val DETAIL_PHOTO_SCALE = 720f / 1008f * 1.15f
 private const val DETAIL_PHOTO_X = 1280f - 2352f * DETAIL_PHOTO_SCALE + 80f
 private const val DETAIL_PHOTO_Y = -54f
-private const val DETAIL_TV_X = DETAIL_PHOTO_X + 1583f * DETAIL_PHOTO_SCALE
-private const val DETAIL_TV_Y = DETAIL_PHOTO_Y + 347f * DETAIL_PHOTO_SCALE
-private const val DETAIL_TV_W = 397f * DETAIL_PHOTO_SCALE
-private const val DETAIL_TV_H = 404f * DETAIL_PHOTO_SCALE
+// the picture fills the glass exactly (banner px 1595,359, 373×380); nothing drawn over it
+private const val DETAIL_TV_X = DETAIL_PHOTO_X + 1595f * DETAIL_PHOTO_SCALE
+private const val DETAIL_TV_Y = DETAIL_PHOTO_Y + 359f * DETAIL_PHOTO_SCALE
+private const val DETAIL_TV_W = 373f * DETAIL_PHOTO_SCALE
+private const val DETAIL_TV_H = 380f * DETAIL_PHOTO_SCALE
 
 /** The views of the box, in the order the turn button goes through them. */
 private val BOX_VIEWS = listOf(24f, 0f, 90f, 180f)
@@ -117,21 +118,25 @@ fun DetailScreen(
         Image(painterResource(R.drawable.store_hero), null, contentScale = ContentScale.FillBounds,
             modifier = Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset(DETAIL_PHOTO_X.px, DETAIL_PHOTO_Y.px)
                 .size((2352f * DETAIL_PHOTO_SCALE).px, (1008f * DETAIL_PHOTO_SCALE).px))
+        // smaller posters here than on Home: at this zoom the full-size ones covered the OPEN sign and shelves
         BannerPosters(remember(catalog) { wallPosters(catalog.titles) },
-            DETAIL_PHOTO_SCALE, DETAIL_PHOTO_X, DETAIL_PHOTO_Y)
-        // darken the aisles on the left for the box and the writing, and the floor for the shelf of spines
+            DETAIL_PHOTO_SCALE, DETAIL_PHOTO_X, DETAIL_PHOTO_Y, shrink = 0.72f)
+        // darken the aisles on the left for the box and the writing, and the floor for the shelf of
+        // spines — long, gradual fades so no hard line shows where the photo meets the blue
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-            0f to Ink.Navy.alpha(0.97f), 0.38f to Ink.Navy.alpha(0.92f), 0.52f to Ink.Navy.alpha(0.5f), 0.6f to Ink.Navy.alpha(0f))))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.7f to Ink.Navy.alpha(0f), 1f to Ink.Navy.alpha(0.85f))))
+            0f to Ink.Navy.alpha(0.97f), 0.3f to Ink.Navy.alpha(0.94f), 0.5f to Ink.Navy.alpha(0.72f),
+            0.68f to Ink.Navy.alpha(0.35f), 0.82f to Ink.Navy.alpha(0f))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            0.45f to Ink.Navy.alpha(0f), 0.7f to Ink.Navy.alpha(0.45f), 0.88f to Ink.Navy.alpha(0.8f), 1f to Ink.Navy.alpha(0.97f))))
 
-        // the trailer on the counter TV; select it to watch full screen
+        // the set's bezel in strips around the glass, then the trailer on the counter TV
+        // (select it to watch full screen); the picture is drawn last, over nothing
+        TvBezel(DETAIL_PHOTO_SCALE, DETAIL_PHOTO_X, DETAIL_PHOTO_Y)
         Box(Modifier.offset(DETAIL_TV_X.px, DETAIL_TV_Y.px)) {
             CounterTv(t, tape, previewOn && !chooser, DETAIL_TV_W, DETAIL_TV_H) { pos ->
                 if (tape != null) ctx.startActivity(PlayerActivity.intent(ctx, t.name, tape, startMs = pos))
             }
         }
-        // the photo's own bezel over the picture's edges (the glass is cut out of this crop)
-        TvOverlay(DETAIL_PHOTO_SCALE, DETAIL_PHOTO_X, DETAIL_PHOTO_Y)
 
         // top bar
         Row(Modifier.offset(48.px, 24.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.px)) {
