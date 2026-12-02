@@ -1,0 +1,33 @@
+name: Tests
+
+# Fast check on every push and pull request: run the whole Python test
+# suite (all 16 test modules) so a broken change is caught in under a
+# minute instead of at the next daily bot run.
+
+on:
+  push:
+    paths:
+      - "scripts/**"
+      - "tests/**"
+      - ".github/workflows/**"
+  pull_request:
+    paths:
+      - "scripts/**"
+      - "tests/**"
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run all Python tests
+        run: python -m unittest tests.test_vhs_movies tests.test_auto_sort tests.test_title_search tests.test_catalog_model tests.test_match_titles_tmdb tests.test_discover_more_items tests.test_unsure_kinds tests.test_tape_copies tests.test_imdb_genres tests.test_hand_added tests.test_adult tests.test_check_audio tests.test_kids_tapes tests.test_tv_episodes tests.test_tv_tapes tests.test_videotapes_client

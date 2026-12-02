@@ -46,7 +46,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Run tests
-        run: python -m unittest tests.test_vhs_movies tests.test_auto_sort tests.test_title_search tests.test_catalog_model tests.test_match_titles_tmdb tests.test_discover_more_items tests.test_unsure_kinds tests.test_tape_copies tests.test_imdb_genres tests.test_hand_added
+        run: python -m unittest tests.test_vhs_movies tests.test_auto_sort tests.test_title_search tests.test_catalog_model tests.test_match_titles_tmdb tests.test_discover_more_items tests.test_unsure_kinds tests.test_tape_copies tests.test_imdb_genres tests.test_hand_added tests.test_adult tests.test_check_audio tests.test_kids_tapes tests.test_tv_episodes tests.test_tv_tapes tests.test_videotapes_client
 
       - name: What the bot found and read before
         run: |
