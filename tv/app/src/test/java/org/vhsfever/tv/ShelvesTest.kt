@@ -131,11 +131,30 @@ class ShelvesTest {
         assertEquals("dalmatians", seriesKey("102 Dalmatians"))
         assertEquals("star wars", seriesKey("Star Wars: Episode IV - A New Hope"))
         assertEquals("rocky", seriesKey("Rocky II"))
+        // video-magazine issues are one series however the issue marker is written
+        assertEquals("411vm", seriesKey("411VM Issue #15"))
+        assertEquals("411vm", seriesKey("411VM Issue 01"))
+        assertEquals("411vm", seriesKey("411vm issue4"))
+        assertEquals("411vm", seriesKey("411VM - Around the World"))
+        assertEquals("411vm", seriesKey("411VM: Issue 36"))
         // no collection: the name alone still keeps the series together, majority shelf wins
         val a = title("Jaws", "Horror", "Thriller").copy(year = "1975")
         val b = title("Jaws 2", "Thriller", "Adventure").copy(year = "1978")
         val c = Catalog(listOf(a, b))
         assertEquals(c.sectionOf(a), c.sectionOf(b))
+    }
+
+    @Test fun unidentifiedIssuesFollowTheirSeries() {
+        // only one 411VM issue is identified (a skate tape: Documentary+Music, skateboard tag);
+        // its unidentified siblings must not be left behind on Other
+        val skateArt = Art(poster = null, backdrop = null, overview = null, year = null, tags = listOf("skateboarding"))
+        val known = title("411VM Issue #15", "Documentary", "Music").copy(year = "1996", art = skateArt)
+        val unknown1 = title("411VM Issue 01")
+        val unknown2 = title("411VM - Around the World")
+        val c = Catalog(listOf(known, unknown1, unknown2))
+        assertEquals("Documentary", c.sectionOf(known))
+        assertEquals("Documentary", c.sectionOf(unknown1))
+        assertEquals("Documentary", c.sectionOf(unknown2))
     }
 
     @Test fun realTrailerBeforeTeasersAndClips() {

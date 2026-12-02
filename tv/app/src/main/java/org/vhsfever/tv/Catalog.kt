@@ -104,11 +104,14 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
         val out = HashMap<String, String>()
         fun unify(members: List<Title>) {
             if (members.size < 2) return
-            val counts = members.groupingBy { it.section }.eachCount()
-            if (counts.size < 2) return
+            // unidentified tapes ("Other") don't vote: a series follows its identified members,
+            // so one matched 411VM issue pulls its unmatched siblings onto the same shelf
+            val voters = members.filter { it.section != OTHER }.ifEmpty { members }
+            val counts = voters.groupingBy { it.section }.eachCount()
             val best = counts.values.max()
-            val chosen = members.filter { counts[it.section] == best }
+            val chosen = voters.filter { counts[it.section] == best }
                 .minByOrNull { it.year?.take(4)?.toIntOrNull() ?: Int.MAX_VALUE }?.section ?: return
+            if (members.all { it.section == chosen }) return
             for (m in members) out[m.key] = chosen
         }
         titles.filter { it.art?.collection != null }.groupBy { it.art!!.collection!! }.values.forEach(::unify)
@@ -459,8 +462,8 @@ fun seriesKey(name: String): String {
     var s = name.lowercase().trim()
     s = s.removePrefix("the ")
     s = s.substringBefore(" - ").substringBefore(": ").trim()
-    s = s.replace(Regex("\\s+(part|chapter|episode|vol\\.?|volume)\\s+\\S+$"), "")
-    s = s.replace(Regex("\\s+(ii|iii|iv|v|vi|vii|viii|ix|x|\\d+)$"), "")
+    s = s.replace(Regex("\\s+(part|chapter|episode|issue|vol\\.?|volume)\\s*#?\\S+$"), "")
+    s = s.replace(Regex("\\s+#?(ii|iii|iv|v|vi|vii|viii|ix|x|\\d+)$"), "")
     s = s.replace(Regex("^\\d+\\s+"), "")
     return s.trim()
 }
