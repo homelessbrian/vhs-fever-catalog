@@ -335,18 +335,10 @@ fun TrailerVideo(keys: List<String>, onShowing: (Boolean) -> Unit, onTime: (Floa
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs); yt.release() }
     }
-    // YouTube won't reliably play in a player rendered too small (under ~200×200), and the
-    // little TVs are under that on screen. So the player is laid out big — well over the
-    // minimum — and shrunk down to the TV's glass ourselves.
-    BoxWithConstraints(modifier.fillMaxSize().clipToBounds()) {
-        val scale = 2.5f
-        AndroidView(factory = { yt.view }, modifier = Modifier
-            .requiredSize(maxWidth * scale, maxHeight * scale)
-            .graphicsLayer {
-                scaleX = 1f / scale; scaleY = 1f / scale
-                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
-            })
-    }
+    // The player sits in the TV at its natural size, with nothing transformed, clipped, or
+    // layered over it: YouTube's video surface (a SurfaceView) doesn't survive a scaled or
+    // clipped parent on some TVs — it plays (the counter advances) but stays black.
+    AndroidView(factory = { yt.view }, modifier = modifier.fillMaxSize())
 }
 
 /**
