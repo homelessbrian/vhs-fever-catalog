@@ -4,13 +4,14 @@ import android.content.Context
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -53,6 +54,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -82,28 +85,31 @@ object Shelf {
     }
 }
 
-private class ShelfColors(val wall: Brush, val plank: Brush, val lip: Brush, val lipInk: Color, val labelBg: Color, val labelInk: Color)
+private class ShelfColors(val wall: Brush, val lipInk: Color)
 
 private val WOOD = ShelfColors(
-    wall = Brush.verticalGradient(listOf(Color(0xFF120E26), Color(0xFF1B1534), Color(0xFF221A3C))),
-    plank = Brush.verticalGradient(listOf(Color(0xFFA06A3B), Color(0xFF7A4C27))),
-    lip = Brush.verticalGradient(listOf(Color(0xFF7B4E2A), Color(0xFF5A361C), Color(0xFF3E2412))),
-    lipInk = Color(0x8CFFE6BE), labelBg = Ink.Cream, labelInk = Ink.Dark,
+    wall = Brush.verticalGradient(listOf(Color(0xFF17100B), Color(0xFF211711), Color(0xFF2A1D13))),
+    lipInk = Color(0x8CFFE6BE),
 )
 private val METAL = ShelfColors(
     wall = Brush.verticalGradient(listOf(Color(0xFF0E0F16), Color(0xFF181A24))),
-    plank = Brush.verticalGradient(listOf(Color(0xFF9AA0AE), Color(0xFF4A4E5A))),
-    lip = Brush.verticalGradient(listOf(Color(0xFF3A3E4A), Color(0xFF20222B), Color(0xFF121319))),
-    lipInk = Color(0x80C8CDE1), labelBg = Ink.Gold, labelInk = Ink.Dark,
+    lipInk = Color(0x80C8CDE1),
 )
 private val RENTAL = ShelfColors(
     wall = Brush.verticalGradient(listOf(Color(0xFF0B1338), Color(0xFF142060))),
-    plank = Brush.verticalGradient(listOf(Color(0xFFE9E4D6), Color(0xFFBDB7A6))),
-    lip = Brush.verticalGradient(listOf(Color(0xFF2A4FE0), Color(0xFF1B3AB0), Color(0xFF13287E))),
-    lipInk = Color(0x99E6EBFF), labelBg = Ink.Pink, labelInk = Color.White,
+    lipInk = Color(0x99E6EBFF),
 )
 
 private fun colors() = when (Shelf.look) { ShelfLook.Wood -> WOOD; ShelfLook.Metal -> METAL; ShelfLook.Rental -> RENTAL }
+
+/** The shelf material: a real texture picture per look, drawn once instead of grain lines on every frame. */
+private fun shelfTexture() = when (Shelf.look) {
+    ShelfLook.Wood -> R.drawable.shelf_walnut
+    ShelfLook.Metal -> R.drawable.shelf_steel
+    ShelfLook.Rental -> R.drawable.shelf_blue
+}
+
+private val BRASS = Brush.verticalGradient(listOf(Color(0xFFE3C766), Color(0xFFB9973A), Color(0xFF8A6D1F)))
 
 /** The back of the shelf: the wall behind the boxes, with the shadow of the shelf above. */
 fun Modifier.shelfWall(): Modifier = drawBehind {
@@ -118,33 +124,29 @@ fun Modifier.shelfWall(): Modifier = drawBehind {
     drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x59000000)), startY = size.height - 18.px.toPx()))
 }
 
-/** The shelf the boxes stand on: the top of the plank, its front edge (with the shelf's label) and its shadow. */
+/** The shelf the boxes stand on: the top of the plank, its front edge (with the shelf's brass label) and its shadow. */
 @Composable
 fun ShelfLip(label: String?, modifier: Modifier = Modifier) {
     val c = colors()
     Column(modifier) {
-        Box(Modifier.fillMaxWidth().height(7.px).background(c.plank))
-        Row(Modifier.fillMaxWidth().height(24.px).background(c.lip).drawBehind {
-            drawRect(Color(0x2EFFFFFF), size = Size(size.width, 1f))
-            if (Shelf.look == ShelfLook.Wood) {
-                // wood grain
-                var x = 0f; var i = 0
-                val step = 3.px.toPx()
-                while (x < size.width) {
-                    if (i % 3 == 0) drawRect(Color(0x1A000000), Offset(x, 0f), Size(2.px.toPx(), size.height))
-                    if (i % 5 == 2) drawRect(Color(0x0AFFFFFF), Offset(x, 0f), Size(2.px.toPx(), size.height))
-                    x += step; i++
-                }
-            }
-        }, verticalAlignment = Alignment.CenterVertically) {
+        // the top of the plank: the texture lit from above, darkening towards the front edge
+        Box(Modifier.fillMaxWidth().height(7.px)) {
+            Image(painterResource(shelfTexture()), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.White.alpha(0.18f), Color.Black.alpha(0.25f)))))
+        }
+        // the front edge: the same material, shaded top to bottom, with the shelf's name on a brass plate
+        Box(Modifier.fillMaxWidth().height(24.px)) {
+            Image(painterResource(shelfTexture()), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.alpha(0.08f), Color.Black.alpha(0.42f)))))
+            Box(Modifier.fillMaxSize().drawBehind { drawRect(Color(0x2EFFFFFF), size = Size(size.width, 1f)) })
             if (label != null) {
-                Box(Modifier.padding(start = 20.px).height(16.px).background(c.labelBg, RoundedCornerShape(2.px)).padding(horizontal = 8.px),
+                Box(Modifier.align(Alignment.Center).height(16.px).background(BRASS, RoundedCornerShape(2.px))
+                    .border(1.px, Color(0xFF5E4A12), RoundedCornerShape(2.px)).padding(horizontal = 10.px),
                     contentAlignment = Alignment.Center) {
                     Text(label.uppercase(), maxLines = 1, style = TextStyle(fontFamily = Type.Condensed, fontWeight = FontWeight.Bold,
-                        fontSize = 12.fs, letterSpacing = 1.5f.fs, color = c.labelInk))
+                        fontSize = 12.fs, letterSpacing = 1.5f.fs, color = Color(0xFF2A2008)))
                 }
-                Spacer(Modifier.weight(1f))
-                Text("BE KIND · PLEASE REWIND", modifier = Modifier.padding(end = 80.px),
+                Text("BE KIND · PLEASE REWIND", modifier = Modifier.align(Alignment.CenterEnd).padding(end = 80.px),
                     style = TextStyle(fontFamily = Type.Mono, fontSize = 9.fs, letterSpacing = 2f.fs, color = c.lipInk))
             }
         }

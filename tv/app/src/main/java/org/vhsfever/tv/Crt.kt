@@ -207,6 +207,11 @@ fun CounterTv(t: Title, tape: Tape?, playPreview: Boolean, w: Float, h: Float, o
                     onTime = { trailerTime = it }, onFailed = { showing = false; trailerFailed = true }, onPlayer = { yt = it })
                 else if (tape != null && playPreview && trailers != null) TapeVideo(tape, onShowing = { showing = it }, onPosition = { position = it })
                 CrtGlass()
+                // the bezel's shadow on the glass, so the picture sits inside the set
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                    listOf(Color.Black.alpha(0.28f), Color.Transparent, Color.Transparent, Color.Black.alpha(0.28f)))))
+                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+                    listOf(Color.Black.alpha(0.22f), Color.Transparent, Color.Transparent, Color.Black.alpha(0.22f)))))
                 Text("PLAY ▶", modifier = Modifier.padding(start = 16.px, top = 10.px), style = vt)
                 Text((if (showsTrailer) "TRAILER " else "SP ") + clock(if (showsTrailer) (trailerTime * 1000).toLong() else position),
                     modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.px, bottom = 10.px), style = vt)

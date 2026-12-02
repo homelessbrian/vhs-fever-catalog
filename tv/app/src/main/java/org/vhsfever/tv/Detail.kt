@@ -67,15 +67,16 @@ fun tapeRelease(tape: Tape?): String? =
 
 /*
  * The tape page is the store itself: the store photo fills the screen, and the movie's trailer plays on the real
- * TV on the counter. The photo (2172×724 units) is scaled to the screen's height and lined up on the right,
- * so its TV sits right of middle. Where the TV's screen is, in mockup pixels:
+ * TV on the counter. The photo (2352×1008 units) is scaled a touch past the screen's height and lined up on
+ * the right, so its TV sits right of middle. Where the TV's screen is, in mockup pixels:
  */
-private const val DETAIL_PHOTO_SCALE = 720f / 724f
-private const val DETAIL_PHOTO_X = 1280f - 2172f * DETAIL_PHOTO_SCALE
-private const val DETAIL_TV_X = DETAIL_PHOTO_X + 1606f * DETAIL_PHOTO_SCALE
-private const val DETAIL_TV_Y = 200f * DETAIL_PHOTO_SCALE
-private const val DETAIL_TV_W = 387f * DETAIL_PHOTO_SCALE
-private const val DETAIL_TV_H = 272f * DETAIL_PHOTO_SCALE
+private const val DETAIL_PHOTO_SCALE = 720f / 1008f * 1.15f
+private const val DETAIL_PHOTO_X = 1280f - 2352f * DETAIL_PHOTO_SCALE
+private const val DETAIL_PHOTO_Y = -54f
+private const val DETAIL_TV_X = DETAIL_PHOTO_X + 1625f * DETAIL_PHOTO_SCALE
+private const val DETAIL_TV_Y = DETAIL_PHOTO_Y + 369f * DETAIL_PHOTO_SCALE
+private const val DETAIL_TV_W = 359f * DETAIL_PHOTO_SCALE
+private const val DETAIL_TV_H = 382f * DETAIL_PHOTO_SCALE
 
 /** The views of the box, in the order the turn button goes through them. */
 private val BOX_VIEWS = listOf(24f, 0f, 90f, 180f)
@@ -114,8 +115,10 @@ fun DetailScreen(
     Box(Modifier.fillMaxSize().clipToBounds().background(Ink.Navy)) {
         // the store, with its counter and TV on the right
         Image(painterResource(R.drawable.store_hero), null, contentScale = ContentScale.FillBounds,
-            modifier = Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset(DETAIL_PHOTO_X.px, 0.px)
-                .size((2172f * DETAIL_PHOTO_SCALE).px, 720.px))
+            modifier = Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset(DETAIL_PHOTO_X.px, DETAIL_PHOTO_Y.px)
+                .size((2352f * DETAIL_PHOTO_SCALE).px, (1008f * DETAIL_PHOTO_SCALE).px))
+        BannerPosters(remember(catalog) { catalog.titles.filter { it.poster != null || it.box != null }.take(3) },
+            DETAIL_PHOTO_SCALE, DETAIL_PHOTO_X, DETAIL_PHOTO_Y)
         // darken the aisles on the left for the box and the writing, and the floor for the shelf of spines
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
             0f to Ink.Navy.alpha(0.97f), 0.38f to Ink.Navy.alpha(0.92f), 0.52f to Ink.Navy.alpha(0.5f), 0.6f to Ink.Navy.alpha(0f))))

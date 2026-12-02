@@ -89,6 +89,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
+import coil.compose.AsyncImage
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -249,26 +250,54 @@ private fun RowHeader(text: String) {
 
 /*
  * Where the store banner sits and where the TV screen in it is, in mockup pixels.
- * The banner (2172×724) is scaled to 352 tall and runs to the right edge, so its TV sits at the right.
+ * The banner (2352×1008) runs to the right edge, scaled up a touch and cropped by the hero box,
+ * so its TV sits at the right, bigger than the old banner's. The TV rect is inset a few pixels
+ * inside the photo's screen glass, so the bezel overlaps the video's edges.
  */
 private const val HERO_H = 352f
-private const val PHOTO_SCALE = HERO_H / 724f
-private const val HERO_W = 2172 * PHOTO_SCALE
+private const val PHOTO_SCALE = HERO_H / 1008f * 1.3f
+private const val HERO_W = 2352 * PHOTO_SCALE
 private const val HERO_X = 1280 - HERO_W
 private const val PHOTO_X = 0f
-private const val PHOTO_Y = 0f
-private const val TV_X = PHOTO_X + 1606 * PHOTO_SCALE
-private const val TV_Y = PHOTO_Y + 200 * PHOTO_SCALE
-private const val TV_W = 387 * PHOTO_SCALE
-private const val TV_H = 272 * PHOTO_SCALE
+private const val PHOTO_Y = -30f
+private const val TV_X = PHOTO_X + 1625 * PHOTO_SCALE
+private const val TV_Y = PHOTO_Y + 369 * PHOTO_SCALE
+private const val TV_W = 359 * PHOTO_SCALE
+private const val TV_H = 382 * PHOTO_SCALE
+
+/** The poster frames on the banner's back wall, in banner pixels (x, y, width, height). */
+internal val POSTER_RECTS = listOf(
+    floatArrayOf(1609f, 71f, 117f, 237f),
+    floatArrayOf(1769f, 12f, 146f, 288f),
+    floatArrayOf(1957f, 8f, 155f, 279f),
+)
+
+/** Real catalog posters pinned over the banner's poster frames, dimmed to sit in the photo's light. */
+@Composable
+internal fun BannerPosters(titles: List<Title>, scale: Float, originX: Float, originY: Float) {
+    titles.take(POSTER_RECTS.size).forEachIndexed { i, t ->
+        val r = POSTER_RECTS[i]
+        Box(Modifier.offset((originX + r[0] * scale).px, (originY + r[1] * scale).px)
+            .size((r[2] * scale).px, (r[3] * scale).px)
+            .shadow(6.px, RoundedCornerShape(2.px))
+            .border(2.px, Color(0xFF141414), RoundedCornerShape(2.px))
+            .clip(RoundedCornerShape(2.px)).background(Color.Black)) {
+            val model: Any? = t.box?.front ?: t.poster
+            if (model != null) AsyncImage(model = model, contentDescription = t.name,
+                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(Color.Black.alpha(0.14f)))
+        }
+    }
+}
 
 /** The store photo at the top of Home. The highlighted movie plays (muted) on the TV in the photo. */
 @Composable
-private fun HeroPhoto(playing: Title?) {
+private fun HeroPhoto(playing: Title?, posters: List<Title> = emptyList()) {
     Box(Modifier.offset(HERO_X.px, 0.px).size(HERO_W.px, HERO_H.px).clipToBounds()) {
         Image(painterResource(R.drawable.store_hero), null, contentScale = ContentScale.FillBounds,
             modifier = Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset(PHOTO_X.px, PHOTO_Y.px)
-                .size((2172 * PHOTO_SCALE).px, (724 * PHOTO_SCALE).px))
+                .size((2352 * PHOTO_SCALE).px, (1008 * PHOTO_SCALE).px))
+        BannerPosters(posters, PHOTO_SCALE, PHOTO_X, PHOTO_Y)
         // The highlighted movie's trailer; a clip of the tape only when it has no trailer YouTube will play here.
         // One trailer player stays on this TV the whole time and just changes tapes (starting a new one each time is slow).
         val trailers = rememberTrailers(playing)
@@ -278,12 +307,17 @@ private fun HeroPhoto(playing: Title?) {
         var trailerShowing by remember { mutableStateOf(false) }
         var tapeShowing by remember(playing?.key) { mutableStateOf(false) }
         val on = (trailerKeys != null && trailerShowing) || (tape != null && tapeShowing)
-        Box(Modifier.offset(TV_X.px, TV_Y.px).size(TV_W.px, TV_H.px).clip(RoundedCornerShape(12.px))
+        Box(Modifier.offset(TV_X.px, TV_Y.px).size(TV_W.px, TV_H.px).clip(RoundedCornerShape(16.px))
             .graphicsLayer { alpha = if (on) 1f else 0f }.background(Color.Black)) {
             TrailerVideo(trailerKeys ?: emptyList(), onShowing = { trailerShowing = it }, onTime = {},
                 onFailed = { trailerShowing = false; trailerFailed = true })
             if (tape != null) TapeVideo(tape, onShowing = { tapeShowing = it }, onPosition = {})
             CrtGlass(k = 0.8f, moving = false)
+            // the bezel's shadow falling on the glass, so the picture sits inside the set, not on top of it
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                listOf(Color.Black.alpha(0.28f), Color.Transparent, Color.Transparent, Color.Black.alpha(0.28f)))))
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+                listOf(Color.Black.alpha(0.22f), Color.Transparent, Color.Transparent, Color.Black.alpha(0.22f)))))
             Text("PLAY ▶", modifier = Modifier.padding(start = 10.px, top = 6.px),
                 style = TextStyle(fontFamily = Type.Vt, fontSize = 18.fs, color = Color.White, shadow = Shadow(Color.Black, Offset(1f, 1f), 0f)))
         }
@@ -299,7 +333,7 @@ private fun HeroPhoto(playing: Title?) {
  * and the info beside it, instead of every box on screen.
  */
 @Composable
-private fun HeroPhotoOf(hero: HeroState) = HeroPhoto(hero.playing)
+private fun HeroPhotoOf(hero: HeroState, posters: List<Title> = emptyList()) = HeroPhoto(hero.playing, posters)
 
 @Composable
 private fun HeroInfoOf(hero: HeroState, label: () -> String?) = HeroInfo(hero.highlighted, label())
@@ -371,6 +405,7 @@ private fun HomeContent(catalog: Catalog, restoreKey: String?, onOpen: (Title) -
                         continueWatching: List<Pair<Title, Float>> = emptyList()) {
     val first = remember { FocusRequester() }
     val displays = remember(catalog) { catalog.displays() }
+    val posters = remember(catalog) { catalog.titles.filter { it.poster != null || it.box != null }.take(3) }
     val progressByKey = remember(continueWatching) { continueWatching.associate { it.first.key to it.second } }
     val rows = remember(catalog, displays, continueWatching) {
         buildList {
@@ -403,7 +438,7 @@ private fun HomeContent(catalog: Catalog, restoreKey: String?, onOpen: (Title) -
     val genres = displays.map { it.first } + catalog.genreShelves.map { it.first }.take(8)
 
     Box(Modifier.fillMaxSize()) {
-        HeroPhotoOf(hero)
+        HeroPhotoOf(hero, posters)
         HeroInfoOf(hero) { rows.getOrNull(heroRow)?.first }
         AnimatedVisibility(!collapsed && genres.isNotEmpty(), enter = fadeIn(), exit = fadeOut(),
             modifier = Modifier.offset(0.px, 352.px)) {
@@ -546,8 +581,9 @@ private fun ShelfPage(genre: String, titles: List<Title>, restoreKey: String?, o
             repeat(10) { if (runCatching { first.requestFocus() }.isSuccess) return@LaunchedEffect; delay(100) }
     }
     val hero = rememberHero(titles.firstOrNull { it.key == restoreKey } ?: titles.firstOrNull()) { around(titles, it) }
+    val posters = remember(titles) { titles.filter { it.poster != null || it.box != null }.take(3) }
     Box(Modifier.fillMaxSize()) {
-        HeroPhotoOf(hero)
+        HeroPhotoOf(hero, posters)
         HeroInfoOf(hero) { "$genre  ·  ${titles.size} ${if (titles.size == 1) "tape" else "tapes"}" }
         Box(Modifier.fillMaxSize().padding(top = 352.px)) {
             if (titles.isEmpty()) Text("No tapes here yet.", modifier = Modifier.padding(start = 252.px, top = 20.px),
