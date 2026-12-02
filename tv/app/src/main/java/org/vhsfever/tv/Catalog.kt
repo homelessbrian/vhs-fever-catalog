@@ -59,7 +59,7 @@ data class Title(
     val managerPick: Boolean = false, // Brian hand-picked it in the review app for Manager's Picks
 ) {
     /** The one store section this tape sits in (like a real rental store, never two). */
-    val section: String by lazy { if (kids) "Kids" else storeSection(genres, year) }
+    val section: String by lazy { if (kids) "Kids" else storeSection(genres, year, art?.tags ?: emptyList()) }
 
     /** Fills in TMDB art and blurb; the poster counts as confirmed only when the TMDB match is. */
     fun withArt(a: Art?): Title = if (a == null) this else copy(
@@ -483,7 +483,10 @@ fun seriesKey(name: String): String {
  *    when the movie isn't a drama first.
  *  - The rest by the movie's main genre: Action, Adventure, Thriller, Mystery, Crime, Romance, Drama.
  */
-fun storeSection(genres: List<String>, year: String? = null): String {
+/** TMDB keyword tags that mean "sports tape", however musical its soundtrack is. */
+private val SPORT_WORDS = listOf("skate", "surf", "snowboard", "bmx", "sport", "wrestling", "boxing", "martial art")
+
+fun storeSection(genres: List<String>, year: String? = null, tags: List<String> = emptyList()): String {
     val g = genres.map { ArtRepo.shortGenre(it) }.filter { it != "TV Movie" }
     val main = g.firstOrNull() ?: return Catalog.OTHER
     val second = g.getOrNull(1)
@@ -493,7 +496,10 @@ fun storeSection(genres: List<String>, year: String? = null): String {
         "Kids" in g -> "Kids"
         "Animation" in g -> "Animation"
         made != null && made < CLASSICS_BEFORE -> "Classics"
-        "Music" in g && "Documentary" in g -> "Music & Musicals"
+        // concert tapes go in Music & Musicals — but a skate/surf/sports tape with a soundtrack
+        // (411VM and friends, tagged Documentary+Music by TMDB) is a documentary, not a musical
+        "Music" in g && "Documentary" in g ->
+            if (tags.any { t -> SPORT_WORDS.any { it in t } }) "Documentary" else "Music & Musicals"
         "Documentary" in g -> "Documentary"
         "Family" in g -> "Family"
         "Horror" in g -> "Horror"

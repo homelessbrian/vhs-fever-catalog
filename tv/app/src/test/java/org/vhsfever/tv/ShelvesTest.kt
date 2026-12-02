@@ -30,6 +30,9 @@ class ShelvesTest {
         assertEquals("Family", storeSection(listOf("Comedy", "Family")))
         assertEquals("Family", storeSection(listOf("Music", "Comedy", "Family", "Fantasy", "Drama")))
         assertEquals("Music & Musicals", storeSection(listOf("Music", "Documentary")))
+        // a skate tape with a soundtrack is a documentary, not a musical
+        assertEquals("Documentary", storeSection(listOf("Documentary", "Music"), null, listOf("skateboarding", "skateboard")))
+        assertEquals("Music & Musicals", storeSection(listOf("Documentary", "Music"), null, listOf("concert", "live performance")))
         assertEquals("Music & Musicals", storeSection(listOf("Romance", "Music")))
         assertEquals("Documentary", storeSection(listOf("Documentary", "History")))
         assertEquals("Horror", storeSection(listOf("Music", "Comedy", "Horror", "TV Movie")))

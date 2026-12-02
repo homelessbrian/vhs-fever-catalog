@@ -354,10 +354,14 @@ internal fun BannerPosters(titles: List<Title>, scale: Float, originX: Float, or
 /** The store photo at the top of Home. The highlighted movie plays (muted) on the TV in the photo. */
 @Composable
 private fun HeroPhoto(playing: Title?, posters: List<Title> = emptyList()) {
-    Box(Modifier.offset(HERO_X.px, 0.px).size(HERO_W.px, HERO_H.px).clipToBounds()) {
-        Image(painterResource(R.drawable.store_hero), null, contentScale = ContentScale.FillBounds,
-            modifier = Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset(PHOTO_X.px, PHOTO_Y.px)
-                .size((2352 * PHOTO_SCALE).px, (1008 * PHOTO_SCALE).px))
+    // only the photo itself is clipped to the hero area: clipping the whole box (video included)
+    // can leave YouTube's video surface black on some TVs
+    Box(Modifier.offset(HERO_X.px, 0.px).size(HERO_W.px, HERO_H.px)) {
+        Box(Modifier.fillMaxSize().clipToBounds()) {
+            Image(painterResource(R.drawable.store_hero), null, contentScale = ContentScale.FillBounds,
+                modifier = Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset(PHOTO_X.px, PHOTO_Y.px)
+                    .size((2352 * PHOTO_SCALE).px, (1008 * PHOTO_SCALE).px))
+        }
         BannerPosters(posters, PHOTO_SCALE, PHOTO_X, PHOTO_Y)
         // The highlighted movie's trailer; a clip of the tape only when it has no trailer YouTube will play here.
         // One trailer player stays on this TV the whole time and just changes tapes (starting a new one each time is slow).
