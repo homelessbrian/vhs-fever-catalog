@@ -1,11 +1,8 @@
 name: Build TV app (Android TV)
 
+# Manual only (Brian, 2026-12-01): run it from the Actions tab when a build is wanted,
+# instead of on every push.
 on:
-  push:
-    branches: [main, rebuild/data-model, 'tv-preview/**']
-    paths:
-      - 'tv/**'
-      - '.github/workflows/tv-app.yml'
   workflow_dispatch:
 
 permissions:

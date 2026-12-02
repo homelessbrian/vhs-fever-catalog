@@ -1,11 +1,8 @@
 name: Build review app (Android)
 
+# Manual only (Brian, 2026-12-01): run it from the Actions tab when a build is wanted,
+# instead of on every push.
 on:
-  push:
-    branches: [main, rebuild/data-model, feat/manual-vidrock-review]
-    paths:
-      - 'android/**'
-      - '.github/workflows/android-app.yml'
   workflow_dispatch:
 
 permissions:
