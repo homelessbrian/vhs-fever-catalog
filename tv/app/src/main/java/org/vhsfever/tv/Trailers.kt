@@ -27,7 +27,10 @@ import androidx.compose.ui.platform.ComposeView
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -320,7 +323,7 @@ fun TrailerVideo(keys: List<String>, onShowing: (Boolean) -> Unit, onTime: (Floa
     val showing by rememberUpdatedState(onShowing)
     val time by rememberUpdatedState(onTime)
     val failed by rememberUpdatedState(onFailed)
-    val yt = remember { YouTubePlayer(ctx, muted = true, loop = true, pageWidth = 640) }
+    val yt = remember { YouTubePlayer(ctx, muted = true, loop = true) }
     yt.onShowing = { showing(it) }; yt.onTime = { time(it) }; yt.onFailed = { failed() }
     LaunchedEffect(yt) { onPlayer(yt) }
     LaunchedEffect(keys) { yt.play(keys) }
@@ -332,7 +335,18 @@ fun TrailerVideo(keys: List<String>, onShowing: (Boolean) -> Unit, onTime: (Floa
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs); yt.release() }
     }
-    AndroidView(factory = { yt.view }, modifier = modifier.fillMaxSize())
+    // YouTube won't reliably play in a player rendered too small (under ~200×200), and the
+    // little TVs are under that on screen. So the player is laid out big — well over the
+    // minimum — and shrunk down to the TV's glass ourselves.
+    BoxWithConstraints(modifier.fillMaxSize().clipToBounds()) {
+        val scale = 2.5f
+        AndroidView(factory = { yt.view }, modifier = Modifier
+            .requiredSize(maxWidth * scale, maxHeight * scale)
+            .graphicsLayer {
+                scaleX = 1f / scale; scaleY = 1f / scale
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+            })
+    }
 }
 
 /**

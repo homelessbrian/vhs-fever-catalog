@@ -359,15 +359,24 @@ private fun HeroPhoto(playing: Title?, posters: List<Title> = emptyList()) {
             modifier = Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset(PHOTO_X.px, PHOTO_Y.px)
                 .size((2352 * PHOTO_SCALE).px, (1008 * PHOTO_SCALE).px))
         BannerPosters(posters, PHOTO_SCALE, PHOTO_X, PHOTO_Y)
-        // The highlighted tape itself plays on the little TV. YouTube's player kept a black
-        // picture on this set (sound and counter running, no video surface), and a clip of the
-        // actual tape is what a store would have on anyway. Trailers live full-screen, from
-        // the movie's own page.
-        val tape = playing?.tapes?.firstOrNull()
+        // The highlighted movie's trailer; a clip of the tape only when it has no trailer YouTube will play here.
+        // One trailer player stays on this TV the whole time and just changes tapes (starting a new one each time is slow).
+        val trailers = rememberTrailers(playing)
+        var trailerFailed by remember(playing?.key) { mutableStateOf(false) }
+        val trailerKeys = trailers?.takeIf { it.isNotEmpty() && !trailerFailed }
+        // if the trailer lookup drags, play a clip of the tape meanwhile instead of a blank set
+        var lookupSlow by remember(playing?.key) { mutableStateOf(false) }
+        LaunchedEffect(playing?.key) { delay(5000); lookupSlow = true }
+        val tape = playing?.tapes?.firstOrNull()?.takeIf {
+            (trailers != null && trailerKeys == null) || (trailers == null && lookupSlow)
+        }
+        var trailerShowing by remember { mutableStateOf(false) }
         var tapeShowing by remember(playing?.key) { mutableStateOf(false) }
         // the picture plays behind the photo's TV; the cut-out overlay below puts the set's own
         // bezel over its edges, so it fills the glass exactly, curve and tilt and all.
         Box(Modifier.offset(TV_X.px, TV_Y.px).size(TV_W.px, TV_H.px).background(Color.Black)) {
+            TrailerVideo(trailerKeys ?: emptyList(), onShowing = { trailerShowing = it }, onTime = {},
+                onFailed = { trailerShowing = false; trailerFailed = true })
             if (tape != null) TapeVideo(tape, onShowing = { tapeShowing = it }, onPosition = {})
             CrtGlass(k = 0.8f, moving = false)
             Text("PLAY ▶", modifier = Modifier.padding(start = 18.px, top = 14.px),

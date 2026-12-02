@@ -167,9 +167,8 @@ private fun CrtGlassDrawing(modifier: Modifier, k: Float, rollAt: () -> Float, d
 
 /**
  * The real TV on the counter in the store photo of the tape page, [w]×[h] mockup pixels over its screen.
- * It plays a clip of the tape itself silently (YouTube's player kept a black picture on the
- * little sets), and shows the photo's own screen until the picture starts. Select it to watch
- * the trailer full screen when there is one, otherwise the tape from the start.
+ * It plays the movie's YouTube trailer silently (the tape itself only if YouTube won't play a trailer here),
+ * and shows the photo's own screen until the picture starts. Select it to watch full screen from the start.
  */
 @Composable
 fun CounterTv(t: Title, tape: Tape?, playPreview: Boolean, w: Float, h: Float, onFullScreen: (Long) -> Unit) {
@@ -178,7 +177,10 @@ fun CounterTv(t: Title, tape: Tape?, playPreview: Boolean, w: Float, h: Float, o
     var focused by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     val trailers = rememberTrailers(t)
-    val trailerKeys = trailers?.takeIf { it.isNotEmpty() }
+    var trailerFailed by remember(t.key) { mutableStateOf(false) }
+    val trailerKeys = trailers?.takeIf { it.isNotEmpty() && !trailerFailed }
+    var yt by remember { mutableStateOf<YouTubePlayer?>(null) }
+    var trailerTime by remember(t.key) { mutableStateOf(0f) }
     val showsTrailer = trailerKeys != null
     val vt = TextStyle(fontFamily = Type.Vt, fontSize = 24.fs, color = Color.White, shadow = Shadow(Color.Black, Offset(1f, 1f), 0f))
     val shape = RoundedCornerShape(24.px)
@@ -187,8 +189,10 @@ fun CounterTv(t: Title, tape: Tape?, playPreview: Boolean, w: Float, h: Float, o
         Surface(
             onClick = {
                 val keys = trailerKeys
-                if (keys != null) ctx.startActivity(TrailerActivity.intent(ctx, t.name, keys, 0, 0f))
-                else onFullScreen(position)
+                if (keys != null) {
+                    val i = yt?.key?.let { keys.indexOf(it) }?.coerceAtLeast(0) ?: 0
+                    ctx.startActivity(TrailerActivity.intent(ctx, t.name, keys, i, 0f))
+                } else onFullScreen(position)
             },
             modifier = Modifier.size(w.px, h.px).onFocusChanged { focused = it.isFocused },
             shape = ClickableSurfaceDefaults.shape(shape),
@@ -200,10 +204,12 @@ fun CounterTv(t: Title, tape: Tape?, playPreview: Boolean, w: Float, h: Float, o
         ) {
             // dark until the picture starts
             Box(Modifier.fillMaxSize().clip(shape).background(Color.Black)) {
-                if (tape != null && playPreview) TapeVideo(tape, onShowing = { showing = it }, onPosition = { position = it })
+                if (playPreview && trailerKeys != null) TrailerVideo(trailerKeys, onShowing = { showing = it },
+                    onTime = { trailerTime = it }, onFailed = { showing = false; trailerFailed = true }, onPlayer = { yt = it })
+                else if (tape != null && playPreview && trailers != null) TapeVideo(tape, onShowing = { showing = it }, onPosition = { position = it })
                 CrtGlass()
                 Text("PLAY ▶", modifier = Modifier.padding(start = 24.px, top = 18.px), style = vt)
-                Text("SP " + clock(position),
+                Text((if (showsTrailer) "TRAILER " else "SP ") + clock(if (showsTrailer) (trailerTime * 1000).toLong() else position),
                     modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.px, bottom = 10.px), style = vt)
             }
         }
