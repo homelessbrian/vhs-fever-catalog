@@ -102,7 +102,7 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
      */
     val sectionByKey: Map<String, String> by lazy {
         val out = HashMap<String, String>()
-        fun unify(members: List<Title>) {
+        fun unify(members: List<Title>, byCollection: Boolean) {
             if (members.size < 2) return
             // unidentified tapes ("Other") don't vote: a series follows its identified members,
             // so one matched 411VM issue pulls its unmatched siblings onto the same shelf
@@ -111,11 +111,23 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
             val best = counts.values.max()
             val chosen = voters.filter { counts[it.section] == best }
                 .minByOrNull { it.year?.take(4)?.toIntOrNull() ?: Int.MAX_VALUE }?.section ?: return
-            if (members.all { it.section == chosen }) return
-            for (m in members) out[m.key] = chosen
+            for (m in members) {
+                if (m.section == chosen) continue
+                // Classics is an era shelf: a series never pulls a newer remake into it (Mighty Joe
+                // Young 1998 stays out of the 1949 original's Classics), nor an oldie out of it
+                val pre1960 = (m.year?.take(4)?.toIntOrNull() ?: Int.MAX_VALUE) < CLASSICS_BEFORE
+                if (chosen == "Classics" && !pre1960) continue
+                if (m.section == "Classics" && chosen != "Classics") continue
+                // Animation is a medium shelf: name-matched remakes don't cross it (the live-action
+                // Animal Farm 1999 doesn't join the 1954 cartoon) — a TMDB collection still can,
+                // which is what keeps the Dalmatians together
+                if (!byCollection && chosen == "Animation" && "Animation" !in m.genres) continue
+                if (!byCollection && m.section == "Animation" && chosen != "Animation") continue
+                out[m.key] = chosen
+            }
         }
-        titles.filter { it.art?.collection != null }.groupBy { it.art!!.collection!! }.values.forEach(::unify)
-        titles.filter { it.key !in out }.groupBy { seriesKey(it.name) }.values.forEach(::unify)
+        titles.filter { it.art?.collection != null }.groupBy { it.art!!.collection!! }.values.forEach { unify(it, byCollection = true) }
+        titles.filter { it.key !in out }.groupBy { seriesKey(it.name) }.values.forEach { unify(it, byCollection = false) }
         out
     }
 

@@ -144,6 +144,20 @@ class ShelvesTest {
         assertEquals(c.sectionOf(a), c.sectionOf(b))
     }
 
+    @Test fun remakesDontCrossEraOrMediumShelves() {
+        // Mighty Joe Young: the 1998 remake must not be pulled into the 1949 original's Classics
+        val joe49 = title("Mighty Joe Young", "Adventure", "Fantasy", "Drama").copy(key = "joe49", year = "1949")
+        val joe98 = title("Mighty Joe Young", "Adventure", "Family").copy(key = "joe98", year = "1998")
+        // Animal Farm: the live-action 1999 adaptation must not join the 1954 cartoon in Animation
+        val farm54 = title("Animal Farm", "Animation", "Drama").copy(key = "farm54", year = "1954")
+        val farm99 = title("Animal Farm", "Drama", "Comedy", "Family").copy(key = "farm99", year = "1999")
+        val c = Catalog(listOf(joe49, joe98, farm54, farm99))
+        assertEquals("Classics", c.sectionOf(joe49))
+        assertEquals("Family", c.sectionOf(joe98))
+        assertEquals("Animation", c.sectionOf(farm54))
+        assertEquals("Family", c.sectionOf(farm99))
+    }
+
     @Test fun unidentifiedIssuesFollowTheirSeries() {
         // only one 411VM issue is identified (a skate tape: Documentary+Music, skateboard tag);
         // its unidentified siblings must not be left behind on Other
