@@ -216,7 +216,8 @@ fun StoreScreen(
             Text(status, modifier = Modifier.align(Alignment.BottomStart).padding(start = 22.px, bottom = 18.px).width(200.px),
                 style = TextStyle(fontFamily = Type.Mono, fontSize = 11.fs, color = Ink.Gold))
         }
-        Grain()
+        // no full-screen grain over the shelves: blending it over every frame while scrolling
+        // cost more than it added (the movie page keeps its grain, where nothing scrolls)
     }
     }
 }
@@ -287,11 +288,11 @@ internal fun TvOverlay(scale: Float, originX: Float, originY: Float) {
             .size((OVERLAY_W * scale).px, (OVERLAY_H * scale).px))
 }
 
-/** The poster frames on the banner's back wall, in banner pixels (x, y, width, height). */
+/** The poster frames on the banner's back wall, in banner pixels (x, y, width, height), measured off the photo. */
 internal val POSTER_RECTS = listOf(
-    floatArrayOf(1609f, 71f, 117f, 237f),
-    floatArrayOf(1769f, 12f, 146f, 288f),
-    floatArrayOf(1957f, 8f, 155f, 279f),
+    floatArrayOf(1602f, 75f, 120f, 220f),
+    floatArrayOf(1745f, 27f, 160f, 265f),
+    floatArrayOf(1940f, 17f, 160f, 270f),
 )
 
 /**
@@ -337,11 +338,12 @@ internal fun BannerPosters(titles: List<Title>, scale: Float, originX: Float, or
             .size((r[2] * scale).px, (r[3] * scale).px)
             .shadow(3.px, RoundedCornerShape(2.px))
             .border(2.px, Color(0xFF141414), RoundedCornerShape(2.px))
-            .clip(RoundedCornerShape(2.px)).background(Color.Black)) {
-            // the movie poster for the wall frames: box scans vary in shape and crop badly here
+            .clip(RoundedCornerShape(2.px)).background(Color(0xFF0D0A08))) {
+            // the whole poster, matted in the frame: the photo's frames are narrower than a
+            // real poster, so filling them cropped the sides (and the title) off
             val model: Any? = t.poster ?: t.box?.front
             if (model != null) AsyncImage(model = model, contentDescription = t.name,
-                contentScale = ContentScale.Crop, colorFilter = faded, modifier = Modifier.fillMaxSize())
+                contentScale = ContentScale.Fit, colorFilter = faded, modifier = Modifier.fillMaxSize())
             // dimmed and warmed, so the posters sit in the store's light instead of glowing off the wall
             Box(Modifier.fillMaxSize().background(Color.Black.alpha(0.38f)))
             Box(Modifier.fillMaxSize().background(Color(0xFF3A2410).alpha(0.10f)))
@@ -357,26 +359,15 @@ private fun HeroPhoto(playing: Title?, posters: List<Title> = emptyList()) {
             modifier = Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset(PHOTO_X.px, PHOTO_Y.px)
                 .size((2352 * PHOTO_SCALE).px, (1008 * PHOTO_SCALE).px))
         BannerPosters(posters, PHOTO_SCALE, PHOTO_X, PHOTO_Y)
-        // The highlighted movie's trailer; a clip of the tape only when it has no trailer YouTube will play here.
-        // One trailer player stays on this TV the whole time and just changes tapes (starting a new one each time is slow).
-        val trailers = rememberTrailers(playing)
-        var trailerFailed by remember(playing?.key) { mutableStateOf(false) }
-        val trailerKeys = trailers?.takeIf { it.isNotEmpty() && !trailerFailed }
-        // if the trailer lookup drags, play a clip of the tape meanwhile instead of a blank set
-        var lookupSlow by remember(playing?.key) { mutableStateOf(false) }
-        LaunchedEffect(playing?.key) { delay(5000); lookupSlow = true }
-        val tape = playing?.tapes?.firstOrNull()?.takeIf {
-            (trailers != null && trailerKeys == null) || (trailers == null && lookupSlow)
-        }
-        var trailerShowing by remember { mutableStateOf(false) }
+        // The highlighted tape itself plays on the little TV. YouTube's player kept a black
+        // picture on this set (sound and counter running, no video surface), and a clip of the
+        // actual tape is what a store would have on anyway. Trailers live full-screen, from
+        // the movie's own page.
+        val tape = playing?.tapes?.firstOrNull()
         var tapeShowing by remember(playing?.key) { mutableStateOf(false) }
         // the picture plays behind the photo's TV; the cut-out overlay below puts the set's own
         // bezel over its edges, so it fills the glass exactly, curve and tilt and all.
-        // No alpha gating: fading a video surface in through a graphics layer can leave
-        // YouTube's picture black on some TVs, so the set is simply dark until it plays.
         Box(Modifier.offset(TV_X.px, TV_Y.px).size(TV_W.px, TV_H.px).background(Color.Black)) {
-            TrailerVideo(trailerKeys ?: emptyList(), onShowing = { trailerShowing = it }, onTime = {},
-                onFailed = { trailerShowing = false; trailerFailed = true })
             if (tape != null) TapeVideo(tape, onShowing = { tapeShowing = it }, onPosition = {})
             CrtGlass(k = 0.8f, moving = false)
             Text("PLAY ▶", modifier = Modifier.padding(start = 18.px, top = 14.px),

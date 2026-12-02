@@ -112,16 +112,31 @@ private fun shelfTexture() = when (Shelf.look) {
 private val BRASS = Brush.verticalGradient(listOf(Color(0xFFE3C766), Color(0xFFB9973A), Color(0xFF8A6D1F)))
 
 /** The back of the shelf: the wall behind the boxes, with the shadow of the shelf above. */
-fun Modifier.shelfWall(): Modifier = drawBehind {
-    val c = colors()
-    drawRect(c.wall)
-    drawRect(Brush.verticalGradient(listOf(Color(0x8C000000), Color.Transparent), endY = 30.px.toPx()), size = Size(size.width, 30.px.toPx()))
-    // a faint grain on wood, slats on metal
-    if (Shelf.look == ShelfLook.Metal) {
-        var x = 0f; val step = 14.px.toPx()
-        while (x < size.width) { drawRect(Color(0x06FFFFFF), Offset(x, 0f), Size(1f, size.height)); x += step }
+@Composable
+fun Modifier.shelfWall(): Modifier {
+    val look = Shelf.look
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    // the gradients are made once per look, not rebuilt on every frame while scrolling
+    val brushes = remember(look, density) {
+        val top = with(density) { 30.px.toPx() }
+        val slat = with(density) { 14.px.toPx() }
+        val foot = with(density) { 18.px.toPx() }
+        Triple(colors().wall,
+            Brush.verticalGradient(listOf(Color(0x8C000000), Color.Transparent), endY = top),
+            Triple(top, slat, foot))
     }
-    drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x59000000)), startY = size.height - 18.px.toPx()))
+    return drawBehind {
+        val (wall, topShade, sizes) = brushes
+        val (top, slat, foot) = sizes
+        drawRect(wall)
+        drawRect(topShade, size = Size(size.width, top))
+        // slats on metal
+        if (look == ShelfLook.Metal) {
+            var x = 0f
+            while (x < size.width) { drawRect(Color(0x06FFFFFF), Offset(x, 0f), Size(1f, size.height)); x += slat }
+        }
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x59000000)), startY = size.height - foot))
+    }
 }
 
 /** The shelf the boxes stand on: the top of the plank, its front edge (with the shelf's brass label) and its shadow. */
@@ -236,7 +251,11 @@ fun ShelfBox(t: Title, vhsWidth: Int, h: Int, restore: Boolean, onOpen: (Title) 
     val lift = animateFloatAsState(if (focused) 12f else 0f, anim, label = "lift")
     val glow = animateFloatAsState(if (focused) 1f else 0f, tween(220), label = "glow")
     val lean by animateFloatAsState(if (focused) 0f else leanFor(t.key), tween(260), label = "lean")
-    val sides by remember { derivedStateOf { abs(angle.value) > 0.4f } }
+    // the printed sides only appear once the highlight settles on this box, so boxes the
+    // remote merely passes over don't compose two extra faces each while scrolling
+    var settled by remember { mutableStateOf(false) }
+    LaunchedEffect(focused) { if (focused) { delay(150); settled = true } else settled = false }
+    val sides by remember { derivedStateOf { settled && abs(angle.value) > 0.4f } }
     val shape = remember(w, h, depth) { BoxShape(w.toFloat(), h.toFloat(), depth) }
     val unit = Ui.unit
     Box(Modifier.size(w.px, h.px)
