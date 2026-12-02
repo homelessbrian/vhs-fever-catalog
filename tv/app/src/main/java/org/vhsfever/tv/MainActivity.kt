@@ -190,7 +190,8 @@ fun App(repo: Repo, artRepo: ArtRepo, boxRepo: BoxArtRepo, posterRepo: PosterRep
         extras.posters.values.forEach { f -> Extras.posterUri(f).let { pickColors(it, it) } }
         extras.boxes.values.forEach { b -> pickColors(posterColors.keyOf(b.front), b.front) }
         artRepo.loadAll(c.titles) { key, a -> extras.art[key] = a; changed(); a.poster?.let { pickColors(it, it) } }
-        fetchPosters(c)
+        // No poster fetch here: the box-art effect below fetches posters once the real boxes are in,
+        // so movies that have a box never ask btttr.cc, and the work isn't done twice.
     }
     LaunchedEffect(raw) {
         val c = raw ?: return@LaunchedEffect

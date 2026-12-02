@@ -34,6 +34,8 @@ class BoxArtRepo(private val ctx: Context) {
     private val indexFile = File(dir, "index.json")
     private val token = BuildConfig.BOXART_TOKEN
     private val base = "https://raw.githubusercontent.com/${BuildConfig.BOXART_REPO}/main/"
+    // "version tags" GitHub gives each download, so an unchanged list isn't downloaded again
+    private val tags = ctx.getSharedPreferences("downloads", Context.MODE_PRIVATE)
     val available get() = token.isNotBlank()
 
     /** TMDB id → the sleeve to use and its panel paths in the repo. */
@@ -96,7 +98,7 @@ class BoxArtRepo(private val ctx: Context) {
      */
     suspend fun refresh(wanted: Set<String>, onBox: (String, BoxScan) -> Unit) = withContext(Dispatchers.IO) {
         if (!available) return@withContext
-        val text = runCatching { get(base + "index.json").decodeToString() }.getOrNull()
+        val text = runCatching { get(base + "index.json", "boxart-index".takeIf { indexFile.exists() })?.decodeToString() }.getOrNull()
         if (text != null) {
             runCatching { parse(text) }.getOrNull() ?: return@withContext
             indexFile.writeText(text)
@@ -125,7 +127,7 @@ class BoxArtRepo(private val ctx: Context) {
                             if (f.exists()) continue
                             f.parentFile?.mkdirs()
                             val tmp = File(f.parentFile, f.name + ".part")
-                            tmp.writeBytes(get(base + path))
+                            tmp.writeBytes(get(base + path) ?: throw Exception("box art not modified"))
                             tmp.renameTo(f)
                         }
                         if (e.rev.isNotEmpty()) File(dir, "${e.sleeve}/.rev").writeText(e.rev)
@@ -161,7 +163,7 @@ class BoxArtRepo(private val ctx: Context) {
     /** Gets the screenshot list and downloads the screenshots of the titles in [wanted] (each once). */
     suspend fun refreshShots(wanted: Set<String>, onShots: (String, List<File>) -> Unit) = withContext(Dispatchers.IO) {
         if (!available) return@withContext
-        runCatching { get(base + "shots.json").decodeToString() }.getOrNull()?.let { text ->
+        runCatching { get(base + "shots.json", "boxart-shots".takeIf { shotsIndex.exists() })?.decodeToString() }.getOrNull()?.let { text ->
             if (runCatching { parseShots(text) }.isSuccess) shotsIndex.writeText(text)
         }
         val index = runCatching { parseShots(shotsIndex.readText()) }.getOrDefault(emptyMap())
@@ -178,7 +180,7 @@ class BoxArtRepo(private val ctx: Context) {
                         runCatching {
                             f.parentFile?.mkdirs()
                             val tmp = File(f.parentFile, f.name + ".part")
-                            tmp.writeBytes(get(base + p))
+                            tmp.writeBytes(get(base + p) ?: throw Exception("box art not modified"))
                             tmp.renameTo(f)
                         }
                     }
@@ -188,13 +190,19 @@ class BoxArtRepo(private val ctx: Context) {
         }.awaitAll()
     }
 
-    private fun get(url: String): ByteArray {
+    /** The bytes at [url], or null when [tag] says it hasn't changed since last time. */
+    private fun get(url: String, tag: String? = null): ByteArray? {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 20000; c.readTimeout = 60000
         c.setRequestProperty("Authorization", "token $token")
         c.setRequestProperty("User-Agent", "VHS-FEVER-TV")
+        tag?.let { tags.getString(it, null) }?.takeIf { tags.getString("$tag:url", null) == url }
+            ?.let { c.setRequestProperty("If-None-Match", it) }
+        if (c.responseCode == 304) return null
         if (c.responseCode !in 200..299) throw Exception("box art HTTP ${c.responseCode}")
-        return c.inputStream.use { it.readBytes() }
+        val bytes = c.inputStream.use { it.readBytes() }
+        if (tag != null) c.getHeaderField("ETag")?.let { tags.edit().putString(tag, it).putString("$tag:url", url).apply() }
+        return bytes
     }
 }
 
