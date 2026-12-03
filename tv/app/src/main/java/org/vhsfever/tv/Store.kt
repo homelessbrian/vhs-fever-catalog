@@ -365,6 +365,14 @@ private fun HeroPhoto(playing: Title?, posters: List<Title> = emptyList()) {
                 modifier = Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset(PHOTO_X.px, PHOTO_Y.px)
                     .size((2352 * PHOTO_SCALE).px, (1008 * PHOTO_SCALE).px))
         }
+        // fade the left under the menu and welcome text, and the bottom into the shelves —
+        // long and gradual, so no hard line shows where the photo meets the blue. Drawn over
+        // the photo only, UNDER the posters, picture and TV cut-out below: over everything,
+        // the navy washed the TV and counter blue and hazed the OPEN sign.
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+            0f to Ink.NavyTop, 0.12f to Color(0xCC0C1340), 0.3f to Color(0x4D0C1340), 0.5f to Color(0x000C1340))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            0.45f to Color(0x00080B22), 0.72f to Color(0x66080B22), 0.9f to Color(0xCC080B22), 1f to Ink.Navy)))
         BannerPosters(posters, PHOTO_SCALE, PHOTO_X, PHOTO_Y)
         // the store TV plays random clips of the tape itself; only look up a trailer when
         // there's no tape to play, so scrolling doesn't spend time on unused lookups
@@ -389,12 +397,6 @@ private fun HeroPhoto(playing: Title?, posters: List<Title> = emptyList()) {
                 style = TextStyle(fontFamily = Type.Vt, fontSize = 18.fs, color = Color.White, shadow = Shadow(Color.Black, Offset(1f, 1f), 0f)))
         }
         TvOverlay(PHOTO_SCALE, PHOTO_X, PHOTO_Y)
-        // fade the left under the menu and welcome text, and the bottom into the shelves —
-        // long and gradual, so no hard line shows where the photo meets the blue
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-            0f to Ink.NavyTop, 0.2f to Color(0xE60C1340), 0.5f to Color(0x590C1340), 0.8f to Color(0x000C1340))))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            0.45f to Color(0x00080B22), 0.72f to Color(0x66080B22), 0.9f to Color(0xCC080B22), 1f to Ink.Navy)))
     }
 }
 
@@ -426,8 +428,12 @@ private fun rememberHero(initial: Title?, near: (Title) -> List<Title>): HeroSta
     val inspection = androidx.compose.ui.platform.LocalInspectionMode.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(h.highlighted?.key) {
-        h.playing = null
         val t = h.highlighted
+        // the current clip keeps playing while the remote moves along a shelf: tearing the
+        // player down on every box passed wasted a fresh load (and a static burst) per box.
+        // The picture only switches once the remote settles (below); a cleared highlight
+        // still stops it right away.
+        if (t == null) { h.playing = null; h.shown = null; return@LaunchedEffect }
         // trailers are only the fallback when a title has no tape to clip, so don't spend
         // network/CPU prefetching them for every box the remote passes
         if (t != null && !inspection && t.tapes.isEmpty()) scope.launch {
