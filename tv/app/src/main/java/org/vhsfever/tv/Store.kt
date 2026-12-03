@@ -277,10 +277,10 @@ private const val HERO_W = 2448 * PHOTO_SCALE
 private const val HERO_X = 1280 - HERO_W
 private const val PHOTO_X = 0f
 private const val PHOTO_Y = -10f
-private const val TV_X = PHOTO_X + 1550 * PHOTO_SCALE
-private const val TV_Y = PHOTO_Y + 354 * PHOTO_SCALE
-private const val TV_W = 464 * PHOTO_SCALE
-private const val TV_H = 451 * PHOTO_SCALE
+private const val TV_X = PHOTO_X + 1534 * PHOTO_SCALE
+private const val TV_Y = PHOTO_Y + 327 * PHOTO_SCALE
+private const val TV_W = 498 * PHOTO_SCALE
+private const val TV_H = 460 * PHOTO_SCALE
 
 /*
  * The TV's glass is cut out of tv_overlay.webp (a crop of the banner at 1460,290 sized 760×600,
@@ -305,9 +305,9 @@ internal fun TvOverlay(scale: Float, originX: Float, originY: Float) {
 /** The poster frames on the banner's back wall, in banner pixels (x, y, width, height): three equal
  *  frames in a row, bottoms lined up, hung a little closer than the photo's own painted frames. */
 internal val POSTER_RECTS = listOf(
-    floatArrayOf(1610f, 72f, 131f, 232f),
-    floatArrayOf(1794f, 54f, 140f, 235f),
-    floatArrayOf(1993f, 35f, 140f, 240f),
+    floatArrayOf(1614f, 80f, 112f, 203f),
+    floatArrayOf(1798f, 62f, 119f, 213f),
+    floatArrayOf(1994f, 42f, 130f, 224f),
 )
 
 /**
@@ -360,7 +360,7 @@ internal fun BannerPosters(titles: List<Title>, scale: Float, originX: Float, or
             // real poster, so filling them cropped the sides (and the title) off
             val model: Any? = t.poster ?: t.box?.front
             if (model != null) AsyncImage(model = model, contentDescription = t.name,
-                contentScale = ContentScale.Fit, colorFilter = faded, modifier = Modifier.fillMaxSize())
+                contentScale = ContentScale.Fit, alignment = Alignment.BottomCenter, colorFilter = faded, modifier = Modifier.fillMaxSize())
             // dimmed and warmed, so the posters sit in the store's light instead of glowing off the wall
             Box(Modifier.fillMaxSize().background(Color.Black.alpha(0.38f)))
             Box(Modifier.fillMaxSize().background(Color(0xFF3A2410).alpha(0.10f)))

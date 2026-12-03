@@ -70,13 +70,13 @@ fun tapeRelease(tape: Tape?): String? =
  * TV on the counter. The photo (2352×1008 units) is scaled a touch past the screen's height and lined up on
  * the right, so its TV sits right of middle. Where the TV's screen is, in mockup pixels:
  */
-private const val DETAIL_PHOTO_SCALE = 720f / 1024f * 1.15f
+private const val DETAIL_PHOTO_SCALE = 720f / 1024f * 0.95f
 private const val DETAIL_PHOTO_X = 1280f - 2448f * DETAIL_PHOTO_SCALE + 80f
-private const val DETAIL_PHOTO_Y = -54f
-private const val DETAIL_TV_X = DETAIL_PHOTO_X + 1550f * DETAIL_PHOTO_SCALE
-private const val DETAIL_TV_Y = DETAIL_PHOTO_Y + 354f * DETAIL_PHOTO_SCALE
-private const val DETAIL_TV_W = 464f * DETAIL_PHOTO_SCALE
-private const val DETAIL_TV_H = 451f * DETAIL_PHOTO_SCALE
+private const val DETAIL_PHOTO_Y = -10f
+private const val DETAIL_TV_X = DETAIL_PHOTO_X + 1534f * DETAIL_PHOTO_SCALE
+private const val DETAIL_TV_Y = DETAIL_PHOTO_Y + 327f * DETAIL_PHOTO_SCALE
+private const val DETAIL_TV_W = 498f * DETAIL_PHOTO_SCALE
+private const val DETAIL_TV_H = 460f * DETAIL_PHOTO_SCALE
 
 /** The views of the box, in the order the turn button goes through them. */
 private val BOX_VIEWS = listOf(24f, 0f, 90f, 180f)
