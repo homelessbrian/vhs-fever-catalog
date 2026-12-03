@@ -305,9 +305,9 @@ internal fun TvOverlay(scale: Float, originX: Float, originY: Float) {
 /** The poster frames on the banner's back wall, in banner pixels (x, y, width, height): three equal
  *  frames in a row, bottoms lined up, hung a little closer than the photo's own painted frames. */
 internal val POSTER_RECTS = listOf(
-    floatArrayOf(1619f, 81f, 102f, 198f),
-    floatArrayOf(1800f, 63f, 112f, 207f),
-    floatArrayOf(1996f, 43f, 129f, 219f),
+    floatArrayOf(1617f, 79f, 108f, 204f),
+    floatArrayOf(1797f, 61f, 119f, 213f),
+    floatArrayOf(1993f, 41f, 130f, 225f),
 )
 
 /**
@@ -356,12 +356,10 @@ internal fun BannerPosters(titles: List<Title>, scale: Float, originX: Float, or
             .shadow(3.px, RoundedCornerShape(2.px))
             .border(2.px, Color(0xFF141414), RoundedCornerShape(2.px))
             .clip(RoundedCornerShape(2.px)).background(Color(0xFF161825))) {
-            // whole poster, no cropping (Crop cut the titles off at the sides): the photo's
-            // frames are taller than a real poster, so the poster is matted top and bottom in
-            // the frame's own navy, which reads as part of the frame
+            // fill the frame edge to edge, like a poster pinned in it
             val model: Any? = t.poster ?: t.box?.front
             if (model != null) AsyncImage(model = model, contentDescription = t.name,
-                contentScale = ContentScale.Fit, alignment = Alignment.Center, colorFilter = faded, modifier = Modifier.fillMaxSize())
+                contentScale = ContentScale.Crop, colorFilter = faded, modifier = Modifier.fillMaxSize())
             // dimmed and warmed, so the posters sit in the store's light instead of glowing off the wall
             Box(Modifier.fillMaxSize().background(Color.Black.alpha(0.38f)))
             Box(Modifier.fillMaxSize().background(Color(0xFF3A2410).alpha(0.10f)))
