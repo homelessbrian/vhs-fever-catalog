@@ -236,7 +236,6 @@ fun DetailScreen(
         }
 
         if (chooser) TapeChooser(t, tapeIndex, onPick = { tapeIndex = it; chooser = false; refocus = play })
-        Grain()
     }
 }
 

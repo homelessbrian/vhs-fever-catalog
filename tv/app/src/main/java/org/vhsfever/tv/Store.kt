@@ -355,13 +355,13 @@ internal fun BannerPosters(titles: List<Title>, scale: Float, originX: Float, or
             .size((w * scale).px, (h * scale).px)
             .shadow(3.px, RoundedCornerShape(2.px))
             .border(2.px, Color(0xFF141414), RoundedCornerShape(2.px))
-            .clip(RoundedCornerShape(2.px)).background(Color(0xFF0D0A08))) {
-            // fill the frame edge to edge: the photo's frames are a touch narrower than a real
-            // poster, so a sliver of the sides crops off — matting them in left the posters
-            // looking tiny in a black box
+            .clip(RoundedCornerShape(2.px)).background(Color(0xFF161825))) {
+            // whole poster, no cropping (Crop cut the titles off at the sides): the photo's
+            // frames are taller than a real poster, so the poster is matted top and bottom in
+            // the frame's own navy, which reads as part of the frame
             val model: Any? = t.poster ?: t.box?.front
             if (model != null) AsyncImage(model = model, contentDescription = t.name,
-                contentScale = ContentScale.Crop, colorFilter = faded, modifier = Modifier.fillMaxSize())
+                contentScale = ContentScale.Fit, alignment = Alignment.Center, colorFilter = faded, modifier = Modifier.fillMaxSize())
             // dimmed and warmed, so the posters sit in the store's light instead of glowing off the wall
             Box(Modifier.fillMaxSize().background(Color.Black.alpha(0.38f)))
             Box(Modifier.fillMaxSize().background(Color(0xFF3A2410).alpha(0.10f)))
@@ -385,9 +385,12 @@ private fun HeroPhoto(playing: Title?, posters: List<Title> = emptyList()) {
         // the photo only, UNDER the posters, picture and TV cut-out below: over everything,
         // the navy washed the TV and counter blue and hazed the OPEN sign.
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-            0f to Ink.NavyTop, 0.12f to Color(0xCC0C1340), 0.3f to Color(0x4D0C1340), 0.5f to Color(0x000C1340))))
+            0f to Ink.NavyTop, 0.1f to Color(0xE60C1340), 0.22f to Color(0xB30C1340),
+            0.34f to Color(0x800C1340), 0.46f to Color(0x4D0C1340), 0.56f to Color(0x260C1340),
+            0.68f to Color(0x000C1340))))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            0.45f to Color(0x00080B22), 0.72f to Color(0x66080B22), 0.9f to Color(0xCC080B22), 1f to Ink.Navy)))
+            0.35f to Color(0x00080B22), 0.55f to Color(0x26080B22), 0.72f to Color(0x59080B22),
+            0.86f to Color(0x99080B22), 0.95f to Color(0xCC080B22), 1f to Ink.Navy)))
         BannerPosters(posters, PHOTO_SCALE, PHOTO_X, PHOTO_Y)
         // the store TV plays random clips of the tape itself; only look up a trailer when
         // there's no tape to play, so scrolling doesn't spend time on unused lookups
