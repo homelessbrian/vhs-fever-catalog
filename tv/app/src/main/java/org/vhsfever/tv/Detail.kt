@@ -71,11 +71,11 @@ fun tapeRelease(tape: Tape?): String? =
  * the right, so its TV sits right of middle. Where the TV's screen is, in mockup pixels:
  */
 private const val DETAIL_PHOTO_SCALE = 720f / 1024f * 0.95f
-private const val DETAIL_PHOTO_X = 1280f - 2448f * DETAIL_PHOTO_SCALE + 40f
+private const val DETAIL_PHOTO_X = 1280f - 2448f * DETAIL_PHOTO_SCALE + 80f
 private const val DETAIL_PHOTO_Y = -10f
-private const val DETAIL_TV_X = DETAIL_PHOTO_X + 1567f * DETAIL_PHOTO_SCALE
+private const val DETAIL_TV_X = DETAIL_PHOTO_X + 1559f * DETAIL_PHOTO_SCALE
 private const val DETAIL_TV_Y = DETAIL_PHOTO_Y + 361f * DETAIL_PHOTO_SCALE
-private const val DETAIL_TV_W = 435f * DETAIL_PHOTO_SCALE
+private const val DETAIL_TV_W = 451f * DETAIL_PHOTO_SCALE
 private const val DETAIL_TV_H = 422f * DETAIL_PHOTO_SCALE
 
 /** The views of the box, in the order the turn button goes through them. */

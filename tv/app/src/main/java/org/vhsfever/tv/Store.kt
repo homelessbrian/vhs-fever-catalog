@@ -277,9 +277,9 @@ private const val HERO_W = 2448 * PHOTO_SCALE
 private const val HERO_X = 1280 - HERO_W
 private const val PHOTO_X = 0f
 private const val PHOTO_Y = -10f
-private const val TV_X = PHOTO_X + 1567 * PHOTO_SCALE
+private const val TV_X = PHOTO_X + 1559 * PHOTO_SCALE
 private const val TV_Y = PHOTO_Y + 361 * PHOTO_SCALE
-private const val TV_W = 435 * PHOTO_SCALE
+private const val TV_W = 451 * PHOTO_SCALE
 private const val TV_H = 422 * PHOTO_SCALE
 
 /*
