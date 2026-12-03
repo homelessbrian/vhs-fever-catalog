@@ -277,10 +277,10 @@ private const val HERO_W = 2448 * PHOTO_SCALE
 private const val HERO_X = 1280 - HERO_W
 private const val PHOTO_X = 0f
 private const val PHOTO_Y = -10f
-private const val TV_X = PHOTO_X + 1574 * PHOTO_SCALE
-private const val TV_Y = PHOTO_Y + 369 * PHOTO_SCALE
-private const val TV_W = 423 * PHOTO_SCALE
-private const val TV_H = 408 * PHOTO_SCALE
+private const val TV_X = PHOTO_X + 1564 * PHOTO_SCALE
+private const val TV_Y = PHOTO_Y + 363 * PHOTO_SCALE
+private const val TV_W = 443 * PHOTO_SCALE
+private const val TV_H = 420 * PHOTO_SCALE
 
 /*
  * The TV's glass is cut out of tv_overlay.webp (a crop of the banner at 1460,290 sized 760×600,
