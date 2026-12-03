@@ -378,7 +378,10 @@ private fun HeroPhoto(playing: Title?, posters: List<Title> = emptyList()) {
         // bezel over its edges, so it fills the glass exactly, curve and tilt and all.
         Box(Modifier.offset(TV_X.px, TV_Y.px).size(TV_W.px, TV_H.px).background(Color.Black)) {
             if (tape != null) TapeVideo(tape, onShowing = { tapeShowing = it }, onPosition = {})
-            else TrailerVideo(trailerKeys ?: emptyList(), onShowing = { trailerShowing = it }, onTime = {},
+            // only create the trailer player for a settled title with no tape: creating its
+            // WebView during the short settle wait (playing == null) blanks the store
+            // backdrop on some TVs, so the TV just stays black until the clip starts
+            else if (playing != null) TrailerVideo(trailerKeys ?: emptyList(), onShowing = { trailerShowing = it }, onTime = {},
                 onFailed = { trailerShowing = false; trailerFailed = true })
             // no glass drawn over the picture: a canvas over YouTube's video surface can
             // leave it black on some TVs (the photo's own bezel overlay still sells the set)
