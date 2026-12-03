@@ -71,7 +71,7 @@ fun tapeRelease(tape: Tape?): String? =
  * the right, so its TV sits right of middle. Where the TV's screen is, in mockup pixels:
  */
 private const val DETAIL_PHOTO_SCALE = 720f / 1024f * 0.95f
-private const val DETAIL_PHOTO_X = 1280f - 2448f * DETAIL_PHOTO_SCALE + 80f
+private const val DETAIL_PHOTO_X = 1280f - 2448f * DETAIL_PHOTO_SCALE + 40f
 private const val DETAIL_PHOTO_Y = -10f
 private const val DETAIL_TV_X = DETAIL_PHOTO_X + 1567f * DETAIL_PHOTO_SCALE
 private const val DETAIL_TV_Y = DETAIL_PHOTO_Y + 361f * DETAIL_PHOTO_SCALE
@@ -119,7 +119,7 @@ fun DetailScreen(
                 .size((2448f * DETAIL_PHOTO_SCALE).px, (1024f * DETAIL_PHOTO_SCALE).px))
         // smaller posters here than on Home: at this zoom the full-size ones covered the OPEN sign and shelves
         BannerPosters(remember(catalog) { wallPosters(catalog.titles) },
-            DETAIL_PHOTO_SCALE, DETAIL_PHOTO_X, DETAIL_PHOTO_Y, shrink = 0.72f)
+            DETAIL_PHOTO_SCALE, DETAIL_PHOTO_X, DETAIL_PHOTO_Y)
         // darken the aisles on the left for the box and the writing, and the floor for the shelf of
         // spines — long, gradual fades so no hard line shows where the photo meets the blue
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
