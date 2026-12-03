@@ -77,9 +77,11 @@ import kotlinx.coroutines.delay
 fun previewStartMs(tape: Tape) = ((tape.minutes ?: 0) * 60_000L * 0.2).toLong()
 
 /**
- * Plays [tape] silently, filling its space: five random seconds, a second of static, five more —
- * like a store TV left running. Clips only come from the first half of the movie, so nothing
- * spoils the ending. Moves to the Archive's copy if the marked file won't play.
+ * Plays [tape] silently, filling its space: ten random seconds, static, ten more —
+ * like a store TV left running. The static stays up until the next clip is actually
+ * playing, so no stale frame shows while the player seeks or buffers. Clips only come
+ * from the first half of the movie, so nothing spoils the ending. Moves to the
+ * Archive's copy if the marked file won't play.
  * Pauses when the app is in the background. Reports when the picture appears and where it is.
  */
 @OptIn(UnstableApi::class)
@@ -133,19 +135,28 @@ fun TapeVideo(tape: Tape, onShowing: (Boolean) -> Unit, onPosition: (Long) -> Un
     LaunchedEffect(tape.fileId) {
         while (true) { position(player.currentPosition); delay(500) }
     }
-    // the clip loop: five random seconds from the first half, a second of static, repeat
+    // the clip loop: ten random seconds from the first half, then static until the next
+    // randomly chosen clip is actually playing (not just seeked to), repeat
     LaunchedEffect(tape.fileId) {
         val rnd = kotlin.random.Random(tape.fileId.hashCode())
+        val clipMs = 10_000L
         while (true) {
             val dur = player.duration.takeIf { it > 0 } ?: ((tape.minutes ?: 0) * 60_000L)
-            if (dur > 10_000) {
-                val maxStart = dur / 2 - 5_000
-                player.seekTo(if (maxStart > 0) rnd.nextLong(maxStart) else 0L)
+            if (dur > clipMs) {
+                val maxStart = dur / 2 - clipMs
+                val start = if (maxStart > 0) rnd.nextLong(maxStart) else 0L
+                static = true
+                player.seekTo(start)
                 player.play()
-                delay(5_000)
-                player.pause(); static = true
-                delay(1_000)
+                val deadline = System.currentTimeMillis() + 5_000
+                while (System.currentTimeMillis() < deadline) {
+                    if (player.isPlaying && player.currentPosition > start + 250) break
+                    delay(100)
+                }
                 static = false
+                delay(clipMs)
+                static = true; player.pause()
+                delay(1_000)
             } else delay(500)
         }
     }
@@ -155,7 +166,7 @@ fun TapeVideo(tape: Tape, onShowing: (Boolean) -> Unit, onPosition: (Long) -> Un
     }
 }
 
-/** A second of tube static between clips: random gray snow, redrawn every frame. */
+/** Tube static between clips: random gray snow, redrawn every frame. */
 @Composable
 private fun StaticNoise() {
     val tick by rememberInfiniteTransition(label = "static").animateFloat(0f, 1f,
