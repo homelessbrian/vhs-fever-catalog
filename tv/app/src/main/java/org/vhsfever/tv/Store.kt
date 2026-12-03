@@ -517,7 +517,7 @@ private fun HomeContent(catalog: Catalog, restoreKey: String?, onOpen: (Title) -
         HeroInfoOf(hero, catalog::sectionOf) { rows.getOrNull(heroRow)?.first }
         AnimatedVisibility(!collapsed && genres.isNotEmpty(), enter = fadeIn(), exit = fadeOut(),
             modifier = Modifier.offset(0.px, 352.px)) {
-            RowWithEdgeRoom(start = 20, end = 60) {
+            RowWithFocusPivot {
             LazyRow(Modifier.fillMaxWidth().padding(start = 232.px).clipToBounds().focusRestorer(),
                 contentPadding = PaddingValues(start = 20.px, end = 60.px, top = 8.px, bottom = 10.px),
                 horizontalArrangement = Arrangement.spacedBy(12.px)) {
@@ -539,7 +539,7 @@ private fun HomeContent(catalog: Catalog, restoreKey: String?, onOpen: (Title) -
                         Box(Modifier.padding(start = 232.px).fillMaxWidth().shelfWall()) {
                             val backTo = if (ri == restoreRow) list.indexOfFirst { it.key == restoreKey } else -1
                             val rowState = rememberLazyListState(initialFirstVisibleItemIndex = (backTo - 1).coerceAtLeast(0))
-                            RowWithEdgeRoom(start = 20, end = 60) {
+                            RowWithFocusPivot {
                             LazyRow(Modifier.fillMaxWidth().clipSides().focusRestorer(), state = rowState,
                                 contentPadding = PaddingValues(start = 20.px, end = 60.px, top = 26.px, bottom = 4.px),
                                 horizontalArrangement = Arrangement.spacedBy(18.px), verticalAlignment = Alignment.Bottom) {
