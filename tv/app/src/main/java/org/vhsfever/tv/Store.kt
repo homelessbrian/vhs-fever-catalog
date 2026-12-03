@@ -277,10 +277,10 @@ private const val HERO_W = 2448 * PHOTO_SCALE
 private const val HERO_X = 1280 - HERO_W
 private const val PHOTO_X = 0f
 private const val PHOTO_Y = -10f
-private const val TV_X = PHOTO_X + 1534 * PHOTO_SCALE
-private const val TV_Y = PHOTO_Y + 327 * PHOTO_SCALE
-private const val TV_W = 498 * PHOTO_SCALE
-private const val TV_H = 460 * PHOTO_SCALE
+private const val TV_X = PHOTO_X + 1577 * PHOTO_SCALE
+private const val TV_Y = PHOTO_Y + 372 * PHOTO_SCALE
+private const val TV_W = 417 * PHOTO_SCALE
+private const val TV_H = 402 * PHOTO_SCALE
 
 /*
  * The TV's glass is cut out of tv_overlay.webp (a crop of the banner at 1460,290 sized 760×600,
@@ -356,11 +356,12 @@ internal fun BannerPosters(titles: List<Title>, scale: Float, originX: Float, or
             .shadow(3.px, RoundedCornerShape(2.px))
             .border(2.px, Color(0xFF141414), RoundedCornerShape(2.px))
             .clip(RoundedCornerShape(2.px)).background(Color(0xFF0D0A08))) {
-            // the whole poster, matted in the frame: the photo's frames are narrower than a
-            // real poster, so filling them cropped the sides (and the title) off
+            // fill the frame edge to edge: the photo's frames are a touch narrower than a real
+            // poster, so a sliver of the sides crops off — matting them in left the posters
+            // looking tiny in a black box
             val model: Any? = t.poster ?: t.box?.front
             if (model != null) AsyncImage(model = model, contentDescription = t.name,
-                contentScale = ContentScale.Fit, alignment = Alignment.BottomCenter, colorFilter = faded, modifier = Modifier.fillMaxSize())
+                contentScale = ContentScale.Crop, colorFilter = faded, modifier = Modifier.fillMaxSize())
             // dimmed and warmed, so the posters sit in the store's light instead of glowing off the wall
             Box(Modifier.fillMaxSize().background(Color.Black.alpha(0.38f)))
             Box(Modifier.fillMaxSize().background(Color(0xFF3A2410).alpha(0.10f)))
