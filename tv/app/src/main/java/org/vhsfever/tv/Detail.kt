@@ -70,9 +70,9 @@ fun tapeRelease(tape: Tape?): String? =
  * TV on the counter. The photo (2352×1008 units) is scaled a touch past the screen's height and lined up on
  * the right, so its TV sits right of middle. Where the TV's screen is, in mockup pixels:
  */
-private const val DETAIL_PHOTO_SCALE = 720f / 1024f * 0.95f
+private const val DETAIL_PHOTO_SCALE = 720f / 1024f * 1.02f
 private const val DETAIL_PHOTO_X = 1280f - 2448f * DETAIL_PHOTO_SCALE + 80f
-private const val DETAIL_PHOTO_Y = -10f
+private const val DETAIL_PHOTO_Y = -14f
 private const val DETAIL_TV_X = DETAIL_PHOTO_X + 1559f * DETAIL_PHOTO_SCALE
 private const val DETAIL_TV_Y = DETAIL_PHOTO_Y + 361f * DETAIL_PHOTO_SCALE
 private const val DETAIL_TV_W = 451f * DETAIL_PHOTO_SCALE
@@ -123,10 +123,12 @@ fun DetailScreen(
         // darken the aisles on the left for the box and the writing, and the floor for the shelf of
         // spines — long, gradual fades so no hard line shows where the photo meets the blue
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-            0f to Ink.Navy.alpha(0.97f), 0.3f to Ink.Navy.alpha(0.94f), 0.5f to Ink.Navy.alpha(0.72f),
-            0.68f to Ink.Navy.alpha(0.35f), 0.82f to Ink.Navy.alpha(0f))))
+            0f to Ink.Navy.alpha(0.93f), 0.25f to Ink.Navy.alpha(0.9f), 0.45f to Ink.Navy.alpha(0.78f),
+            0.6f to Ink.Navy.alpha(0.58f), 0.72f to Ink.Navy.alpha(0.38f), 0.82f to Ink.Navy.alpha(0.18f),
+            0.92f to Ink.Navy.alpha(0f))))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            0.45f to Ink.Navy.alpha(0f), 0.7f to Ink.Navy.alpha(0.45f), 0.88f to Ink.Navy.alpha(0.8f), 1f to Ink.Navy.alpha(0.97f))))
+            0.3f to Ink.Navy.alpha(0f), 0.5f to Ink.Navy.alpha(0.18f), 0.68f to Ink.Navy.alpha(0.42f),
+            0.84f to Ink.Navy.alpha(0.68f), 1f to Ink.Navy.alpha(0.9f))))
 
         // the trailer on the counter TV; select it to watch full screen
         Box(Modifier.offset(DETAIL_TV_X.px, DETAIL_TV_Y.px)) {
