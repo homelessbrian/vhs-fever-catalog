@@ -70,13 +70,13 @@ fun tapeRelease(tape: Tape?): String? =
  * TV on the counter. The photo (2352×1008 units) is scaled a touch past the screen's height and lined up on
  * the right, so its TV sits right of middle. Where the TV's screen is, in mockup pixels:
  */
-private const val DETAIL_PHOTO_SCALE = 720f / 1008f * 1.15f
-private const val DETAIL_PHOTO_X = 1280f - 2352f * DETAIL_PHOTO_SCALE + 80f
+private const val DETAIL_PHOTO_SCALE = 720f / 1024f * 1.15f
+private const val DETAIL_PHOTO_X = 1280f - 2448f * DETAIL_PHOTO_SCALE + 80f
 private const val DETAIL_PHOTO_Y = -54f
-private const val DETAIL_TV_X = DETAIL_PHOTO_X + 1583f * DETAIL_PHOTO_SCALE
-private const val DETAIL_TV_Y = DETAIL_PHOTO_Y + 347f * DETAIL_PHOTO_SCALE
-private const val DETAIL_TV_W = 397f * DETAIL_PHOTO_SCALE
-private const val DETAIL_TV_H = 404f * DETAIL_PHOTO_SCALE
+private const val DETAIL_TV_X = DETAIL_PHOTO_X + 1550f * DETAIL_PHOTO_SCALE
+private const val DETAIL_TV_Y = DETAIL_PHOTO_Y + 354f * DETAIL_PHOTO_SCALE
+private const val DETAIL_TV_W = 464f * DETAIL_PHOTO_SCALE
+private const val DETAIL_TV_H = 451f * DETAIL_PHOTO_SCALE
 
 /** The views of the box, in the order the turn button goes through them. */
 private val BOX_VIEWS = listOf(24f, 0f, 90f, 180f)
@@ -116,7 +116,7 @@ fun DetailScreen(
         // the store, with its counter and TV on the right
         Image(painterResource(R.drawable.store_hero), null, contentScale = ContentScale.FillBounds,
             modifier = Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset(DETAIL_PHOTO_X.px, DETAIL_PHOTO_Y.px)
-                .size((2352f * DETAIL_PHOTO_SCALE).px, (1008f * DETAIL_PHOTO_SCALE).px))
+                .size((2448f * DETAIL_PHOTO_SCALE).px, (1024f * DETAIL_PHOTO_SCALE).px))
         // smaller posters here than on Home: at this zoom the full-size ones covered the OPEN sign and shelves
         BannerPosters(remember(catalog) { wallPosters(catalog.titles) },
             DETAIL_PHOTO_SCALE, DETAIL_PHOTO_X, DETAIL_PHOTO_Y, shrink = 0.72f)
