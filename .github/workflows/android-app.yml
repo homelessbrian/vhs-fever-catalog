@@ -21,10 +21,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.14.3"
+      - name: Restore signing keystore
+        env:
+          REVIEW_KEYSTORE_BASE64: ${{ secrets.REVIEW_KEYSTORE_BASE64 }}
+        run: printf '%s' "$REVIEW_KEYSTORE_BASE64" | base64 --decode > android/app/vhsfever-review.keystore
       - name: Test and build
         working-directory: android
         env:
           TMDB_API_READ_ACCESS_TOKEN: ${{ secrets.TMDB_API_READ_ACCESS_TOKEN }}
+          REVIEW_KEYSTORE_PASSWORD: ${{ secrets.REVIEW_KEYSTORE_PASSWORD }}
+          REVIEW_KEY_ALIAS: ${{ secrets.REVIEW_KEY_ALIAS }}
+          REVIEW_KEY_PASSWORD: ${{ secrets.REVIEW_KEY_PASSWORD }}
         run: gradle --no-daemon testDebugUnitTest assembleRelease
       - name: Name the app file
         run: cp android/app/build/outputs/apk/release/app-release.apk "vhs-fever-review-${{ github.run_number }}.apk"

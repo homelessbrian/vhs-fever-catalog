@@ -23,11 +23,11 @@ android {
     }
     signingConfigs {
         create("stable") {
-            // A fixed key kept in the repo so every build installs over the last one.
+            // Same fixed key as before, now supplied from CI secrets — never committed.
             storeFile = file("vhsfever-tv.keystore")
-            storePassword = ""
-            keyAlias = ""
-            keyPassword = ""
+            storePassword = System.getenv("TV_KEYSTORE_PASSWORD") ?: ""
+            keyAlias = System.getenv("TV_KEY_ALIAS") ?: ""
+            keyPassword = System.getenv("TV_KEY_PASSWORD") ?: ""
         }
     }
     buildTypes {

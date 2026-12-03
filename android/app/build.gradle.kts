@@ -21,11 +21,11 @@ android {
     }
     signingConfigs {
         create("stable") {
-            // A fixed key kept in the repo so every build can update the last one.
+            // Same fixed key as before, now supplied from CI secrets — never committed.
             storeFile = file("vhsfever-review.keystore")
-            storePassword = ""
-            keyAlias = ""
-            keyPassword = ""
+            storePassword = System.getenv("REVIEW_KEYSTORE_PASSWORD") ?: ""
+            keyAlias = System.getenv("REVIEW_KEY_ALIAS") ?: ""
+            keyPassword = System.getenv("REVIEW_KEY_PASSWORD") ?: ""
         }
     }
     buildTypes {

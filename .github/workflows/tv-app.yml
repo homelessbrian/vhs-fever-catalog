@@ -42,11 +42,18 @@ jobs:
             done
             [ $ok = 1 ] || exit 1
           done
+      - name: Restore signing keystore
+        env:
+          TV_KEYSTORE_BASE64: ${{ secrets.TV_KEYSTORE_BASE64 }}
+        run: printf '%s' "$TV_KEYSTORE_BASE64" | base64 --decode > tv/app/vhsfever-tv.keystore
       - name: Test and build
         working-directory: tv
         env:
           TMDB_API_READ_ACCESS_TOKEN: ${{ secrets.TMDB_API_READ_ACCESS_TOKEN }}
           BOXART_READ_TOKEN: ${{ secrets.BOXART_READ_TOKEN }}
+          TV_KEYSTORE_PASSWORD: ${{ secrets.TV_KEYSTORE_PASSWORD }}
+          TV_KEY_ALIAS: ${{ secrets.TV_KEY_ALIAS }}
+          TV_KEY_PASSWORD: ${{ secrets.TV_KEY_PASSWORD }}
           ROBOLECTRIC_DEPS_DIR: ${{ runner.temp }}/robolectric-deps
         # Maven Central sometimes turns builds away for a minute ("Too Many Requests"): wait and try again.
         run: |

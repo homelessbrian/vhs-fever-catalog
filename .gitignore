@@ -232,3 +232,9 @@ data/*
 
 # Files picked by hand are kept in Git
 !data/hand-added.json
+
+# Signing material — never commit (CI secrets supply these at build time)
+*.keystore
+*.jks
+keystore.properties
+local.properties
