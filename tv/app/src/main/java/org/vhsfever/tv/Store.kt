@@ -305,9 +305,9 @@ internal fun TvOverlay(scale: Float, originX: Float, originY: Float) {
 /** The poster frames on the banner's back wall, in banner pixels (x, y, width, height): three equal
  *  frames in a row, bottoms lined up, hung a little closer than the photo's own painted frames. */
 internal val POSTER_RECTS = listOf(
-    floatArrayOf(1614f, 80f, 112f, 203f),
-    floatArrayOf(1798f, 62f, 119f, 213f),
-    floatArrayOf(1994f, 42f, 130f, 224f),
+    floatArrayOf(1619f, 81f, 102f, 198f),
+    floatArrayOf(1800f, 63f, 112f, 207f),
+    floatArrayOf(1996f, 43f, 129f, 219f),
 )
 
 /**
