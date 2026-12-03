@@ -1,0 +1,12 @@
+# Batch 145: 10 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+art-attack-volume-3-australian-vhs
+blue-s-clues-growing-up-with-blue-2002-vhs
+barneybonus2pack97
+sing-dance-with-barney-1999-1999-vhs-release-canadian-release
+barneys-great-adventure-the-movie-1998-1998-vhs-release
+barneys-great-adventure-the-movie-1998-1999-vhs-release-canadian-release
+coal-and-other-stories-australian-vhs-roadshow-re-release-1996_202612
+queen-the-magic-years-1-1987-uk-vhs
+lord-of-the-dance-the-dream-1996-uk-vhs
+wwf-summerslam-92-1992-uk-vhs
