@@ -73,10 +73,10 @@ fun tapeRelease(tape: Tape?): String? =
 private const val DETAIL_PHOTO_SCALE = 720f / 1024f * 0.95f
 private const val DETAIL_PHOTO_X = 1280f - 2448f * DETAIL_PHOTO_SCALE + 80f
 private const val DETAIL_PHOTO_Y = -10f
-private const val DETAIL_TV_X = DETAIL_PHOTO_X + 1577f * DETAIL_PHOTO_SCALE
-private const val DETAIL_TV_Y = DETAIL_PHOTO_Y + 372f * DETAIL_PHOTO_SCALE
-private const val DETAIL_TV_W = 417f * DETAIL_PHOTO_SCALE
-private const val DETAIL_TV_H = 402f * DETAIL_PHOTO_SCALE
+private const val DETAIL_TV_X = DETAIL_PHOTO_X + 1572f * DETAIL_PHOTO_SCALE
+private const val DETAIL_TV_Y = DETAIL_PHOTO_Y + 367f * DETAIL_PHOTO_SCALE
+private const val DETAIL_TV_W = 427f * DETAIL_PHOTO_SCALE
+private const val DETAIL_TV_H = 412f * DETAIL_PHOTO_SCALE
 
 /** The views of the box, in the order the turn button goes through them. */
 private val BOX_VIEWS = listOf(24f, 0f, 90f, 180f)
