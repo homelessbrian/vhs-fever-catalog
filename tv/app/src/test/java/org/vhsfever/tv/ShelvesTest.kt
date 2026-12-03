@@ -147,6 +147,23 @@ class ShelvesTest {
         assertEquals("Family", c.sectionOf(live101))
     }
 
+    @Test fun starWarsSagaSitsTogether() {
+        // the real feed shapes: only Empire is a confirmed movie with genres; the rest are
+        // TMDB suggestions with no genres yet, shelved in Other until their art arrives
+        assertEquals("star wars", seriesKey("The Empire Strikes Back"))
+        assertEquals("star wars", seriesKey("Return of the Jedi"))
+        assertEquals("star wars", seriesKey("Star Wars: Episode I - The Phantom Menace"))
+        val empire = title("The Empire Strikes Back", "Adventure", "Sci-Fi", "Fantasy").copy(key = "sw5", year = "1980")
+        val jedi = title("Return of the Jedi").copy(key = "sw6", year = "1983")
+        val hope = title("Star Wars").copy(key = "sw4", year = "1977")
+        val phantom = title("Star Wars: Episode I - The Phantom Menace").copy(key = "sw1", year = "1999")
+        val c = Catalog(listOf(empire, jedi, hope, phantom))
+        assertEquals("Science Fiction", c.sectionOf(empire))
+        assertEquals("Science Fiction", c.sectionOf(jedi))
+        assertEquals("Science Fiction", c.sectionOf(hope))
+        assertEquals("Science Fiction", c.sectionOf(phantom))
+    }
+
     @Test fun seriesNamesGroupSequelsWithoutACollection() {
         assertEquals("friday the 13th", seriesKey("Friday the 13th Part 2"))
         assertEquals("friday the 13th", seriesKey("Friday the 13th"))

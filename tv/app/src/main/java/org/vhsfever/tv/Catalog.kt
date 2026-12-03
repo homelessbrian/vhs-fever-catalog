@@ -476,6 +476,11 @@ const val CLASSICS_BEFORE = 1960
  * the name with subtitles and sequel markers stripped ("Friday the 13th Part 2" → "friday the 13th",
  * "102 Dalmatians" → "dalmatians"). Deliberately conservative: it only strips clear sequel markers.
  */
+private val SERIES_ALIASES = mapOf(
+    "empire strikes back" to "star wars",
+    "return of the jedi" to "star wars",
+)
+
 fun seriesKey(name: String): String {
     var s = name.lowercase().trim()
     s = s.removePrefix("the ")
@@ -486,7 +491,11 @@ fun seriesKey(name: String): String {
     // leading numbers, spelled out or not ("One Hundred and One Dalmatians", "1961 101 Dalmatians")
     s = s.replace(Regex("^(one\\s+)?(hundred\\s+and\\s+)?(one\\s+)?"), "")
     s = s.replace(Regex("^(\\d+\\s+)+"), "")
-    return s.trim()
+    s = s.trim()
+    // sequels whose own titles share nothing with the series name: without this the Star Wars
+    // saga splits three ways ("star wars" / "empire strikes back" / "return of the jedi") and
+    // only the one confirmed movie lands on a real shelf while the rest sit in Other
+    return SERIES_ALIASES[s] ?: s
 }
 
 /**
