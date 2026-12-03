@@ -277,7 +277,11 @@ fun ShelfBox(t: Title, vhsWidth: Int, h: Int, restore: Boolean, onOpen: (Title) 
         .focusable()
         .drawWithContent {
             val s = density * unit
-            val front = shape.corners(angle.value, grow.value, lift.value, 0).scaled(s)
+            // at rest the front is just the box rectangle: skip the perspective maths and
+            // path building for every box the shelf scrolls past
+            val atRest = angle.value == 0f && grow.value == 1f && lift.value == 0f
+            val front = if (atRest) floatArrayOf(0f, 0f, size.width, 0f, size.width, size.height, 0f, size.height)
+                else shape.corners(angle.value, grow.value, lift.value, 0).scaled(s)
             // shadow on the shelf, softer and wider while the box is lifted
             val g = glow.value
             drawOval(Brush.radialGradient(listOf(Color.Black.alpha(0.7f - 0.3f * g), Color.Transparent),
@@ -291,6 +295,7 @@ fun ShelfBox(t: Title, vhsWidth: Int, h: Int, restore: Boolean, onOpen: (Title) 
             }
             drawContent()
             if (g > 0.01f) drawPath(quadPath(front), Ink.Gold.alpha(0.85f * g), style = Stroke(2.px.toPx()))
+            else if (atRest) drawRect(Color.White.alpha(0.2f), style = Stroke(1f))
             else drawPath(quadPath(front), Color.White.alpha(0.2f), style = Stroke(1f))
         }) {
         val faceMod = { face: Int -> Modifier.drawWithContent {

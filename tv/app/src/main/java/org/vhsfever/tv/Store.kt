@@ -366,13 +366,12 @@ private fun HeroPhoto(playing: Title?, posters: List<Title> = emptyList()) {
                     .size((2352 * PHOTO_SCALE).px, (1008 * PHOTO_SCALE).px))
         }
         BannerPosters(posters, PHOTO_SCALE, PHOTO_X, PHOTO_Y)
-        // The highlighted movie's trailer; a clip of the tape only when it has no trailer YouTube will play here.
-        // One trailer player stays on this TV the whole time and just changes tapes (starting a new one each time is slow).
-        val trailers = rememberTrailers(playing)
+        // the store TV plays random clips of the tape itself; only look up a trailer when
+        // there's no tape to play, so scrolling doesn't spend time on unused lookups
+        val tape = playing?.tapes?.firstOrNull()
+        val trailers = rememberTrailers(if (tape == null) playing else null)
         var trailerFailed by remember(playing?.key) { mutableStateOf(false) }
         val trailerKeys = trailers?.takeIf { it.isNotEmpty() && !trailerFailed }
-        // the store TV plays random clips of the tape itself; a trailer only if there's no tape to play
-        val tape = playing?.tapes?.firstOrNull()
         var trailerShowing by remember { mutableStateOf(false) }
         var tapeShowing by remember(playing?.key) { mutableStateOf(false) }
         // the picture plays behind the photo's TV; the cut-out overlay below puts the set's own
@@ -426,8 +425,11 @@ private fun rememberHero(initial: Title?, near: (Title) -> List<Title>): HeroSta
     LaunchedEffect(h.highlighted?.key) {
         h.playing = null
         val t = h.highlighted
-        // look the trailers up while the remote settles, so the picture starts sooner
-        if (t != null && !inspection) scope.launch { Trailers.prefetch(ctx, listOf(t) + near(t)) }
+        // trailers are only the fallback when a title has no tape to clip, so don't spend
+        // network/CPU prefetching them for every box the remote passes
+        if (t != null && !inspection && t.tapes.isEmpty()) scope.launch {
+            Trailers.prefetch(ctx, (listOf(t) + near(t)).filter { it.tapes.isEmpty() })
+        }
         delay(120)
         h.shown = h.highlighted
         delay(480)            // wait for the remote to settle before loading a video
@@ -507,7 +509,8 @@ private fun HomeContent(catalog: Catalog, restoreKey: String?, onOpen: (Title) -
     val collapsed = focusRow > 0
     // keep the shelf you're on lined up at the top, instead of a half-cut shelf above it
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = restoreRow.coerceAtLeast(0))
-    LaunchedEffect(focusRow) { if (focusRow >= 0) runCatching { listState.animateScrollToItem(focusRow) } }
+    // snap, don't animate: re-animating the row alignment on every Up/Down made the remote feel behind
+    LaunchedEffect(focusRow) { if (focusRow >= 0) runCatching { listState.scrollToItem(focusRow) } }
     // not animated: sliding the whole list's top padding while it also scrolls made Up/Down jumpy
     val rowsTop = if (collapsed) 352.px else 452.px
     val genres = displays.map { it.first } + catalog.genreShelves.map { it.first }.take(8)
@@ -604,7 +607,7 @@ private fun BoxGrid(titles: List<Title>, restoreKey: String?, onOpen: (Title) ->
         val backTo = titles.indexOfFirst { it.key == restoreKey }
         val state = rememberLazyGridState(initialFirstVisibleItemIndex = if (backTo > 0) backTo / cols * cols else 0)
         var focusShelf by remember { mutableIntStateOf(-1) }
-        LaunchedEffect(focusShelf) { if (focusShelf >= 0) runCatching { state.animateScrollToItem(focusShelf * cols) } }
+        LaunchedEffect(focusShelf) { if (focusShelf >= 0) runCatching { state.scrollToItem(focusShelf * cols) } }
         // The grid starts where the menu ends (not under it). Left from its first column goes to the menu (Nav.kt).
         LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize().padding(start = 232.px).focusRestorer(), state = state,
             contentPadding = PaddingValues(start = 20.px, end = 40.px, top = top.px, bottom = 40.px),
