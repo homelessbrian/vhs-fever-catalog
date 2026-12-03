@@ -356,10 +356,11 @@ internal fun BannerPosters(titles: List<Title>, scale: Float, originX: Float, or
             .shadow(3.px, RoundedCornerShape(2.px))
             .border(2.px, Color(0xFF141414), RoundedCornerShape(2.px))
             .clip(RoundedCornerShape(2.px)).background(Color(0xFF161825))) {
-            // fill the frame edge to edge, like a poster pinned in it
+            // stretch the poster to the frame exactly: the frames are taller than a real
+            // poster, and Brian would rather have them distorted than cropped or matted
             val model: Any? = t.poster ?: t.box?.front
             if (model != null) AsyncImage(model = model, contentDescription = t.name,
-                contentScale = ContentScale.Crop, colorFilter = faded, modifier = Modifier.fillMaxSize())
+                contentScale = ContentScale.FillBounds, colorFilter = faded, modifier = Modifier.fillMaxSize())
             // dimmed and warmed, so the posters sit in the store's light instead of glowing off the wall
             Box(Modifier.fillMaxSize().background(Color.Black.alpha(0.38f)))
             Box(Modifier.fillMaxSize().background(Color(0xFF3A2410).alpha(0.10f)))
