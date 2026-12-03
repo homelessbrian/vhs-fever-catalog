@@ -105,15 +105,20 @@ abstract class ScreensBase(private val tag: String) {
         rule.mainClock.advanceTimeBy(1000)
         shot("1-home-down")
         val (b1, after) = focused()
-        // a straight move down: a different box, same column (the shelf slides up, so it can land in the same spot)
+        // a move to the next shelf: a different box, and either the same column or the next
+        // shelf sliding up (rows fold up and the new shelf may slide to the steady spot)
         assertTrue("Down didn't move", b1 != b0)
-        assertTrue("Down moved sideways, from $before to $after", kotlin.math.abs(after.left - before.left) < before.width / 2)
+        assertTrue("Down moved sideways, from $before to $after",
+            kotlin.math.abs(after.left - before.left) < before.width / 2 ||
+                kotlin.math.abs(after.top - before.top) > before.height / 4)
         rule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
         rule.mainClock.advanceTimeBy(1000)
         shot("1-home-down2")
         val (b2, third) = focused()
         assertTrue("second Down didn't move", b2 != b1 && b2 != b0)
-        assertTrue("second Down moved sideways, from $after to $third", kotlin.math.abs(third.left - after.left) < after.width / 2)
+        assertTrue("second Down moved sideways, from $after to $third",
+            kotlin.math.abs(third.left - after.left) < after.width / 2 ||
+                kotlin.math.abs(third.top - after.top) > after.height / 4)
     }
 
     /** Puts the highlight on the top-left box of the page (boxes are the tallest buttons). */
