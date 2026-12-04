@@ -1,0 +1,8 @@
+# Batch 150: 6 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+screen-two-unfair-exchanges-1985
+veggietales-bob-and-larrys-favorite-holiday-stories-fanmade-blockbuster-vhs
+changing-rooms-striped-bare-01june1999-bbc
+inspector-gadget-saves-christmas_202612
+blue-s-clues-blue-tries-again-1999-vhs
+01-opening_202612
