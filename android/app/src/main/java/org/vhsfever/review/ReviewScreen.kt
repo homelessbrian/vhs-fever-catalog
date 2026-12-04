@@ -95,6 +95,7 @@ fun ReviewScreen(m: AppModel, fileId: String) {
             FileLine(m, f)
             // While a newer list is coming in, the robot's call here may be out of date: don't offer it.
             if (m.updating == null) m.robotFor(f)?.let { g -> RobotLine(g, d?.status, d?.robot) { m.agreeWithRobot(f.id); goNext() } }
+            if (m.updating == null) m.claudeFor(f)?.let { pick -> ClaudeLine(pick, d?.status) { m.agreeWithClaude(f.id); goNext() } }
             // The card takes what's left; on a very small phone it can scroll on its own.
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (picking) BadReasons(m, f, onPick = { saveBad(listOf(it), "") }, onOther = { otherReason = "" },
@@ -208,6 +209,24 @@ fun RobotLine(g: RobotGuess, myStatus: String?, myRobot: String?, onAgree: () ->
     }
 }
 
+/** Muse's confident match, in one line, with one-tap Agree. Brian still makes the final call. */
+@Composable
+fun ClaudeLine(pick: ClaudePick, myStatus: String?, onAgree: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.panel).border(1.dp, C.good, RoundedCornerShape(12.dp))
+        .padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text("Muse: " + pick.movie.heading, color = C.good, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (pick.why.isNotBlank()) Text(pick.why, color = C.muted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        if (myStatus == null) Button(onClick = onAgree, shape = RoundedCornerShape(10.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = C.good, contentColor = Color(0xFF111111)),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp),
+            modifier = Modifier.height(36.dp)) { Text("Agree", fontWeight = FontWeight.Bold) }
+        else Text(if (myStatus == "good") "Agreed" else "You disagreed",
+            color = if (myStatus == "good") C.good else C.warn, fontSize = 12.sp)
+    }
+}
+
 /** The movie this file is: poster, name, genres and the story. Tap to pick a different one. */
 @Composable
 private fun MovieCard(m: AppModel, f: FileItem, onFix: () -> Unit) {
@@ -225,6 +244,7 @@ private fun MovieCard(m: AppModel, f: FileItem, onFix: () -> Unit) {
                 movie?.isNoMatch == true -> "No match (your call)"
                 movie?.isManual == true -> "Your own name"
                 confirmed -> "You confirmed this"
+                movie != null && m.claudeFor(f)?.movie?.tmdbId == movie.tmdbId -> "Muse’s match — check it"
                 movie != null && f.botMovie != null && movie.tmdbId == f.botMovie.tmdbId -> "The bot is sure"
                 movie != null -> "The bot’s best guess — check it"
                 else -> "Not matched yet — tap to find it"

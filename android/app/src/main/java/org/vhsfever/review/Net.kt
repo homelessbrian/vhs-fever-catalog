@@ -181,6 +181,16 @@ class GitHub(private val token: String) {
         return raw to sha
     }
 
+    /** Muse's confident matches (review/claude-check.json), or null when there is no such file yet. Read-only here. */
+    fun readClaudeCheck(): String? {
+        return try {
+            Http.request("$api/contents/review/claude-check.json?ref=$branch",
+                headers = auth + ("Accept" to "application/vnd.github.raw+json"), timeoutMs = 60000)
+        } catch (e: HttpError) {
+            if (e.code == 404) null else throw e
+        }
+    }
+
     fun writeDecisions(content: String, sha: String?) {
         ensureBranch()
         val body = JSONObject().put("message", "Review decisions from phone").put("branch", branch)

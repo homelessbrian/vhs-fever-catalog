@@ -162,6 +162,25 @@ data class RobotGuess(
 
 fun parseRobot(text: String): Map<String, RobotGuess> = parseRobotLines(text.lineSequence())
 
+/** Muse's call for one file (from review/claude-check.json): a match it is confident in, for Brian to check. */
+data class ClaudePick(
+    val movie: Movie,
+    val confidence: String,   // high | medium
+    val why: String,          // in plain words: what lined up
+    val checkedAt: String,
+)
+
+fun parseClaudeCheck(text: String): Map<String, ClaudePick> {
+    val m = HashMap<String, ClaudePick>()
+    val files = JSONObject(text).optJSONObject("files") ?: return m
+    files.keys().forEach { k ->
+        val o = files.optJSONObject(k) ?: return@forEach
+        val movie = Movie.fromJson(o.optJSONObject("movie"))?.takeIf { it.tmdbId > 0 } ?: return@forEach
+        m[k] = ClaudePick(movie, o.optString("confidence", "high"), o.optString("why"), o.optString("checked_at"))
+    }
+    return m
+}
+
 /** Reads the file line by line, so a big list never has to sit in memory as one piece of text. */
 fun parseRobotFile(f: java.io.File): Map<String, RobotGuess> = f.bufferedReader().useLines { parseRobotLines(it) }
 

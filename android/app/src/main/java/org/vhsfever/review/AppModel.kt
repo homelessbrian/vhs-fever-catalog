@@ -32,7 +32,7 @@ sealed interface Screen {
 }
 
 enum class QueueMode(val label: String) {
-    REVIEW("To review"), SURE("Bot sure"), DONE("Done"), ALL("All"),
+    REVIEW("To review"), SURE("Bot sure"), CLAUDE("Muse check"), DONE("Done"), ALL("All"),
     /** Adult tapes. Only there while the curtain is open; never in the other lists. */
     CURTAIN("Behind the curtain")
 }
@@ -53,6 +53,8 @@ class AppModel(private val ctx: Context) {
     var audio by mutableStateOf<Map<String, AudioCheck>>(emptyMap()); private set
     /** The bot's call per file. */
     var robot by mutableStateOf<Map<String, RobotGuess>>(emptyMap()); private set
+    /** Muse's confident matches per file, for Brian to check (review/claude-check.json). */
+    var claudePicks by mutableStateOf<Map<String, ClaudePick>>(emptyMap()); private set
     var loadStatus by mutableStateOf("Loading movies…"); private set
     /** "Built Nov 25, 7:02 PM · 6,500 Archive pages read". */
     var listInfo by mutableStateOf<String?>(prefs.getString("movies_list_info", null)); private set
@@ -152,6 +154,7 @@ class AppModel(private val ctx: Context) {
 
     init {
         loadLocalDecisions()
+        loadLocalClaude()
         loadJob = scope.launch { loadCatalog() }
         if (token.isNotBlank()) scope.launch { sync(); checkForUpdate(quiet = true) } else firstSyncDone = true
     }
@@ -323,6 +326,19 @@ class AppModel(private val ctx: Context) {
         return true
     }
 
+    fun claudeFor(f: FileItem): ClaudePick? = claudePicks[f.id] ?: f.originalId?.let { claudePicks[it] }
+
+    /** Take Muse's match for one file: marked good with Muse's movie, noted as Muse's call. */
+    fun agreeWithClaude(fileId: String): Boolean {
+        val f = byId[fileId] ?: return false
+        val pick = claudeFor(f) ?: return false
+        update(fileId, "Agreed with Muse") {
+            it.copy(status = "good", movie = it.movie ?: pick.movie, robot = "claude",
+                notes = listOf(it.notes, "Muse check: " + pick.why).filter { n -> n.isNotBlank() }.joinToString(" · "))
+        }
+        return true
+    }
+
     // ------------------------------------------------------------------ effective values
     /** A copy follows its original unless it was reviewed itself. */
     fun decisionFor(f: FileItem): FileDecision? = decisions[f.id] ?: f.originalId?.let { decisions[it] }
@@ -331,6 +347,7 @@ class AppModel(private val ctx: Context) {
     fun movieFor(f: FileItem): Pair<Movie?, Boolean> {
         decisionFor(f)?.movie?.let { return it to true }
         f.editionId?.let { releaseDecisions[it]?.movie }?.let { return it to true }
+        claudeFor(f)?.let { return it.movie to false }
         f.botMovie?.let { return it to false }
         val s = f.guess?.takeIf { g -> f.suggestions.firstOrNull()?.tmdbId == g.tmdbId }
             ?: f.suggestions.firstOrNull { !it.tooNew }
@@ -434,9 +451,11 @@ class AppModel(private val ctx: Context) {
     private fun inMode(f: FileItem, mode: QueueMode): Boolean {
         val d = decisionFor(f)?.status
         val sure = robotFor(f)?.verdict == "good"
+        val claude = claudeFor(f) != null
         return when (mode) {
-            QueueMode.REVIEW -> d == null && !sure
+            QueueMode.REVIEW -> d == null && !sure && !claude
             QueueMode.SURE -> d == null && sure
+            QueueMode.CLAUDE -> d == null && claude
             QueueMode.DONE -> d != null
             QueueMode.ALL -> true
             QueueMode.CURTAIN -> f.adult && curtainOpen
@@ -549,6 +568,11 @@ class AppModel(private val ctx: Context) {
         return Parsed(f, r, o.optJSONObject("settings") ?: JSONObject())
     }
 
+    private fun loadLocalClaude() {
+        val f = File(ctx.filesDir, "claude-check.json")
+        if (f.exists()) runCatching { claudePicks = parseClaudeCheck(f.readText()) }
+    }
+
     private fun loadLocalDecisions() {
         val text = listOf(localFile, File(ctx.filesDir, "decisions.json.bak"))
             .firstNotNullOfOrNull { f -> runCatching { f.readText().also { parse(it) } }.getOrNull() } ?: return
@@ -588,6 +612,13 @@ class AppModel(private val ctx: Context) {
         if (token.isBlank()) return
         syncStatus = "Saving to GitHub…"
         val gh = GitHub(token)
+        // Muse's picks ride along with the sync; a missing file just means none yet.
+        runCatching {
+            withContext(Dispatchers.IO) { gh.readClaudeCheck() }?.let { text ->
+                claudePicks = parseClaudeCheck(text)
+                runCatching { File(ctx.filesDir, "claude-check.json").writeText(text) }
+            }
+        }
         try {
             repeat(3) { attempt ->
                 val remote = withContext(Dispatchers.IO) { gh.readDecisions() }

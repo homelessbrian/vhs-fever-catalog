@@ -143,6 +143,8 @@ fun QueueScreen(m: AppModel) {
                 color = C.muted, fontSize = 12.sp)
             if (m.mode == QueueMode.SURE) Text("The bot put these on the TV shelves by itself. Look one over any time, or mark it bad to take it off.",
                 color = C.muted, fontSize = 12.sp)
+            if (m.mode == QueueMode.CLAUDE) Text("Muse matched these and is confident. Check each one: agree to put it on the shelves, or mark it bad.",
+                color = C.muted, fontSize = 12.sp)
             if (m.englishOnly && m.foreign.isNotEmpty()) Text("${m.foreign.size} files that look non-English are hidden.",
                 color = C.muted, fontSize = 12.sp)
         }
@@ -200,6 +202,7 @@ private fun FileRow(m: AppModel, f: FileItem) {
                     "good" -> Tag("Good", Color(0xFF1F3D27), Color(0xFFA8E6B4))
                     "bad" -> Tag("Bad", Color(0xFF3D1F1B), Color(0xFFFFB3AA))
                 }
+                if (d?.status == null && m.claudeFor(f) != null) Tag("Muse check", C.panel2, C.good)
                 if (d?.status == null) m.robotFor(f)?.let { g ->
                     when (g.verdict) {
                         "good" -> Tag("Bot sure", C.panel2, C.good)
