@@ -1,0 +1,23 @@
+# Batch 162: 21 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+lance-hayes-ilove-you-1920x-1080
+lance-hayes-receipe-for-murder-rework
+lance-hayes-receipe-for-murder-original
+the-black-cat-1963
+kkf-dvd-02-a
+la-dolts-vita-1962
+embarrassed-men-no-choice-1026
+tony-allard-collection_202609
+three-generation-retrospective-exhibit-cider-gallery-high-resolution-2025
+1985-part-two-1970
+usm-xmas-video-2009
+fred-gutknecht-hypomania-hotline-vrs-10-b
+chs-kake-tv-kws-1988-b
+images-of-chinese-buddism-2
+centron-your-home-town-vrs-09
+song-of-the-sword-kansas-film-upscaled-2025
+song-of-the-sword-re-editedversion-2025
+song-of-the-sword-screening-excerpts-0825-b
+js-video-box-01
+ted-johnson-collection-edit-vrs-08-final
+johnson-three-generations-exhibit-0425-vrs-12
