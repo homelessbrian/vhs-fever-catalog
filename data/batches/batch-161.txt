@@ -1,0 +1,15 @@
+# Batch 161: 13 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+jojo-bow-bow-s-1-vhs
+jojo-bow-bow-s-2-vhs
+vhs-1984-vid-20261206-092506
+more-barney-songs-1999-1999-vhs-release-canadian-release_202612
+vhs-tv-ytv-catwalk-se-01-e-06-here-today-woc-1993-09-23
+veggie-tales-king-george-and-the-ducky
+jojo-bow-bow-vhs
+18.-blues-clues-blues-big-holiday-2001-vhs-1
+barneys-night-before-christmas-1999-1999-vhs-release-canadian-release
+carlton-country-eel-pie-island-ITV-03.2001
+watchdoghealthcheck-1999-bbc1
+walk-around-the-block-with-barney-1999-1999-vhs-release-canadian-release_202612
+what-a-world-we-share-1999-1999-vhs-release-canadian-release_202612
