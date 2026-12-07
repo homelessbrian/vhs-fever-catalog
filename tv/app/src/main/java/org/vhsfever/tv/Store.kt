@@ -573,7 +573,8 @@ private fun HomeContent(catalog: Catalog, restoreKey: String?, onOpen: (Title) -
             rows.forEachIndexed { ri, (name, list) ->
                 item(key = "row-$name") {
                     Column(Modifier.padding(bottom = 4.px)) {
-                        Box(Modifier.padding(start = (LocalStartPad.current + 24).px)) { RowHeader(name, list.size.takeIf { name != Catalog.CONTINUE_WATCHING }) }
+                        // room under the shelf's name for the highlighted box to lift and grow without covering it
+                        Box(Modifier.padding(start = (LocalStartPad.current + 24).px, bottom = 16.px)) { RowHeader(name, list.size.takeIf { name != Catalog.CONTINUE_WATCHING }) }
                         // a real shelf: the wall behind the boxes, the boxes standing on the plank, the plank's front edge.
                         // Shelves stop at the menu's edge instead of sliding under it.
                         Box(Modifier.padding(start = LocalStartPad.current.px).fillMaxWidth().shelfWall()) {
