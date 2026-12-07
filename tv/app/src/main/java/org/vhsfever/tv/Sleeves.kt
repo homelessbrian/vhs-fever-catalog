@@ -165,11 +165,6 @@ private fun ColumnScope.Band(k: Sleeve, share: Float, modifier: Modifier = Modif
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = arrange, content = content)
 }
 
-@Composable
-private fun VhsTag(k: Sleeve, bg: Color = Cream, fg: Color = PaperInk) {
-    Label("VHS", k.bold(fg), k, Modifier.background(bg))
-}
-
 /**
  * A printed tag (VHS, the rating, HI-FI): a fixed-height block with the word centred in it. Fonts carry extra
  * room above and below the letters, so sizing the block from the text made it taller than the thin bands.
@@ -198,7 +193,7 @@ private fun RowScope.Info(k: Sleeve, color: Color = Cream, text: String = k.info
 /** The studio: its logo printed in one colour, or its name when TMDB has no logo. */
 @Composable
 private fun RowScope.Studio(k: Sleeve, color: Color, style: TextStyle = k.mono(color), logoHeight: Float = 0.62f,
-                            logoWidth: Float = 0.42f, modifier: Modifier = Modifier) {
+                            logoWidth: Float = 0.6f, modifier: Modifier = Modifier) {
     val logo = k.art?.studioLogo
     if (logo != null && LocalPosterStandIn.current == null) AsyncImage(model = logo, contentDescription = k.art?.studio,
         colorFilter = ColorFilter.tint(color), contentScale = ContentScale.Fit,
@@ -222,8 +217,7 @@ private fun Stripes(k: Sleeve, colors: List<Color>) {
 /** 1 · The original: VHS and studio on the poster's dark colour, rating and year on its main colour. */
 @Composable
 private fun Classic(k: Sleeve) = Column(Modifier.fillMaxSize()) {
-    Band(k, 0.36f, Modifier.background(k.c.c2), arrange = Arrangement.SpaceBetween) {
-        VhsTag(k, fg = k.c.c2)
+    Band(k, 0.36f, Modifier.background(k.c.c2), arrange = Arrangement.Center) {
         Studio(k, Cream)
     }
     Poster(k)
@@ -236,8 +230,7 @@ private fun Classic(k: Sleeve) = Column(Modifier.fillMaxSize()) {
 /** 2 · Black label bars with a two-colour rule, like the big studios' 80s sleeves. */
 @Composable
 private fun StudioHeader(k: Sleeve) = Column(Modifier.fillMaxSize().background(Color(0xFF0B0B0C))) {
-    Band(k, 0.38f, arrange = Arrangement.SpaceBetween) {
-        VhsTag(k)
+    Band(k, 0.38f, arrange = Arrangement.Center) {
         Studio(k, Cream, k.bold(Cream, 5.6f, spacing = 1f).copy(fontWeight = FontWeight.Medium))
     }
     Box(Modifier.fillMaxWidth().height((0.8f * k.s).px).background(k.c.c1))
@@ -256,8 +249,7 @@ private fun ColorFade(k: Sleeve) {
     val top = k.c.top ?: k.c.c1
     val bottom = k.c.bottom ?: k.c.c2
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to top, 0.5f to lerp(top, bottom, 0.5f), 1f to bottom))) {
-        Band(k, 0.36f, arrange = Arrangement.SpaceBetween) {
-            VhsTag(k, bg = inkOn(top), fg = top)
+        Band(k, 0.36f, arrange = Arrangement.Center) {
             Studio(k, inkOn(top), k.bold(inkOn(top), 5.6f, spacing = 1f).copy(fontWeight = FontWeight.Medium))
         }
         Poster(k) {
@@ -278,7 +270,7 @@ private fun ColorFade(k: Sleeve) {
 private fun Spectrum(k: Sleeve) {
     val stripes = listOf(k.c.c1, lerp(k.c.c1, k.c.c3, 0.5f), k.c.c3)
     Column(Modifier.fillMaxSize().background(Color(0xFF0D0C0E))) {
-        Band(k, 0.42f, arrange = Arrangement.SpaceBetween) { VhsTag(k); Studio(k, Cream) }
+        Band(k, 0.42f, arrange = Arrangement.Center) { Studio(k, Cream) }
         Stripes(k, stripes)
         Poster(k)
         Stripes(k, stripes.reversed())
@@ -290,9 +282,8 @@ private fun Spectrum(k: Sleeve) {
 @Composable
 private fun Framed(k: Sleeve) = Column(Modifier.fillMaxSize().background(k.c.c2)) {
     val side = (4 * k.s).px
-    Band(k, 0.34f, arrange = Arrangement.SpaceBetween) {
-        VhsTag(k, fg = k.c.c2)
-        Info(k, text = listOfNotNull(k.rating, k.year.takeIf { it.isNotBlank() }).joinToString(" · "), align = Alignment.CenterEnd)
+    Band(k, 0.34f, arrange = Arrangement.Center) {
+        Info(k, text = listOfNotNull(k.rating, k.year.takeIf { it.isNotBlank() }).joinToString(" · "), align = Alignment.Center)
     }
     Box(Modifier.padding(horizontal = side).fillMaxWidth().border((1.1f * k.s).px, Cream).padding((1.1f * k.s).px)) {
         Column { Poster(k) }
@@ -311,21 +302,21 @@ private fun BigStudio(k: Sleeve) = Column(Modifier.fillMaxSize().background(k.c.
         Studio(k, Cream, k.bold(Cream, 8.5f, Type.Anton, 1.6f).copy(fontWeight = FontWeight.Normal), logoHeight = 0.8f, logoWidth = 0.7f)
     }
     Poster(k)
-    Band(k, 0.54f) { VhsTag(k, fg = k.c.c2); RatingBox(k); Info(k, text = k.short) }
+    Band(k, 0.54f) { RatingBox(k); Info(k, text = k.short) }
 }
 
-/** 7 · A "VHS" ribbon across the top corner of the art, slim dark bands. */
+/** 7 · A "HI-FI" ribbon across the top corner of the art, slim dark bands. */
 @Composable
 private fun CornerSash(k: Sleeve) = Column(Modifier.fillMaxSize().background(k.c.c2)) {
     Band(k, 0.3f, arrange = Arrangement.End) { Studio(k, Cream) }
     Poster(k) {
         Box(Modifier.offset((-13 * k.s).px, (6 * k.s).px).size((48 * k.s).px, (7 * k.s).px).rotate(-45f)
             .background(k.c.c1), contentAlignment = Alignment.Center) {
-            Text("VHS", style = k.bold(Cream, 5.2f, spacing = 1f))
+            Text("HI-FI", style = k.bold(Cream, 4.4f, spacing = 1f))
         }
     }
     Box(Modifier.fillMaxWidth().height((0.7f * k.s).px).background(k.c.c3))
-    Band(k, 0.7f) { RatingBox(k); Info(k, text = k.short); Text("HI-FI", style = k.mono(k.c.c3)) }
+    Band(k, 0.7f) { RatingBox(k); Info(k) }
 }
 
 /** 8 · Glowing purple grid bands, late-80s sci-fi and music video. */
@@ -339,9 +330,7 @@ private fun SynthGrid(k: Sleeve) {
     }
     val cyan = Color(0xFF59E6FF)
     Column(Modifier.fillMaxSize().background(Color(0xFF1B0B2E))) {
-        Band(k, 0.36f, grid, arrange = Arrangement.SpaceBetween) {
-            Text("VHS", style = k.bold(cyan, 5.6f, Type.Orbitron, 0.8f).copy(fontWeight = FontWeight.ExtraBold,
-                shadow = Shadow(cyan, Offset.Zero, 6f)))
+        Band(k, 0.36f, grid, arrange = Arrangement.Center) {
             Studio(k, Color(0xFFFFD6F0))
         }
         Poster(k)
@@ -368,7 +357,7 @@ private fun GoldFoil(k: Sleeve) {
         Poster(k)
         Band(k, 0.62f, Modifier.rules(atTop = true), arrange = Arrangement.spacedBy((5 * k.s).px, Alignment.CenterHorizontally)) {
             RatingBox(k, Gold)
-            FitText(listOfNotNull(k.info.takeIf { it.isNotBlank() }, "VHS").joinToString(" · "), k.mono(Gold),
+            FitText(k.info, k.mono(Gold),
                 Modifier.weight(1f, fill = false), minScale = 0.55f)
         }
     }
@@ -379,7 +368,7 @@ private val PRICES = listOf("$1.99", "$2.49", "$2.99", "$3.49", "99¢")
 /** 10 · Plain bands with store stickers slapped on: a rental price dot and BE KIND REWIND. */
 @Composable
 private fun RentalStickers(k: Sleeve) = Column(Modifier.fillMaxSize().background(k.c.c2)) {
-    Band(k, 0.36f, arrange = Arrangement.SpaceBetween) { VhsTag(k, fg = k.c.c2); Studio(k, Cream) }
+    Band(k, 0.36f, arrange = Arrangement.Center) { Studio(k, Cream) }
     Poster(k) {
         Column(Modifier.align(Alignment.TopEnd).offset((-3 * k.s).px, (21 * k.s).px).rotate(12f).size((17.5f * k.s).px)
             .clip(CircleShape).background(Color(0xFFFFD23A)), verticalArrangement = Arrangement.Center,
@@ -397,7 +386,7 @@ private fun RentalStickers(k: Sleeve) = Column(Modifier.fillMaxSize().background
 /** 11 · Cream bands with dark print and a coloured line, like budget and TV-movie labels. */
 @Composable
 private fun WhiteLabel(k: Sleeve) = Column(Modifier.fillMaxSize().background(Paper)) {
-    Band(k, 0.36f, arrange = Arrangement.SpaceBetween) { VhsTag(k, bg = PaperInk, fg = Paper); Studio(k, PaperInk) }
+    Band(k, 0.36f, arrange = Arrangement.Center) { Studio(k, PaperInk) }
     Poster(k)
     Box(Modifier.fillMaxWidth().height((1.2f * k.s).px).background(k.c.c1))
     Band(k, 0.64f) { RatingBox(k, PaperInk); Info(k, PaperInk, k.short); Text("HI-FI", style = k.mono(k.c.c1)) }
@@ -417,8 +406,7 @@ private fun Halftone(k: Sleeve) {
         }
     }
     Column(Modifier.fillMaxSize().background(k.c.c1)) {
-        Band(k, 0.36f, dots, arrange = Arrangement.SpaceBetween) {
-            VhsTag(k, bg = k.c.c2, fg = Cream)
+        Band(k, 0.36f, dots, arrange = Arrangement.Center) {
             Studio(k, Cream, k.bold(Cream, 5.6f, spacing = 0.8f))
         }
         Poster(k)
@@ -426,7 +414,7 @@ private fun Halftone(k: Sleeve) {
     }
 }
 
-/** 13 · Black bands edged with pink and blue neon, and a glowing VHS sign. */
+/** 13 · Black bands edged with pink and blue neon. */
 @Composable
 private fun Neon(k: Sleeve) {
     fun Modifier.tube(color: Color, atTop: Boolean) = drawBehind {
@@ -435,8 +423,7 @@ private fun Neon(k: Sleeve) {
         for ((w, a) in listOf(3.2f to 0.12f, 2f to 0.25f, 0.7f to 1f)) drawLine(color.alpha(a), Offset(0f, y), Offset(size.width, y), maxOf(1f, w * u))
     }
     Column(Modifier.fillMaxSize().background(Color(0xFF07060C))) {
-        Band(k, 0.36f, Modifier.tube(NeonPink, atTop = false), arrange = Arrangement.SpaceBetween) {
-            Text("VHS", style = k.bold(Color(0xFFFFD6F0), 6.2f, spacing = 1f).copy(shadow = Shadow(NeonPink, Offset.Zero, 8f)))
+        Band(k, 0.36f, Modifier.tube(NeonPink, atTop = false), arrange = Arrangement.Center) {
             Studio(k, Color(0xFFBFF4FF))
         }
         Poster(k)
@@ -456,8 +443,7 @@ private fun DiagonalSplit(k: Sleeve) {
         }, first)
     }
     Column(Modifier.fillMaxSize().background(k.c.c2)) {
-        Band(k, 0.36f, Modifier.split(k.c.c1, k.c.c2, 0.46f), arrange = Arrangement.SpaceBetween) {
-            VhsTag(k, fg = k.c.c1)
+        Band(k, 0.36f, Modifier.split(k.c.c1, k.c.c2, 0.46f), arrange = Arrangement.Center) {
             Studio(k, Cream, k.bold(Cream, 5.6f, spacing = 0.8f))
         }
         Poster(k)
@@ -485,10 +471,6 @@ private fun Sleeve.kid(th: KidsTheme, color: Color, size: Float, family: FontFam
     th.type(color, size, s, family).copy(lineHeight = (size * s).fs, lineHeightStyle = Tight, platformStyle = NoPadding)
 
 @Composable
-private fun KidTag(k: Sleeve, th: KidsTheme, size: Float = 5.2f) =
-    Label("VHS", k.kid(th, th.tagFg, size), k, Modifier.clip(RoundedCornerShape((1.6f * k.s).px)).background(th.tagBg), pad = 2.6f)
-
-@Composable
 private fun KidRating(k: Sleeve, th: KidsTheme, color: Color) {
     k.rating?.let {
         Label(it, k.kid(th, color, 5f), k, Modifier.border((0.7f * k.s).px, color, RoundedCornerShape((1.5f * k.s).px)), pad = 1.8f, room = 2.4f)
@@ -498,8 +480,8 @@ private fun KidRating(k: Sleeve, th: KidsTheme, color: Color) {
 /** 15 · Sunny yellow with a scribbled crayon edge and chunky round letters. */
 @Composable
 private fun Crayon(k: Sleeve, th: KidsTheme) = Column(Modifier.fillMaxSize().background(Sunny)) {
-    Band(k, 0.36f, Modifier.clipToBounds().drawBehind { scribble(th.trimColor, k.u(this), atTop = false) }, arrange = Arrangement.SpaceBetween) {
-        KidTag(k, th); Studio(k, th.ink, k.kid(th, th.ink, 4.6f))
+    Band(k, 0.36f, Modifier.clipToBounds().drawBehind { scribble(th.trimColor, k.u(this), atTop = false) }, arrange = Arrangement.Center) {
+        Studio(k, th.ink, k.kid(th, th.ink, 4.6f))
     }
     Poster(k)
     Band(k, 0.64f, Modifier.clipToBounds().drawBehind { scribble(th.ink, k.u(this), atTop = true) }) {
@@ -511,7 +493,7 @@ private fun Crayon(k: Sleeve, th: KidsTheme) = Column(Modifier.fillMaxSize().bac
 /** 16 · White sleeve with a rainbow hugging the picture, top and bottom. */
 @Composable
 private fun RainbowLook(k: Sleeve, th: KidsTheme) = Column(Modifier.fillMaxSize().background(Snow)) {
-    Band(k, 0.36f, arrange = Arrangement.SpaceBetween) { KidTag(k, th, 4.6f); Studio(k, th.ink, k.kid(th, th.ink, 4.4f)) }
+    Band(k, 0.36f, arrange = Arrangement.Center) { Studio(k, th.ink, k.kid(th, th.ink, 4.4f)) }
     Box(Modifier.fillMaxWidth().height((4.2f * k.s).px).drawBehind { rainbow(reversed = false) })
     Poster(k)
     Box(Modifier.fillMaxWidth().height((4.2f * k.s).px).drawBehind { rainbow(reversed = true) })
@@ -533,12 +515,7 @@ private fun Storybook(k: Sleeve, th: KidsTheme) = Column(Modifier.fillMaxSize().
                 pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2f * u, 1.3f * u))))
     }) {
         Column {
-            Poster(k) {
-                Box(Modifier.align(Alignment.TopEnd).offset(0.px, (9 * k.s).px).clip(RibbonShape).background(StoryGold)
-                    .padding(start = (3.6f * k.s).px, end = (2.6f * k.s).px)) {
-                    Label("VHS", k.bold(Color(0xFF4A2A0A), 4f), k, Modifier, pad = 0f)
-                }
-            }
+            Poster(k)
         }
     }
     Band(k, 0.6f, arrange = Arrangement.Center) {
@@ -554,8 +531,7 @@ private fun ConfettiPop(k: Sleeve, th: KidsTheme) {
     val bits = listOf(Color.White, Sunny, th.tagFg)
     val pop = Shadow(deepen(th.tagFg), Offset(0.6f * k.s * Ui.unit, 0.6f * k.s * Ui.unit), 0f)
     Column(Modifier.fillMaxSize().background(th.flat)) {
-        Band(k, 0.36f, Modifier.drawBehind { confetti(k.u(this), bits, 0.3f, 0.62f, 0) }, arrange = Arrangement.SpaceBetween) {
-            Text("VHS", style = k.kid(th, th.ink, 6.4f).copy(shadow = pop))
+        Band(k, 0.36f, Modifier.drawBehind { confetti(k.u(this), bits, 0.3f, 0.62f, 0) }, arrange = Arrangement.Center) {
             Studio(k, th.ink, k.kid(th, th.ink, 5.6f))
         }
         Poster(k)
@@ -570,7 +546,7 @@ private fun ConfettiPop(k: Sleeve, th: KidsTheme) {
 @Composable
 private fun Starburst(k: Sleeve, th: KidsTheme) = Column(Modifier.fillMaxSize().background(th.flat)) {
     val board = Modifier.fillMaxWidth().height((2.4f * k.s).px).drawBehind { checker(k.u(this)) }
-    Band(k, 0.36f, arrange = Arrangement.SpaceBetween) { KidTag(k, th); Studio(k, Color.White, k.kid(th, Color.White, 4.6f)) }
+    Band(k, 0.36f, arrange = Arrangement.Center) { Studio(k, Color.White, k.kid(th, Color.White, 4.6f)) }
     Box(board)
     Poster(k) {
         Box(Modifier.align(Alignment.BottomStart).offset((2 * k.s).px, (-4 * k.s).px).size((30 * k.s).px).rotate(-12f)
@@ -583,14 +559,12 @@ private fun Starburst(k: Sleeve, th: KidsTheme) = Column(Modifier.fillMaxSize().
     Band(k, 0.64f) { KidRating(k, th, Sunny); Info(k, Color.White) }
 }
 
-/** 20 · Sky-blue bands with puffy clouds and a little sun for the VHS tag. */
+/** 20 · Sky-blue bands with puffy clouds and a little sun by the studio. */
 @Composable
 private fun CloudySky(k: Sleeve, th: KidsTheme) = Column(Modifier.fillMaxSize().background(SkyTop)) {
     Band(k, 0.36f, Modifier.background(Brush.verticalGradient(listOf(SkyTop, SkyLow))).drawBehind { clouds(k.u(this), atTop = false, r = 3.2f) },
         arrange = Arrangement.SpaceBetween) {
-        Box(Modifier.size((8.4f * k.s).px).clip(CircleShape).background(Sunny), contentAlignment = Alignment.Center) {
-            Text("VHS", style = k.kid(th, th.tagFg, 2.9f))
-        }
+        Box(Modifier.size((8.4f * k.s).px).clip(CircleShape).background(Sunny))
         Studio(k, SkyInk, k.kid(th, SkyInk, 4.4f))
     }
     Poster(k)
