@@ -73,6 +73,9 @@ class PlayerActivity : ComponentActivity() {
     private var swallowUp = -1
     /** Which loading screen this movie gets: the rewinding tape or the tape going into the VCR. */
     private val look = LoadingLook.entries.random()
+    /** A DVD gets a disc instead: the tray sliding out, or the disc spinning up. */
+    private val discLook = DiscLook.entries.random()
+    private val dvd by lazy { intent.getBooleanExtra("dvd", false) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -132,8 +135,8 @@ class PlayerActivity : ComponentActivity() {
                     // full screen until the first picture, then a small tape whenever it stops to load more
                     val starting = !vcr.started && !vcr.gaveUp
                     val cover by animateFloatAsState(if (starting) 1f else 0f, tween(if (starting) 0 else 450), label = "loading")
-                    if (cover > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = cover }) { LoadingScreen(look) }
-                    else if (vcr.loading && !vcr.ended && !vcr.stopped && !vcr.gaveUp) BufferingTape()
+                    if (cover > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = cover }) { if (dvd) DiscLoadingScreen(discLook) else LoadingScreen(look) }
+                    else if (vcr.loading && !vcr.ended && !vcr.stopped && !vcr.gaveUp) { if (dvd) BufferingDisc() else BufferingTape() }
                     // the tape counter
                     LaunchedEffect(Unit) {
                         while (true) {
@@ -395,6 +398,7 @@ class PlayerActivity : ComponentActivity() {
             .putExtra("startMs", startMs)
             .putExtra("title", title)
             .putExtra("fileId", tape.fileId)
+            .putExtra("dvd", tape.media == "DVD")
             .putStringArrayListExtra("urls", ArrayList(tape.sources.map { it.url }))
             .putStringArrayListExtra("formats", ArrayList(tape.sources.map { it.format }))
     }

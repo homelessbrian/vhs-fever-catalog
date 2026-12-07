@@ -407,3 +407,168 @@ fun ShelvesLoading() {
         Scanlines(anim)
     }
 }
+
+/* ---------------------------------------------------------------------------------------------- */
+/* DVDs: a disc instead of a tape. The same store background, scanlines and captions as the tapes.  */
+/* ---------------------------------------------------------------------------------------------- */
+
+/** The two screens while a DVD starts; one is picked at random each time a disc opens. */
+enum class DiscLook { Tray, Spin }
+
+/** The shine on a disc's data side: the rainbow a DVD throws under a light. */
+private val DiscRainbow = listOf(Color(0xFFB9C3D6), Color(0xFFF2A9E0), Color(0xFF9FE7FF), Color(0xFFFFF0A6),
+    Color(0xFFC6B6FF), Color(0xFFB9C3D6), Color(0xFFA6F2D2), Color(0xFFFFC2A0), Color(0xFFB9C3D6))
+
+/**
+ * A VHS FEVER disc, label side up: a cream printed label with the store's name, the clear ring and the
+ * hole in the middle, and a rainbow glint at the rim. [turn] spins it (degrees); the light on it stays put.
+ */
+@Composable
+private fun Disc(size: Float, turn: () -> Float, modifier: Modifier = Modifier) {
+    val p = unitPx()
+    Box(modifier.size(size.px)) {
+        Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = turn() }) {
+            Canvas(Modifier.fillMaxSize()) {
+                val r = this.size.minDimension / 2
+                // the edge of the disc shows its rainbow data side
+                drawCircle(Brush.sweepGradient(DiscRainbow, center), r)
+                // the printed label
+                drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF8E6), Ink.CoverCream), center, r), r * 0.955f)
+                drawCircle(Ink.Pink, r * 0.955f, style = androidx.compose.ui.graphics.drawscope.Stroke(r * 0.03f))
+                // a printed stripe around the label, so the spin shows
+                drawArc(Ink.Gold, -150f, 120f, false, Offset(center.x - r * .78f, center.y - r * .78f), Size(r * 1.56f, r * 1.56f),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(r * 0.06f, cap = StrokeCap.Round))
+                // clear plastic ring and the hole
+                drawCircle(Color(0xFFD8DCE4), r * 0.34f)
+                drawCircle(Color(0xFFA9AEB9), r * 0.24f)
+                drawCircle(Ink.Navy, r * 0.11f)
+                drawCircle(Color(0x33000000), r * 0.34f, style = androidx.compose.ui.graphics.drawscope.Stroke(r * 0.015f))
+            }
+            if (size >= 120f) Column(Modifier.align(Alignment.Center).padding(top = (size * 0.46f).px),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("VHS FEVER", style = TextStyle(fontFamily = Type.Bowlby, fontSize = (size * 0.085f).fs, color = Ink.Pink,
+                    shadow = Shadow(Ink.Gold, Offset(2f * p * size / 380f, 2f * p * size / 380f), 0f)))
+                Text("DVD VIDEO", style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold,
+                    fontSize = (size * 0.042f).fs, color = Ink.Dark))
+            }
+        }
+        // the light on the disc doesn't turn with it
+        Canvas(Modifier.fillMaxSize()) {
+            val r = this.size.minDimension / 2
+            drawCircle(Brush.linearGradient(listOf(Color.Transparent, Color(0x40FFFFFF), Color.Transparent),
+                Offset(0f, 0f), Offset(this.size.width, this.size.height)), r)
+        }
+    }
+}
+
+/** Full screen while a DVD starts. */
+@Composable
+fun DiscLoadingScreen(look: DiscLook) {
+    val anim = rememberInfiniteTransition(label = "disc")
+    val blink by anim.loop(1000, "blink")
+    val on = { blink < .5f }
+    Box(Modifier.fillMaxSize().storeGlow()) {
+        Mockup {
+            when (look) {
+                DiscLook.Tray -> Tray(anim, on)
+                DiscLook.Spin -> Spin(anim, on)
+            }
+            Text("DVD", modifier = Modifier.align(Alignment.TopEnd).padding(end = 44.px, top = 38.px), style = vt(30f, Color.White))
+        }
+        Scanlines(anim)
+    }
+}
+
+/** The disc, spinning up. */
+@Composable
+private fun BoxScope.Spin(anim: InfiniteTransition, on: () -> Boolean) {
+    val spin by anim.loop(700, "spin")
+    Blinking("READ ", "▶", vt(44f), on, Modifier.padding(start = 44.px, top = 34.px))
+    Disc(380f, { 360f * spin }, Modifier.offset(450.px, 130.px))
+    Caption(560, "Reading your disc", "Hang tight, it’s spinning up", on)
+}
+
+/** How far the tray is out (0 = shut, 1 = all the way out) at [t] 0..1 of the loop. */
+private fun trayAt(t: Float): Float {
+    fun ease(x: Float) = x * x * (3 - 2 * x)
+    return when {
+        t < .18f -> ease(t / .18f)
+        t < .52f -> 1f
+        t < .70f -> 1f - ease((t - .52f) / .18f)
+        else -> 0f
+    }
+}
+
+/** The disc dropping onto the tray: how high above it (mockup px) and how visible, at [t] 0..1 of the loop. */
+private fun dropDiscAt(t: Float): Pair<Float, Float> = when {
+    t < .18f -> -60f to 0f
+    t < .34f -> { val x = (t - .18f) / .16f; -60f * (1 - x) * (1 - x) to x }
+    else -> 0f to 1f
+}
+
+/** A DVD player seen from above: the tray slides out, the disc drops in, the tray closes and it reads. */
+@Composable
+private fun BoxScope.Tray(anim: InfiniteTransition, on: () -> Boolean) {
+    val cycle by anim.loop(4200, "tray")
+    val t = cycle
+    val p = unitPx()
+    val out = trayAt(t)
+    val (dropY, seen) = dropDiscAt(t)
+    Blinking(if (t < .52f) "OPEN " else if (t < .70f) "CLOSE " else "READ ", "▶", vt(44f), on, Modifier.padding(start = 44.px, top = 34.px))
+
+    // the tray, drawn first so the player's body hides it when it's shut
+    Box(Modifier.offset(450.px, (160f + 200f * out).px).size(380.px, 200.px)
+        .shadow(18.px, RoundedCornerShape(bottomStart = 10.px, bottomEnd = 10.px))
+        .background(Brush.verticalGradient(listOf(Color(0xFF2E3039), Color(0xFF1C1D24))), RoundedCornerShape(bottomStart = 10.px, bottomEnd = 10.px))) {
+        // the round dip the disc sits in
+        Box(Modifier.align(Alignment.Center).size(176.px).background(Color(0xFF14151B), CircleShape))
+        Disc(168f, { 0f }, Modifier.align(Alignment.Center)
+            .graphicsLayer { translationY = dropY * p; alpha = seen; val s = 1f + (-dropY / 60f) * .12f; scaleX = s; scaleY = s })
+    }
+
+    // the player
+    val body = RoundedCornerShape(12.px)
+    Box(Modifier.offset(240.px, 150.px).size(800.px, 210.px).shadow(30.px, body)
+        .background(Brush.verticalGradient(listOf(Color(0xFF3A3E4A), Color(0xFF23252E), Color(0xFF1A1C24))), body)) {
+        // vents along the top
+        Canvas(Modifier.offset(40.px, 30.px).size(260.px, 120.px)) {
+            var y = 0f
+            while (y < size.height) { drawRect(Color(0xFF15161C), Offset(0f, y), Size(size.width, 5f * p)); y += 14f * p }
+        }
+        Column(Modifier.offset(340.px, 40.px)) {
+            Text("VHS FEVER", style = TextStyle(fontFamily = Type.Bowlby, fontSize = 26.fs, color = Ink.Cream))
+            Text("DVD VIDEO PLAYER", modifier = Modifier.padding(top = 4.px), style = TextStyle(fontFamily = Type.Oswald,
+                fontWeight = FontWeight.Medium, fontSize = 12.fs, letterSpacing = 3f.fs, color = Color(0xFF9AA0AE)))
+        }
+        // the front edge, with the tray's slot and the display
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(44.px)
+            .background(Brush.verticalGradient(listOf(Color(0xFF4A4E5A), Color(0xFF2A2D36))),
+                RoundedCornerShape(bottomStart = 12.px, bottomEnd = 12.px))) {
+            Box(Modifier.offset(206.px, 14.px).size(388.px, 10.px).background(Color(0xFF07080B), RoundedCornerShape(3.px)))
+            val glow = TextStyle(fontFamily = Type.Vt, fontSize = 24.fs, color = Cyan, shadow = Shadow(Cyan, Offset.Zero, 10f * p))
+            Box(Modifier.align(Alignment.CenterEnd).padding(end = 30.px).size(130.px, 32.px)
+                .background(Color(0xFF05060A), RoundedCornerShape(5.px)), contentAlignment = Alignment.Center) {
+                Text(if (t < .52f) "OPEN" else if (t < .70f) "CLOSE" else "READ", style = glow,
+                    modifier = Modifier.graphicsLayer { alpha = if (t < .70f || on()) 1f else .35f })
+            }
+            Canvas(Modifier.align(Alignment.CenterStart).padding(start = 30.px).size(12.px)) {
+                drawCircle(Color(0x6633FF88), size.minDimension); drawCircle(Color(0xFF33FF88))
+            }
+        }
+    }
+    Caption(600, "Loading your disc", "Sliding it into the player", on)
+}
+
+/** Small, over the movie, while a DVD stops to load more. */
+@Composable
+fun BufferingDisc() {
+    val anim = rememberInfiniteTransition(label = "buffering-disc")
+    val blink by anim.loop(1000, "blink")
+    val spin by anim.loop(700, "spin")
+    Mockup {
+        Disc(150f, { 360f * spin }, Modifier.offset(565.px, 270.px))
+        Blinking("LOADING", "…", TextStyle(fontFamily = Type.Vt, fontSize = 24.fs, letterSpacing = 4f.fs, color = Color.White,
+            shadow = Shadow(Color.Black, Offset(2f, 2f), 0f)), { blink < .5f },
+            Modifier.align(Alignment.TopCenter).padding(top = 434.px))
+    }
+}

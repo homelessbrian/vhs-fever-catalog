@@ -207,7 +207,7 @@ fun DetailScreen(
                 }
             }
             Row(Modifier.padding(top = 16.px), horizontalArrangement = Arrangement.spacedBy(12.px)) {
-                GoldButton("▶  Play tape", Modifier.focusRequester(play)) {
+                GoldButton(if (dvd) "▶  Play disc" else "▶  Play tape", Modifier.focusRequester(play)) {
                     if (tape != null) ctx.startActivity(PlayerActivity.intent(ctx, t.name, tape))
                 }
                 StoreButton(if (onWatchlist) "✓  On watchlist" else "+  Watchlist", Modifier, Color.White.alpha(0.35f), Ink.RailText,

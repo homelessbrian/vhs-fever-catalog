@@ -340,8 +340,24 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
                     kids = metas.any { it.kids },
                     managerPick = list.any { it.first.fileId in picks },
                 )
-            }.sortedBy { sortKey(it.name) }
+            }.flatMap(::splitFormats).sortedBy { sortKey(it.name) }
             return Catalog(titles.filter { !it.adult }, titles.filter { it.adult })
+        }
+
+        /** Added to a movie's key for its DVD box, when the movie is on the shelves as a tape too. */
+        const val DVD_KEY = "|dvd"
+
+        /**
+         * A movie the store has on both tape and DVD stands on the shelf as two boxes, like a real store:
+         * the tape box holds only its tapes and the DVD box only its discs, so each opens on its own.
+         */
+        fun splitFormats(t: Title): List<Title> {
+            val (discs, tapes) = t.tapes.partition { it.media == "DVD" }
+            if (discs.isEmpty() || tapes.isEmpty()) return listOf(t)
+            return listOf(
+                t.copy(tapes = tapes, addedAt = tapes.maxOf { it.addedAt }),
+                t.copy(key = t.key + DVD_KEY, tapes = discs, addedAt = discs.maxOf { it.addedAt }),
+            )
         }
 
         private data class Meta(

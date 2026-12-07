@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -383,6 +384,9 @@ abstract class ScreensBase(private val tag: String) {
     // The loading animations (Loading.kt)
     @Test fun loadingRewind() { show { LoadingScreen(LoadingLook.Rewind) }; shot("6-loading-rewind") }
     @Test fun loadingDeck() { show { LoadingScreen(LoadingLook.Deck) }; shot("6-loading-deck") }
+    @Test fun loadingDiscTray() { show { DiscLoadingScreen(DiscLook.Tray) }; shot("6-loading-disc-tray") }
+    @Test fun loadingDiscSpin() { show { DiscLoadingScreen(DiscLook.Spin) }; shot("6-loading-disc-spin") }
+    @Test fun bufferingDisc() { show { Box(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF3A2A4A))) { BufferingDisc() } }; shot("6-buffering-disc") }
     @Test fun loadingShelves() { show { ShelvesLoading() }; shot("6-loading-shelves") }
     @Test fun buffering() {
         show {
