@@ -403,6 +403,9 @@ fun ShelvesLoading() {
                 .background(Brush.verticalGradient(listOf(Color(0xFFA06A3B), Color(0xFF7B4E2A), Color(0xFF3E2412))), RoundedCornerShape(2.px)))
 
             Caption(608, "Stocking the shelves", "Unlocking the store, one sec", { blink < .5f })
+            Text("Video Fever hosts no movies — every title streams from the Internet Archive (archive.org).",
+                modifier = Modifier.align(Alignment.BottomCenter).offset(y = (-10).px),
+                style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 14.fs, color = Ink.Muted))
         }
         Scanlines(anim)
     }

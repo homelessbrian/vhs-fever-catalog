@@ -936,6 +936,11 @@ private fun SettingsContent(catalog: Catalog, status: String, onRefresh: () -> U
             OutlineButton("Shelf style: ${Shelf.look.label}", Modifier.padding(top = 12.px), onClick = { Shelf.next(ctx) })
             if (status.isNotBlank()) Text(status, modifier = Modifier.padding(top = 12.px),
                 style = TextStyle(fontFamily = Type.Barlow, fontSize = 17.fs, color = Ink.Gold))
+            Spacer(Modifier.height(28.px))
+            Text("Legal", style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 18.fs, color = Ink.Muted))
+            Text("Video Fever does not upload, host, or distribute any movies. Every title here is streamed from the Internet Archive (archive.org). All films remain the property of their respective rights holders. If a title is removed from the Archive, it disappears from here too.",
+                modifier = Modifier.padding(top = 8.px),
+                style = TextStyle(fontFamily = Type.Barlow, fontSize = 16.fs, lineHeight = 22.fs, color = Ink.Body))
         }
     }
 }
