@@ -636,6 +636,11 @@ def finish(model_dir: Path, sort_path: Path, audio_path: Path, out: Path, cache_
         "left_out": dict(dropped.most_common()), "tmdb_detail_lookups": calls,
         "dropped_disc_image_only": len(model.get("dropped", [])),
     }
+    # The list outgrew the review app's memory (35 MB, Dec 7 2026): strip
+    # everything the apps don't read before writing. tv_feed below only
+    # picks fields the slim keeps, and the DVD merge reads the written file
+    # (rec art/cat stay).
+    catalog_model.slim_reviewer_feed(feed)
     (out / "reviewer-feed.json").write_text(json.dumps(feed, ensure_ascii=False, separators=(",", ":")),
                                             encoding="utf-8")
     (out / "tv-feed.json").write_text(json.dumps(tv_feed(feed), ensure_ascii=False, separators=(",", ":")),

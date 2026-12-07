@@ -506,3 +506,94 @@ class SequelsOnOnePage(unittest.TestCase):
         names = [f"Pocahontas part {i:02d}.mp4" for i in range(1, 6)]
         m = build([self.page("pocahontas-split", names, 600)])
         self.assertEqual([r["part_count"] for r in m["recordings"]], [5])
+
+
+class SlimReviewerFeed(unittest.TestCase):
+    """The review app ran out of memory reading the 35 MB list (Dec 7 2026):
+    slim_reviewer_feed drops everything the apps, the DVD merge and
+    tape_copies don't read, and keeps everything they do."""
+
+    def _feed(self):
+        src = {"id": "f1", "n": "A Goofy Movie (DVD 2000).mp4", "item": "goofy-dvd",
+               "role": "original", "fmt": "MPEG4", "url": "https://archive.org/download/goofy-dvd/x.mp4",
+               "dur": 4664.0, "play": True, "ok": False, "lab": "2000 DVD · Full screen",
+               "tg": "t1", "pk": 1000}
+        rec = {"id": "r1", "name": "A Goofy Movie", "cat": "dvd_release", "why": ["long"],
+               "flags": [], "dur": 4664.0, "parts": 1, "items": ["goofy-dvd"], "also": [],
+               "ver": "1", "notes": [], "ident": "goofy-dvd", "tv": True,
+               "art": [{"url": "https://example.org/a.jpg", "role": "front", "name": "a.jpg"}],
+               "segs": [{"o": 0, "dur": 4664.0, "src": [src]}]}
+        return {"generated_at": "2026-12-07", "summary": {}, "titles": [{
+            "id": "t1", "t": "A Goofy Movie", "raw": "a goofy movie (dvd 2000)", "fmt": "DVD",
+            "genres": ["Animation"], "adult": False, "kids": False, "hand": False,
+            "similar": ["x"], "hint": "h", "years": [2000], "series": {}, "dash": {},
+            "cats": ["dvd_release"], "nrec": 1, "nsrc": 1, "tape_note": "n",
+            "tmdb": {"status": "one_likely_candidate", "q": "A Goofy Movie", "kind": "movie",
+                     "src": "tmdb", "ceiling": 1995, "conf": "sure", "found_with": "name",
+                     "c": [{"tmdb_id": 15789, "title": "A Goofy Movie", "media_type": "movie",
+                            "release_date": "1995-04-05", "poster": "p", "overview": "A story",
+                            "year_consistent": True, "similarity": 1.0, "why": "w",
+                            "tmdb_url": "https://www.themoviedb.org/movie/15789",
+                            "episode": None, "runtime": 78, "tvdb_id": 1, "source": "tmdb"}]},
+            "movie": {"tmdb_id": 15789, "title": "A Goofy Movie", "year": "1995", "poster": "p",
+                      "overview": "A story", "backdrop": "b", "genres": ["Animation"],
+                      "imdb_id": "tt0113198", "runtime": 78},
+            "guess": {"tmdb_id": 15789, "title": "A Goofy Movie", "year": "1995", "poster": "p",
+                      "overview": "A story", "backdrop": "b", "genres": ["Animation"],
+                      "imdb_id": "tt0113198", "runtime": 78},
+            "eds": [{"id": "e1", "media": "DVD", "year": "2000", "notes": [], "flags": ["f"],
+                     "recs": [rec]}],
+            "un": [],
+        }]}
+
+    def test_drops_only_what_nothing_reads(self):
+        from catalog_model import slim_reviewer_feed
+        feed = slim_reviewer_feed(self._feed())
+        t = feed["titles"][0]
+        for k in ("similar", "hint", "years", "series", "dash", "cats", "nrec", "nsrc"):
+            self.assertNotIn(k, t)
+        for k in ("status", "q", "kind", "src", "conf", "found_with"):
+            self.assertNotIn(k, t["tmdb"])
+        self.assertEqual(t["tmdb"]["ceiling"], 1995)
+        c = t["tmdb"]["c"][0]
+        self.assertEqual(set(c), {"tmdb_id", "title", "media_type", "release_date", "poster",
+                                  "year_consistent"})
+        # The guess loses its backdrop (never shown); the confirmed movie
+        # keeps its backdrop for the TV app. Neither needs imdb_id/runtime.
+        self.assertNotIn("backdrop", t["guess"])
+        self.assertNotIn("imdb_id", t["guess"])
+        self.assertNotIn("runtime", t["guess"])
+        self.assertEqual(t["movie"]["backdrop"], "b")
+        self.assertNotIn("imdb_id", t["movie"])
+        self.assertNotIn("runtime", t["movie"])
+        # The story line on the review card still has its overview.
+        self.assertEqual(t["movie"]["overview"], "A story")
+        self.assertEqual(t["guess"]["overview"], "A story")
+        e = t["eds"][0]
+        self.assertNotIn("flags", e)
+        self.assertEqual(e["media"], "DVD")
+        r = e["recs"][0]
+        for k in ("also", "name", "items", "flags", "why", "dur", "ident", "parts", "tv"):
+            self.assertNotIn(k, r)
+        # The DVD merge's videotapes.io guard and cat counts still work.
+        self.assertEqual(r["art"][0]["url"], "https://example.org/a.jpg")
+        self.assertEqual(r["cat"], "dvd_release")
+        self.assertEqual(r["ver"], "1")
+        s = r["segs"][0]
+        self.assertEqual(set(s), {"src"})
+        x = s["src"][0]
+        self.assertNotIn("play", x)
+        for k in ("id", "n", "item", "role", "fmt", "url", "dur", "ok", "lab", "tg", "pk"):
+            self.assertIn(k, x)
+        # Nothing the apps list is gone: title, files, tape label, DVD stamp.
+        self.assertEqual(t["t"], "A Goofy Movie")
+        self.assertEqual(t["fmt"], "DVD")
+        self.assertEqual(x["lab"], "2000 DVD · Full screen")
+
+    def test_slim_is_idempotent(self):
+        from catalog_model import slim_reviewer_feed
+        import copy
+        feed = self._feed()
+        once = slim_reviewer_feed(copy.deepcopy(feed))
+        twice = slim_reviewer_feed(copy.deepcopy(once))
+        self.assertEqual(once, twice)

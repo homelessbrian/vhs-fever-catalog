@@ -1483,6 +1483,69 @@ def build_reviewer_feed(model_dir: str) -> dict[str, Any]:
             "summary": summary, "titles": out}
 
 
+# Fields the review app reads from a title (Data.kt parseFeed): id, t, raw,
+# genres, adult, tmdb.ceiling, tmdb.c (tmdb_id, title, media_type,
+# release_date, poster, overview, year_consistent), movie/guess (tmdb_id,
+# title, year, poster, overview, genres), eds (id, media, year, notes,
+# recs), un (recs), rec (id, ver, notes, art, cat, segs), seg src (id, n,
+# item, role, fmt, url, dur, ok, lab, tg, pk, hide). The TV feed
+# (vhs_movies.tv_feed) additionally reads kids and movie.backdrop, the DVD
+# merge reads rec art (its videotapes.io guard) and rec cat, and tape_copies
+# reads ed media/year/notes. Everything else the builder puts in the feed
+# is diagnostic weight the phone has to parse: the list grew to 35 MB and
+# the review app ran out of memory reading it (Dec 7 2026). This strips it
+# at publish time; the model files are untouched, so nothing is lost for
+# the next run. Run it after finish's own mutations (kids uses rec name /
+# items / dur) and before writing reviewer-feed.json.
+_TITLE_DROP = ("similar", "hint", "years", "series", "dash", "cats", "nrec", "nsrc")
+_TMDB_DROP = ("status", "q", "kind", "src", "conf", "found_with")
+_CANDIDATE_KEEP = ("tmdb_id", "title", "media_type", "release_date", "poster", "year_consistent")
+_REC_DROP = ("also", "name", "items", "flags", "why", "dur", "ident", "parts", "tv")
+
+
+def _slim_rec(r: dict[str, Any]) -> None:
+    for k in _REC_DROP:
+        r.pop(k, None)
+    for s in r.get("segs") or []:
+        s.pop("o", None)
+        s.pop("dur", None)
+        for x in s.get("src") or []:
+            x.pop("play", None)
+
+
+def slim_reviewer_feed(feed: dict[str, Any]) -> dict[str, Any]:
+    """Drop everything the apps, the DVD merge and tape_copies don't read."""
+    for t in feed.get("titles") or []:
+        for k in _TITLE_DROP:
+            t.pop(k, None)
+        tm = t.get("tmdb") or {}
+        for k in _TMDB_DROP:
+            tm.pop(k, None)
+        for c in tm.get("c") or []:
+            for k in [k for k in c if k not in _CANDIDATE_KEEP]:
+                c.pop(k, None)
+        # The guess's backdrop is never shown (the TV only takes the
+        # confirmed movie's backdrop); neither guess nor movie needs the
+        # IMDb id or runtime in the feed. The story line on the review card
+        # still gets its overview from guess/movie. The one visible loss is
+        # the expandable story blurb on a suggestion row in the movie
+        # picker (it came only from the candidate overview); the row still
+        # shows title, year, poster and genres, and picking still works.
+        for key, drop in (("guess", ("backdrop", "imdb_id", "runtime")),
+                          ("movie", ("imdb_id", "runtime"))):
+            info = t.get(key)
+            if info:
+                for k in drop:
+                    info.pop(k, None)
+        for e in t.get("eds") or []:
+            e.pop("flags", None)
+            for r in e.get("recs") or []:
+                _slim_rec(r)
+        for r in t.get("un") or []:
+            _slim_rec(r)
+    return feed
+
+
 def _read_jsonl(path: str) -> list[dict[str, Any]]:
     with open(path, encoding="utf-8") as fh:
         return [json.loads(line) for line in fh if line.strip()]
@@ -1509,6 +1572,7 @@ def main() -> None:
     if args.feed_from:
         from pathlib import Path
         feed = build_reviewer_feed(args.feed_from)
+        slim_reviewer_feed(feed)
         (Path(args.feed_from) / "reviewer-feed.json").write_text(
             json.dumps(feed, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         print(f"reviewer feed: {len(feed['titles'])} titles")
