@@ -103,6 +103,19 @@ class WhatIsKept(unittest.TestCase):
         self.assertTrue(vm.bot_sure(row(format_confidence="low"), title()))
         self.assertTrue(vm.bot_sure(row(verdict="review", verdict_why=["sound is maxed out"]), title()))
 
+    def test_held_newly_sure_row_is_not_shelved(self):
+        # The hold flips a newly-sure file to verdict "review" in auto-sort,
+        # and that alone keeps it off the shelves: bot_sure worries about it,
+        # so it never lands in sure_files and never gets the feed's "ok".
+        import auto_sort
+        held = row(verdict="review", verdict_why=[auto_sort.HOLD_WHY, "matched to “Bambi” (sure)"])
+        self.assertTrue(vm.bot_sure(held, title()))
+
+    def test_grandfathered_sure_row_is_still_shelved(self):
+        # A file the last run was already sure about keeps verdict "good",
+        # so bot_sure has nothing to worry about and it stays on the shelves.
+        self.assertEqual([], vm.bot_sure(row(), title()))
+
 
 class CleanNames(unittest.TestCase):
     def test_names(self):

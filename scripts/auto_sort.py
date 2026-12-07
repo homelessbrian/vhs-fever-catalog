@@ -741,7 +741,55 @@ def mark_camera_pieces(recs, item_by_id) -> None:
             item_by_id[ident]["_camera_pieces"] = len(durs)
 
 
-def sort_all(recs, items, art, titles, probes) -> list[dict[str, Any]]:
+HOLD_WHY = "the bot is sure about this one, but you haven't checked it yet"
+
+
+def previous_sure_map(prev_titles: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """What the last run was sure about, per title: confidence + top match.
+
+    ``prev_titles`` is the previous run's titles.jsonl. A title counts as
+    already sure only when the last run was sure about it *and* the match
+    hasn't changed since — a new match is held even for a title that was
+    sure about something else before.
+    """
+    out: dict[str, dict[str, Any]] = {}
+    for t in prev_titles:
+        tm = t.get("tmdb") or {}
+        cands = tm.get("candidates") or []
+        top = cands[0] if cands else {}
+        out[t["title_suggestion_id"]] = {"confidence": tm.get("confidence"), "tmdb_id": top.get("tmdb_id")}
+    return out
+
+
+def hold_newly_sure(d: dict[str, Any], title: dict[str, Any] | None,
+                    prev_sure: dict[str, dict[str, Any]] | None, tid: str | None) -> dict[str, Any]:
+    """Hold a confident match for a person's check instead of calling it good.
+
+    Brian always reviews a confident match before it goes on the shelves, so
+    a file the bot is sure about only stays "good" when the last run was
+    already sure about the same film. Anything newly sure — a match the
+    matcher just promoted, a title it just found, a film it just re-checked —
+    waits in the review app instead, with the bot's match attached so it can
+    be approved or denied there. Ads, trailers and tape openings are never
+    held: they don't go on the movie shelves, so there is nothing to approve.
+    ``prev_sure`` is None when there is no previous run to compare against,
+    and then nothing is held.
+    """
+    if d["verdict"] != "good" or prev_sure is None:
+        return d
+    tm = (title or {}).get("tmdb") or {}
+    top = (tm.get("candidates") or [{}])[0]
+    if tm.get("confidence") != "sure" or top.get("media_type") != "movie" or not top.get("tmdb_id"):
+        return d
+    old = prev_sure.get(tid or "") or {}
+    if old.get("confidence") == "sure" and old.get("tmdb_id") == top.get("tmdb_id"):
+        return d
+    return {"verdict": "review", "reason": None, "confidence": "medium",
+            "why": [HOLD_WHY] + list(d["why"])}
+
+
+def sort_all(recs, items, art, titles, probes, prev_titles=None) -> list[dict[str, Any]]:
+    prev_sure = previous_sure_map(prev_titles) if prev_titles is not None else None
     item_by_id = {i["archive_identifier"]: dict(i) for i in items}
     art_by_rec: dict[str, list[dict[str, Any]]] = {}
     for a in art:
@@ -777,6 +825,7 @@ def sort_all(recs, items, art, titles, probes) -> list[dict[str, Any]]:
                                clues=fmt["clues"] + ["recorded from TV, no disc or tape named"])
                 d = decide(kind, src, probe, dur, src.get("original_name") or "", copy_probe,
                            identity(kind, title, rec))
+                d = hold_newly_sure(d, title, prev_sure, rec.get("title_suggestion_id"))
                 shelf, shelf_why = shelf_for(fmt, kind["kind"])
                 out.append({
                     "file_id": fid, "recording_id": rec["recording_id"],
@@ -893,6 +942,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--model-dir", required=True, help="folder with recordings/archive-items/artwork/titles .jsonl")
     ap.add_argument("--audio", help="audio-checks.jsonl from the sound & picture check")
+    ap.add_argument("--previous-titles", help="previous run's titles.jsonl: what the last run was already sure about. "
+                    "Without it there is no baseline to compare against, so nothing is held for review.")
     ap.add_argument("--output-dir", required=True)
     a = ap.parse_args()
     d = Path(a.model_dir)
@@ -900,8 +951,13 @@ def main() -> None:
     if a.audio and Path(a.audio).is_file():
         for row in read_jsonl(Path(a.audio)):
             probes[row["file_id"]] = row
+    prev = read_jsonl(Path(a.previous_titles)) if a.previous_titles else []
+    if a.previous_titles and not prev:
+        print("WARNING: no previous titles to compare against, so nothing is held for review",
+              file=sys.stderr)
     rows = sort_all(read_jsonl(d / "recordings.jsonl"), read_jsonl(d / "archive-items.jsonl"),
-                    read_jsonl(d / "artwork.jsonl"), read_jsonl(d / "titles.jsonl"), probes)
+                    read_jsonl(d / "artwork.jsonl"), read_jsonl(d / "titles.jsonl"), probes,
+                    prev_titles=prev or None)
     out = Path(a.output_dir)
     out.mkdir(parents=True, exist_ok=True)
     with (out / "auto-sort.jsonl").open("w", encoding="utf-8") as fh:
@@ -912,6 +968,8 @@ def main() -> None:
         for a_ in ads:
             fh.write(json.dumps(a_, ensure_ascii=False, sort_keys=True) + "\n")
     s = summarize(rows)
+    s["held_for_review"] = sum(1 for r in rows if r["verdict"] == "review"
+                               and HOLD_WHY in (r.get("verdict_why") or []))
     s["ad_list"] = {"entries": len(ads), "by_kind": dict(Counter(x["kind"] for x in ads)),
                     "playable": sum(1 for x in ads if x["verdict"] != "bad"),
                     "by_decade": dict(sorted(Counter(x["decade"] or "unknown" for x in ads).items())),

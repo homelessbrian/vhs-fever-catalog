@@ -205,7 +205,8 @@ jobs:
         run: |
           # Sound checks: this run's, plus earlier ones for any shard that failed.
           python scripts/merge_sound_checks.py --output model/audio-checks.jsonl prev/bot/audio-checks.jsonl parts/*.jsonl
-          python scripts/auto_sort.py --model-dir model --audio model/audio-checks.jsonl --output-dir sorted
+          python scripts/auto_sort.py --model-dir model --audio model/audio-checks.jsonl --output-dir sorted \
+            --previous-titles prev/bot/titles.jsonl
           python scripts/vhs_movies.py finish --model-dir model --auto-sort sorted/auto-sort.jsonl \
             --audio model/audio-checks.jsonl --output-dir site --tmdb-cache prev/bot/tmdb-movies.json --imdb-cache prev/bot/imdb-genres.json \
             --pages-read "$(python -c 'import json;print(json.load(open("model/catalog-model.summary.json"))["pages_read"])' 2>/dev/null || wc -l < all-pages.txt)"
