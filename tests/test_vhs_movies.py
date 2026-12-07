@@ -146,20 +146,18 @@ class WhatIsKept(unittest.TestCase):
         self.assertTrue(vm.bot_sure(row(format_confidence="low"), title()))
         self.assertTrue(vm.bot_sure(row(verdict="review", verdict_why=["sound is maxed out"]), title()))
 
-    def test_dvd_is_never_bot_sure(self):
-        # Even a sure DVD match waits for Brian's OK in the review app.
-        worries = vm.bot_sure(row(format="DVD"), title())
-        self.assertTrue(any("DVD" in w for w in worries))
+    def test_sure_dvd_is_bot_sure(self):
+        # A sure DVD match waits in Bot sure like a VHS one; only an unclear
+        # disc ("not clear it's a DVD") still waits for review.
+        self.assertEqual([], vm.bot_sure(row(format="DVD"), title()))
         worries = vm.bot_sure(row(format="DVD", format_confidence="low"), title())
         self.assertIn("not clear it's a DVD", worries)
         self.assertNotIn("not clear it's a VHS tape", worries)
 
-    def test_held_newly_sure_row_is_not_shelved(self):
-        # The hold flips a newly-sure file to verdict "review" in auto-sort,
-        # and that alone keeps it off the shelves: bot_sure worries about it,
-        # so it never lands in sure_files and never gets the feed's "ok".
-        import auto_sort
-        held = row(verdict="review", verdict_why=[auto_sort.HOLD_WHY, "matched to “Bambi” (sure)"])
+    def test_review_verdict_row_is_not_shelved(self):
+        # A file the auto-sort left at verdict "review" never lands in
+        # sure_files and never gets the feed's "ok": bot_sure worries about it.
+        held = row(verdict="review", verdict_why=["sound is maxed out"])
         self.assertTrue(vm.bot_sure(held, title()))
 
     def test_grandfathered_sure_row_is_still_shelved(self):

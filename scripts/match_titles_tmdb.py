@@ -36,8 +36,10 @@ import tv_episodes  # noqa: E402
 API = "https://api.themoviedb.org/3"
 # Bumped whenever the search gets smarter. Titles that found nothing (or only
 # weak guesses) with an older version are searched again instead of being
-# copied forward; confident matches are kept.
-MATCHER_VERSION = 8
+# copied forward; confident matches are kept. Version 9: the clear-leader
+# tie-break also covers a perfect (≥0.95) leader whose runner-up is no
+# credible rival (see title_search._credible_rival).
+MATCHER_VERSION = 9
 KEEP_STATUSES = {"one_likely_candidate", "one_likely_episode", "skipped_tape_opening",
                  "skipped_commercial_or_promo", "skipped_not_english", "skipped_adult"}
 # File names that are a piece of a tape, not the film itself: the Archive

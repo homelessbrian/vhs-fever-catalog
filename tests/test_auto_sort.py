@@ -26,7 +26,7 @@ SURE = {"tmdb": {"status": "one_likely_candidate", "confidence": "sure",
                  "candidates": [{"title": "Bambi", "media_type": "movie", "tmdb_id": 1234, "runtime": 70}]}}
 
 
-def sort_one(name, dur, probe=OK, item=None, title=None, prev=None, **kw):
+def sort_one(name, dur, probe=OK, item=None, title=None, **kw):
     items = [item or {"archive_identifier": "item1", "collection": ["vhsvault", "vhsmovies"],
                       "video_file_count": 50, "note": "Container only."}]
     r = rec(name, dur, **kw)
@@ -34,68 +34,33 @@ def sort_one(name, dur, probe=OK, item=None, title=None, prev=None, **kw):
     if title is not None:
         r["title_suggestion_id"] = "t1"
         titles = [dict(title, title_suggestion_id="t1", display_title=name)]
-    prev_titles = None if prev is None else [dict(p, title_suggestion_id="t1") for p in prev]
-    return a.sort_all([r], items, [], titles, {"f1": probe} if probe else {},
-                      prev_titles=prev_titles)[0]
+    return a.sort_all([r], items, [], titles, {"f1": probe} if probe else {})[0]
 
 
-class HoldNewlySure(unittest.TestCase):
-    def test_newly_sure_movie_is_held_for_review(self):
-        # Matcher 8 just promoted this title to sure; the last run had never
-        # seen it, so it waits in To review instead of going on the shelves.
-        r = sort_one("Bambi (1989 VHS).mp4", 4200, title=SURE, prev=[])
-        self.assertEqual(r["verdict"], "review")
-        self.assertEqual(r["verdict_why"][0], a.HOLD_WHY)
+class ConfidentMatchesGoToBotSure(unittest.TestCase):
+    # The Dec 6 hold is gone: Brian does his final reviews in Bot sure, so a
+    # confident match — VHS or DVD, new or just promoted — goes there
+    # (verdict good) instead of hiding in To review with the garbage.
+    def test_newly_sure_movie_is_good(self):
+        r = sort_one("Bambi (1989 VHS).mp4", 4200, title=SURE)
+        self.assertEqual((r["verdict"], r["confidence"]), ("good", "high"))
         self.assertIn("Bambi", " ".join(r["verdict_why"]))
-        self.assertEqual(r["confidence"], "medium")
 
     def test_previously_sure_movie_stays_good(self):
-        # Already sure about the same film last run: already on the shelves,
-        # so it stays good and Brian reviews it in Bot sure as today.
-        r = sort_one("Bambi (1989 VHS).mp4", 4200, title=SURE,
-                     prev=[{"tmdb": {"confidence": "sure", "candidates": [{"tmdb_id": 1234}]}}])
+        r = sort_one("Bambi (1989 VHS).mp4", 4200, title=SURE)
         self.assertEqual((r["verdict"], r["confidence"]), ("good", "high"))
 
-    def test_previously_likely_promoted_to_sure_is_held(self):
-        # The classic matcher 8 case: likely last run, sure now. Held.
-        r = sort_one("Bambi (1989 VHS).mp4", 4200, title=SURE,
-                     prev=[{"tmdb": {"confidence": "likely", "candidates": [{"tmdb_id": 1234}]}}])
-        self.assertEqual(r["verdict"], "review")
-        self.assertEqual(r["verdict_why"][0], a.HOLD_WHY)
-
-    def test_previously_sure_but_match_changed_is_held(self):
-        # Sure last run, but about a different film: the new match is held.
-        r = sort_one("Bambi (1989 VHS).mp4", 4200, title=SURE,
-                     prev=[{"tmdb": {"confidence": "sure", "candidates": [{"tmdb_id": 9999}]}}])
-        self.assertEqual(r["verdict"], "review")
-
-    def test_no_previous_run_means_no_hold(self):
-        # No baseline to compare against (sort_all called without it, as the
-        # old callers do): behaviour is unchanged, nothing is held.
-        r = sort_one("Bambi (1989 VHS).mp4", 4200, title=SURE)
-        self.assertEqual(r["verdict"], "good")
-
-    def test_commercial_is_not_held(self):
-        # Ads and trailers never go on the movie shelves, so there is nothing
-        # to hold: they keep their call as today.
-        r = sort_one("1990 Michael Jordan Coca Cola Commercial.mp4", 30, prev=[])
+    def test_commercial_is_still_good(self):
+        # Ads and trailers never go on the movie shelves; their call is unchanged.
+        r = sort_one("1990 Michael Jordan Coca Cola Commercial.mp4", 30)
         self.assertEqual((r["verdict"], r["confidence"]), ("good", "medium"))
 
-    def test_dvd_is_always_held_even_when_the_film_is_already_shelved(self):
-        # A DVD of a film already on the shelves is a second copy, and Brian
-        # still checks it before it goes up: no previous run, however sure,
-        # lets a DVD skip review.
-        r = sort_one("Bambi (1989 DVD).mp4", 4200, title=SURE,
-                     prev=[{"tmdb": {"confidence": "sure", "candidates": [{"tmdb_id": 1234}]}}])
-        self.assertEqual(r["verdict"], "review")
-        self.assertEqual(r["verdict_why"][0], a.HOLD_WHY)
-        self.assertEqual(r["shelf"], "dvd_release")
-
-    def test_dvd_is_held_with_no_previous_run_either(self):
-        # The hold's prev_sure=None escape hatch does not apply to DVDs.
+    def test_sure_dvd_is_good(self):
+        # A DVD of a film already on the shelves is a second copy, and it
+        # waits in Bot sure like a VHS one instead of To review.
         r = sort_one("Bambi (1989 DVD).mp4", 4200, title=SURE)
-        self.assertEqual(r["verdict"], "review")
-        self.assertEqual(r["verdict_why"][0], a.HOLD_WHY)
+        self.assertEqual((r["verdict"], r["confidence"]), ("good", "high"))
+        self.assertEqual(r["shelf"], "dvd_release")
 
 
 class KindAndVerdict(unittest.TestCase):

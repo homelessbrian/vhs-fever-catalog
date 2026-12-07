@@ -43,7 +43,7 @@ def dvd_rows():
     return [{"file_id": "f1", "recording_id": "r-dvd", "name": "Casablanca (2000 DVD).mp4",
              "format": "DVD", "shelf": "dvd_release", "kind": "movie", "verdict": "review",
              "confidence": "medium",
-             "verdict_why": ["the bot is sure about this one, but you haven't checked it yet"]}]
+             "verdict_why": ["several possible TMDB matches"]}]
 
 
 def vhs_feed():
@@ -106,17 +106,17 @@ class VerifyFragment(unittest.TestCase):
                               "confidence": "medium", "verdict_why": ["no title"]}]
         self.assertEqual(m.verify_fragment({"titles": [dvd_title()]}, rows), [])
 
-    def test_bot_sure_file_is_refused(self):
-        bad = dvd_title()
-        bad["un"][0]["segs"][0]["src"][0]["ok"] = True
-        problems = m.verify_fragment({"titles": [bad]}, dvd_rows())
-        self.assertTrue(any("bot-sure" in p for p in problems))
+    def test_bot_sure_file_is_allowed(self):
+        # A confident DVD match is bot-sure now: an "ok" file waits in Bot
+        # sure for Brian's final review instead of being refused.
+        good = dvd_title()
+        good["un"][0]["segs"][0]["src"][0]["ok"] = True
+        self.assertEqual(m.verify_fragment({"titles": [good]}, dvd_rows()), [])
 
-    def test_good_verdict_row_is_refused(self):
+    def test_good_verdict_row_is_allowed(self):
         rows = dvd_rows()
         rows[0]["verdict"] = "good"
-        problems = m.verify_fragment({"titles": [dvd_title()]}, rows)
-        self.assertTrue(any("verdict good" in p for p in problems))
+        self.assertEqual(m.verify_fragment({"titles": [dvd_title()]}, rows), [])
 
     def test_videotapes_art_is_refused(self):
         bad = dvd_title()
@@ -328,17 +328,18 @@ class MergeFragment(unittest.TestCase):
             feed = json.loads((existing / "dvd-feed.json").read_text())
             self.assertEqual(len(feed["titles"]), 1)
 
-    def test_slice_with_bot_sure_file_is_refused(self):
+    def test_slice_with_bot_sure_file_merges(self):
+        # A slice whose confident matches are bot-sure folds in like any
+        # other slice; only videotapes.io art still refuses a slice.
         with tempfile.TemporaryDirectory() as d:
             existing = Path(d) / "dvd"
             existing.mkdir()
-            bad = dvd_title()
-            bad["un"][0]["segs"][0]["src"][0]["ok"] = True
-            sl = self.write_slice(d, "bad", [bad], dvd_rows(),
+            good = dvd_title()
+            good["un"][0]["segs"][0]["src"][0]["ok"] = True
+            sl = self.write_slice(d, "good", [good], dvd_rows(),
                                   [{"file_id": "f1", "verdict": "ok"}], [], [])
-            with self.assertRaises(SystemExit):
-                m.merge_fragment(existing, sl)
-            self.assertFalse((existing / "dvd-feed.json").is_file())
+            m.merge_fragment(existing, sl)
+            self.assertTrue((existing / "dvd-feed.json").is_file())
 
 
 if __name__ == "__main__":

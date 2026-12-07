@@ -377,6 +377,25 @@ class MatcherEightTests(unittest.TestCase):
         ranked = ts.rank("Aladdin", cands, ceiling=1993, hint_year=1992, minutes=90)
         assert ranked[0]["tmdb_id"] == 1 and ts.confidence(ranked, 90) == "sure"
 
+    def test_perfect_leader_beats_a_close_runner_up(self):
+        # "A Goofy Movie" on the Walt Disney Gold Classic Collection DVD: the
+        # 1995 film is a perfect match and the 2000 sequel is close (0.917,
+        # lead under 10), so the old code stopped at "several" — the >=0.95
+        # branch never reached the tie-break. The sequel only passes the
+        # Muse-check rule because the tape's name appears inside its alt
+        # title ("A Goofy Movie" inside "A Goofy Movie 2"), which is no
+        # reason to leave a perfect leader unsure. Values are the stored
+        # candidates for that title (vhsf-title-sugg-918273028523cd08).
+        cands = [
+            dict(title="A Goofy Movie", release_date="1995-04-05", runtime=78,
+                 similarity=1.0, score=79.6, year_consistent=True, runtime_match=True,
+                 contained=True, tmdb_id=15789),
+            dict(title="An Extremely Goofy Movie", release_date="2000-02-29", runtime=79,
+                 similarity=0.917, score=74.4, year_consistent=True, runtime_match=True,
+                 contained=True, tmdb_id=15653),
+        ]
+        assert ts.confidence(cands, 77) == "sure"
+
     def test_archive_page_title_counts_as_a_name(self):
         # Filed as "Star Wars CBS FOX": the search name alone doesn't match the
         # film, but the Archive page title does.

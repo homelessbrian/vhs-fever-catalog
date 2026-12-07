@@ -16,10 +16,10 @@ Two steps, run by the "Find VHS movies" workflow:
               details the review app shows (auto-sort.jsonl, audio-checks.jsonl).
 
 A movie goes straight onto the shelves ("bot sure") only when TMDB found one
-clear match whose running time fits the file, the file is clearly VHS, and it
-plays with sound and picture. Everything else waits in the review app. A DVD
-never goes straight onto the shelves: it always waits for Brian's OK in the
-review app, even when the match is sure (see auto_sort.hold_newly_sure).
+clear match whose running time fits the file, the file is clearly VHS or DVD,
+and it plays with sound and picture. Everything else waits in the review app.
+Confident matches wait in the review app's Bot sure section, where Brian does
+his final review and marks bad anything he doesn't want on the shelves.
 """
 from __future__ import annotations
 
@@ -339,11 +339,6 @@ def bot_sure(row: dict[str, Any], title: dict[str, Any] | None, is_adult: bool =
         worries.append("file name looks taped off TV, but TMDB says it's a film")
     if row["format_confidence"] != "high":
         worries.append("not clear it's a DVD" if row.get("format") == "DVD" else "not clear it's a VHS tape")
-    if row.get("format") == "DVD":
-        # Even a sure DVD match waits for Brian's OK in the review app; the
-        # auto-sort already holds it, and this is the backstop in case the
-        # auto-sort rows came from anywhere else.
-        worries.append("DVD: always checked by hand before it goes on the shelves")
     if row["verdict"] != "good":
         worries.append("; ".join(row.get("verdict_why") or []) or "sound or picture not checked")
     return worries

@@ -15,10 +15,9 @@ Rules:
   second listing; the title is stamped "fmt": "DVD" so the apps can tell it
   has a DVD copy. A DVD of a film already on the shelves is a second copy,
   not a second listing.
-* A DVD recording is never bot-sure: the fragment's files have no "ok" and
-  the merge refuses any that do (a bug in the DVD run, not something to
-  publish). The review app shows them in To review; only a file Brian
-  marks good there goes on the shelves.
+* A confident DVD match is bot-sure like a VHS one: its files carry "ok" and
+  verdict-good rows, and they wait in the review app's Bot sure section for
+  Brian's final review (he marks bad anything he doesn't want on the shelves).
 * DVD cover art is the TMDB poster only. The fragment's art comes from
   pick_art (Archive scans + TMDB poster); the merge refuses a fragment with
   any art whose source mentions videotapes.io, so a DVD title can never
@@ -27,8 +26,7 @@ Rules:
   (idempotent): titles are matched by id, recordings by id, files by id.
 
 --check only verifies the fragment (no writes): every title has an id and
-a name, no file is marked "ok", no row is verdict good, and no art source
-mentions videotapes.io. Standard library only.
+a name, and no art source mentions videotapes.io. Standard library only.
 """
 from __future__ import annotations
 
@@ -75,26 +73,21 @@ def title_recs(title: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def verify_fragment(dvd_feed: dict[str, Any], dvd_rows: list[dict[str, Any]]) -> list[str]:
-    """Invariants a DVD fragment must hold before it goes anywhere near the list."""
+    """Invariants a DVD fragment must hold before it goes anywhere near the list.
+
+    Confident DVD matches are bot-sure now (they wait in Bot sure for Brian's
+    final review), so "ok" files and verdict-good rows are allowed. The one
+    thing still refused is videotapes.io art: DVDs must never carry a VHS
+    sleeve scan from that site.
+    """
     problems = []
     for t in dvd_feed.get("titles") or []:
         if not t.get("id") or not t.get("t"):
             problems.append(f"DVD title without id or name: {t.get('id')}")
-        for x in feed_files(t):
-            if x.get("ok"):
-                problems.append(f"DVD file {x['id']} is marked bot-sure (ok); DVDs always wait for review")
         for r in title_recs(t):
             for a in r.get("art") or []:
                 if "videotapes" in str(a.get("source") or "") or "videotapes" in str(a.get("url") or ""):
                     problems.append(f"DVD art from videotapes.io on recording {r.get('id')}")
-    for row in dvd_rows:
-        # No blanket "every row must be in the feed" rule: finish
-        # legitimately emits rows for recordings with no title suggestion
-        # (an unnamed file, e.g. "__.mp4"), which never land in a title.
-        # Those rows are published by the VHS run too; the checks that
-        # matter here are the ones that could shelve something.
-        if row.get("verdict") == "good":
-            problems.append(f"auto-sort row {row.get('file_id')} is verdict good; DVDs always wait for review")
     return problems
 
 
@@ -222,8 +215,8 @@ def merge_fragment(existing_dir: Path, slice_dir: Path) -> dict[str, Any]:
       (a re-match is fresher than the stored guess).
     * dropped.jsonl: rows merge by identifier.
     The slice is verified first with the same rules as any fragment (no
-    bot-sure files, no videotapes.io art): a bad slice is refused before
-    it touches the committed data.
+    videotapes.io art): a bad slice is refused before it touches the
+    committed data.
     """
     from datetime import datetime, timezone  # noqa: PLC0415 - only needed when merging
 

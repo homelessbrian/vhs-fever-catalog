@@ -725,6 +725,16 @@ def _passes_muse_rule(c: dict[str, Any], minutes: float | None) -> bool:
     return not c.get("too_short") and not c.get("runtime_far")
 
 
+def _credible_rival(c: dict[str, Any], minutes: float | None) -> bool:
+    """A runner-up that could really be the film: it passes the Muse-check
+    rule on the strength of its name (similarity >= 0.92), not just because
+    the tape's name appears inside one of its alternate titles ("A Goofy
+    Movie" inside "A Goofy Movie 2", the sequel's alt title). A rival that
+    only passes that way is no reason to leave a clear leader unsure.
+    """
+    return c.get("similarity", 0) >= 0.92 and _passes_muse_rule(c, minutes)
+
+
 def confidence(cands: list[dict[str, Any]], minutes: float | None = None) -> str:
     """sure / likely / several / weak / none, for the best candidate."""
     if not cands:
@@ -736,8 +746,15 @@ def confidence(cands: list[dict[str, Any]], minutes: float | None = None) -> str
     if best["similarity"] >= 0.95 and best.get("year_consistent") is not False:
         if best.get("runtime_match") and lead >= 10:
             return "sure"
-        if _passes_muse_rule(best, minutes) and (lead >= 10 or len(cands) == 1):
-            return "sure"
+        if _passes_muse_rule(best, minutes):
+            # The leader passes the Muse-check rule and the runner-up is no
+            # credible rival: that breaks the tie even when the lead is
+            # under 10 ("A Goofy Movie" 1995 at 1.0 vs "An Extremely Goofy
+            # Movie" 2000 at 0.917 — the old code stopped at "several" here
+            # because this branch never reached the tie-break below).
+            if len(cands) == 1 or lead >= 10 or not _credible_rival(cands[1], minutes):
+                return "sure"
+            return "several"
         if lead >= 10 or len(cands) == 1:
             return "likely"
         return "several"
