@@ -298,8 +298,7 @@ internal fun countText(n: Int) = "$n ${if (n == 1) "movie" else "movies"}"
 private const val HERO_H = 352f
 private const val PHOTO_SCALE = HERO_H / 1024f * 1.3f
 private const val HERO_W = 2448 * PHOTO_SCALE
-// pushed right past the screen edge, so the TV sits further right and the writing gets plain navy to sit on
-private const val HERO_X = 1280 - HERO_W + 120
+private const val HERO_X = 1280 - HERO_W
 private const val PHOTO_X = 0f
 private const val PHOTO_Y = -10f
 private const val TV_X = PHOTO_X + 1559 * PHOTO_SCALE
@@ -410,8 +409,8 @@ private fun HeroPhoto(playing: Title?, posters: List<Title> = emptyList()) {
         // the navy washed the TV and counter blue and hazed the OPEN sign.
         // solid navy under the writing (no busy shelves behind the words), then a long fade into the store
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-            0f to Ink.NavyTop, 0.34f to Ink.NavyTop, 0.42f to Color(0xD90C1340), 0.5f to Color(0x8C0C1340),
-            0.58f to Color(0x400C1340), 0.66f to Color(0x000C1340))))
+            0f to Ink.NavyTop, 0.36f to Ink.NavyTop, 0.43f to Color(0xD90C1340), 0.5f to Color(0x8C0C1340),
+            0.56f to Color(0x400C1340), 0.62f to Color(0x000C1340))))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
             0.35f to Color(0x00080B22), 0.55f to Color(0x26080B22), 0.72f to Color(0x59080B22),
             0.86f to Color(0x99080B22), 0.95f to Color(0xCC080B22), 1f to Ink.Navy)))
@@ -503,7 +502,7 @@ private fun around(list: List<Title>, t: Title, n: Int = 3): List<Title> {
 @Composable
 private fun HeroInfo(t: Title?, label: String?, section: String? = null) {
     val wide = LocalStartPad.current < RAIL_SLIM
-    Column(Modifier.offset((LocalStartPad.current + 24).px, 50.px).width(if (wide) 620.px else 500.px).height(296.px)) {
+    Column(Modifier.offset((LocalStartPad.current + 24).px, 50.px).width(if (wide) 560.px else 450.px).height(296.px)) {
         if (label != null) Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 19.fs, color = Ink.Muted))
         if (t == null) return@Column
