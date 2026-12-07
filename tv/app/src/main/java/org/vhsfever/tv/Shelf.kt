@@ -344,6 +344,17 @@ private fun FloatArray.scaled(s: Float) = FloatArray(size) { this[it] * s }
 @Composable
 fun ShelfSpine(t: Title, w: Dp, h: Dp, dvd: Boolean, scale: Float) {
     val c = colorsOf(t)
+    // a DVD's side is the case's black plastic, with its printed spine under the clear sleeve
+    if (dvd) {
+        DvdSpineCase(Modifier.size(w, h)) {
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(c.c2, c.c1))), contentAlignment = Alignment.TopCenter) {
+                Text(coverText(t).uppercase(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = (8 * scale).px).sideways(),
+                    style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = (7 * scale).fs,
+                        color = Ink.CoverCream, shadow = Shadow(Color(0xCC000000), Offset(0f, 1f), 2f)))
+            }
+        }
+        return
+    }
     Column(Modifier.size(w, h).background(Brush.horizontalGradient(listOf(c.c2, c.c1))).boxWear(t, WearFace.Spine, t.box == null && !dvd),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().height((18 * scale).px).background(c.c3), contentAlignment = Alignment.Center) {

@@ -84,6 +84,56 @@ fun frontAspect(t: Title): Float = when {
 fun boxWidth(t: Title, vhsWidth: Int): Int =
     if (!isDvd(t) && t.box == null) vhsWidth else Math.round(vhsWidth * frontAspect(t) / VHS_ASPECT)
 
+
+/** The black plastic of a DVD keep-case. */
+private val CasePlastic = Brush.verticalGradient(listOf(Color(0xFF1C1D22), Color(0xFF0A0A0C), Color(0xFF17181C)))
+
+/**
+ * A DVD keep-case seen face on: black plastic showing above and below the printed cover and along the
+ * open side, the ridged hinge down the left, and the cover under the case's clear sleeve.
+ * The rims are fractions of the case's height, so they look the same at every size.
+ */
+@Composable
+fun DvdCase(modifier: Modifier = Modifier, hinge: Boolean = true, content: @Composable () -> Unit) {
+    BoxWithConstraints(modifier.clip(RoundedCornerShape(3.px)).background(CasePlastic)) {
+        val rim = maxHeight * 0.046f          // plastic above and below the cover
+        val side = maxHeight * 0.018f         // plastic along the open edge
+        val hingeW = if (hinge) maxHeight * 0.055f else side
+        // the cover, tucked inside the clear sleeve
+        Box(Modifier.fillMaxSize().padding(start = hingeW, end = side, top = rim, bottom = rim)) {
+            content()
+            // the clear sleeve: a soft diagonal shine and a faint edge where it meets the plastic
+            Box(Modifier.fillMaxSize().background(Brush.linearGradient(
+                0f to Color.White.alpha(0.16f), 0.28f to Color.White.alpha(0.03f), 0.5f to Color.Transparent,
+                0.8f to Color.White.alpha(0.05f), 1f to Color.Transparent)))
+            Box(Modifier.fillMaxSize().border(1.dp, Color.Black.alpha(0.55f)))
+        }
+        if (hinge) Box(Modifier.fillMaxHeight().width(hingeW).drawBehind {
+            // the hinge: a raised strip with a few grooves running down it
+            drawRect(Brush.horizontalGradient(listOf(Color(0xFF26272D), Color(0xFF0C0C0F), Color(0xFF1E1F24))))
+            val step = size.width / 4f
+            for (i in 1..3) drawLine(Color.Black.alpha(0.7f), Offset(step * i, size.height * 0.02f), Offset(step * i, size.height * 0.98f), 1f)
+        })
+        // light catching the case's top and bottom lips
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.alpha(0.22f)))
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).background(Color.White.alpha(0.08f)))
+    }
+}
+
+/** The narrow side of a DVD keep-case: black plastic top and bottom, the printed spine under the clear sleeve. */
+@Composable
+fun DvdSpineCase(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    BoxWithConstraints(modifier.clip(RoundedCornerShape(2.px)).background(CasePlastic)) {
+        val rim = maxHeight * 0.046f
+        val side = (maxWidth * 0.1f).coerceAtMost(3.dp)
+        Box(Modifier.fillMaxSize().padding(start = side, end = side, top = rim, bottom = rim)) {
+            content()
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+                listOf(Color.White.alpha(0.14f), Color.Transparent, Color.White.alpha(0.06f)))))
+        }
+    }
+}
+
 private val coverShadow = Shadow(Color(0xD9000000), Offset(0f, 3f), 5f)
 
 /**
@@ -92,7 +142,8 @@ private val coverShadow = Shadow(Color(0xD9000000), Offset(0f, 3f), 5f)
  * [scale] is 1 for the 86×152 shelf box and grows with bigger boxes.
  */
 @Composable
-fun BoxFront(t: Title, scale: Float, modifier: Modifier = Modifier, dvd: Boolean = isDvd(t)) {
+fun BoxFront(t: Title, scale: Float, modifier: Modifier = Modifier, dvd: Boolean = isDvd(t), inCase: Boolean = false) {
+    if (dvd && !inCase) { DvdCase(modifier) { BoxFront(t, scale * 0.92f, Modifier.fillMaxSize(), dvd = true, inCase = true) }; return }
     val c = colorsOf(t)
     Box(modifier.background(Brush.verticalGradient(listOf(c.c1, c.c2)))) {
         Box(Modifier.fillMaxSize().drawBehind {
@@ -125,13 +176,8 @@ fun BoxFront(t: Title, scale: Float, modifier: Modifier = Modifier, dvd: Boolean
         }
         // shelf wear on made-up boxes (real scans have their own)
         if (scan == null && !dvd) Box(Modifier.fillMaxSize().boxWear(t, WearFace.Front))
-        if (dvd) {
-            // the plastic keep-case: dark rim and the hinge down the left side
-            Box(Modifier.fillMaxSize().border((3 * scale).px, Color(0xFF0B1030), RoundedCornerShape((4 * scale).px)))
-            Box(Modifier.fillMaxHeight().width((5 * scale).px).background(
-                Brush.horizontalGradient(listOf(Color(0xFF0B1030), Color(0x660B1030), Color.Transparent))))
-        }
-        Sheen()
+        // a DVD's shine comes from its case's clear sleeve (DvdCase)
+        if (!dvd) Sheen()
     }
 }
 
@@ -152,7 +198,7 @@ fun Modifier.sideways(): Modifier = this
 
 @Composable
 fun BoxSpine(t: Title, w: Dp, h: Dp, titleSize: Int = 22, modifier: Modifier = Modifier, dvd: Boolean = isDvd(t),
-             style: SleeveStyle = sleeveStyle(t)) {
+             style: SleeveStyle = sleeveStyle(t), inCase: Boolean = false) {
     val c = colorsOf(t)
     val art = t.art
     if (style.kids && !dvd) {
@@ -161,6 +207,7 @@ fun BoxSpine(t: Title, w: Dp, h: Dp, titleSize: Int = 22, modifier: Modifier = M
         }
         return
     }
+    if (dvd && !inCase) { DvdSpineCase(modifier.size(w, h)) { BoxSpine(t, w, h, titleSize, Modifier.fillMaxSize(), dvd = true, style = style, inCase = true) }; return }
     Box(modifier.size(w, h).background(Brush.horizontalGradient(listOf(c.c1, c.c2))).boxWear(t, WearFace.Spine, t.box == null && !dvd)) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             SpineCap(dvd, if (dvd) 28.px else 40.px, big = true)
@@ -295,7 +342,8 @@ fun Box3D(t: Title, angle: Float, tapeText: String, dvd: Boolean, modifier: Modi
                         ?: BoxSpine(t, d.px, h.px, titleSize = if (dvd) 14 else 22, dvd = dvd)
                     "back" -> t.box?.back?.let { AsyncImage(model = it, contentDescription = null,
                         contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize()) }
-                        ?: BoxBack(t, tapeText, Modifier.fillMaxSize())
+                        ?: if (dvd) DvdCase(Modifier.fillMaxSize(), hinge = false) { BoxBack(t, tapeText, Modifier.fillMaxSize()) }
+                        else BoxBack(t, tapeText, Modifier.fillMaxSize())
                     else -> Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFF16161A), Color(0xFF0B0B0D)))))
                 }
                 // darken sides turned away from the light
@@ -317,6 +365,20 @@ fun MiniSpine(t: Title, modifier: Modifier = Modifier) {
     if (style.kids && !dvd) {
         Box(modifier.size(miniSpineWidth(t).px, MINI_SPINE_HEIGHT.px).clip(RoundedCornerShape(2.px)).boxWear(t, WearFace.Spine)) {
             KidsSpineBody(t, kidsTheme(style, c), miniSpineWidth(t).px, mini = true, titleSize = 16); SpineSheen()
+        }
+        return
+    }
+    if (dvd) {
+        DvdSpineCase(modifier.size(miniSpineWidth(t).px, MINI_SPINE_HEIGHT.px)) {
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(c.c1, c.c2)))) {
+                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    SpineCap(true, 14.px, big = false)
+                    Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 4.px), contentAlignment = Alignment.Center) {
+                        SpineTitle(t, 0.84f, titleSize = 12, maxLines = 2)
+                    }
+                    Text(yearText(t), modifier = Modifier.padding(bottom = 6.px), style = TextStyle(fontFamily = Type.Mono, fontSize = 8.fs, color = Ink.CoverCream))
+                }
+            }
         }
         return
     }
