@@ -439,7 +439,7 @@ private fun KidsStudio(t: Title, th: KidsTheme, color: Color, size: Float) {
 /** The title down a kids' spine: its TMDB logo when there is one, otherwise the name in the look's lettering. */
 @Composable
 private fun KidsSpineTitle(t: Title, th: KidsTheme, titleSize: Int) {
-    if (t.art?.titleLogo != null) { SpineTitle(t, 0.84f, titleSize, 2); return }
+    if (t.art?.titleLogo != null) { SpineTitle(t, 0.84f, titleSize, 2, bg = th.flat, ink = th.ink); return }
     val shadow = if (th.ink == Color.White) Shadow(Color(0x99000000), Offset(0f, 2f), 2f) else null
     FitText(coverText(t).uppercase(), modifier = Modifier.sideways(), maxLines = 2, minScale = 0.35f, wordsWhole = true,
         textAlign = TextAlign.Center, align = Alignment.Center,

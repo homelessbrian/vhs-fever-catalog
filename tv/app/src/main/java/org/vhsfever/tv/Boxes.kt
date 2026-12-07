@@ -217,20 +217,30 @@ fun BoxSpine(t: Title, w: Dp, h: Dp, titleSize: Int = 22, modifier: Modifier = M
 /**
  * The movie's title running down a spine: its TMDB title logo in the logo's own colours,
  * or, with no logo, the name in bold type that shrinks to fit (never cut off with "…").
+ * [bg] is the spine colour behind the title: a logo that would vanish into it (white on a pale spine,
+ * black on a black one) is printed in [ink] instead.
  */
 @Composable
-internal fun SpineTitle(t: Title, across: Float, titleSize: Int, maxLines: Int) {
+internal fun SpineTitle(t: Title, across: Float, titleSize: Int, maxLines: Int, bg: Color = Color(0xFF111111),
+                        ink: Color = Ink.CoverCream) {
     val logo = t.art?.titleLogo
     if (logo != null) {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val lums by androidx.compose.runtime.produceState(LogoInk.cached(logo), logo) {
+            if (value == null) value = runCatching { LogoInk.load(ctx, logo) }.getOrNull()
+        }
+        val tint = lums?.let { LogoInk.tintFor(it, bg, ink) }
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             AsyncImage(model = logo, contentDescription = t.name, contentScale = ContentScale.Fit,
+                colorFilter = tint?.let { ColorFilter.tint(it) },
                 modifier = Modifier.requiredSize(maxHeight, maxWidth * across).graphicsLayer { rotationZ = 90f })
         }
     } else {
         FitText(coverText(t).uppercase(), modifier = Modifier.sideways(), maxLines = maxLines, minScale = 0.4f,
             textAlign = TextAlign.Center, align = Alignment.Center,
             style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = titleSize.fs,
-                lineHeight = (titleSize * 1.08f).fs, letterSpacing = (titleSize * 0.04f).fs, color = Ink.CoverCream,
+                lineHeight = (titleSize * 1.08f).fs, letterSpacing = (titleSize * 0.04f).fs,
+                color = if (contrast(ink, bg) < 2.2f) inkFor(bg) else ink,
                 shadow = Shadow(Color(0xCC000000), Offset(0f, 2f), 3f)))
     }
 }

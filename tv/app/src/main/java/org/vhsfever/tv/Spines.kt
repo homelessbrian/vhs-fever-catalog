@@ -54,7 +54,7 @@ private val SpBlue = Color(0xFF45E3FF)
 private val SpPaper = Color(0xFFF1ECE0)
 private val SpInk = Color(0xFF121114)
 
-private fun inkFor(bg: Color) = if (bg.luminance() > 0.55f) SpInk else SpCream
+internal fun inkFor(bg: Color) = if (bg.luminance() > 0.45f) SpInk else SpCream
 
 /** Everything one spine needs, in mockup units: [s] is 1 for the full 336-tall spine, [wu] the spine's width. */
 private class SpineKit(val t: Title, val c: BoxColors, val s: Float, val wu: Float, val titleSize: Int) {
@@ -144,15 +144,18 @@ private fun RatingMark(k: SpineKit, color: Color, modifier: Modifier = Modifier,
  */
 @Composable
 private fun TitleDown(k: SpineKit, color: Color, modifier: Modifier = Modifier, family: FontFamily = Type.Oswald,
-                      weight: FontWeight = FontWeight.Bold, italic: Boolean = false, glow: Color? = null, across: Float = 0.8f) {
+                      weight: FontWeight = FontWeight.Bold, italic: Boolean = false, glow: Color? = null, across: Float = 0.8f,
+                      bg: Color = k.c.c2) {
+    // never print the title in a colour that disappears into the spine (cream on a pale spine, say)
+    val ink = if (contrast(color, bg) < 2.2f) inkFor(bg) else color
     Box(modifier.fillMaxSize().padding(vertical = k.d(10f)), contentAlignment = Alignment.Center) {
-        if (k.art?.titleLogo != null && !k.tiny) SpineTitle(k.t, across, k.titleSize, maxLines = 2)
+        if (k.art?.titleLogo != null && !k.tiny) SpineTitle(k.t, across, k.titleSize, maxLines = 2, bg = bg, ink = ink)
         else {
             val size = k.titleSize.toFloat()
             FitText(coverText(k.t).uppercase(), modifier = Modifier.sideways(), maxLines = if (k.tiny) 1 else 2, minScale = 0.35f,
                 textAlign = TextAlign.Center, align = Alignment.Center, wordsWhole = true,
                 style = TextStyle(fontFamily = family, fontWeight = weight, fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
-                    fontSize = size.fs, lineHeight = (size * 1.06f).fs, letterSpacing = (size * 0.04f).fs, color = color,
+                    fontSize = size.fs, lineHeight = (size * 1.06f).fs, letterSpacing = (size * 0.04f).fs, color = ink,
                     shadow = glow?.let { Shadow(it, Offset.Zero, 10f) } ?: Shadow(Color(0x99000000), Offset(0f, 2f), 3f)))
         }
     }
@@ -194,7 +197,7 @@ private fun SpStudioHeader(k: SpineKit) = Zones(k, Modifier.background(Color(0xF
     top = { StudioMark(k, SpCream) },
     middle = {
         Rule(k, k.c.c1); Rule(k, k.c.c3)
-        TitleDown(k, SpCream, Modifier.weight(1f))
+        TitleDown(k, SpCream, Modifier.weight(1f), bg = Color(0xFF0B0B0C))
         Rule(k, k.c.c3); Rule(k, k.c.c1)
     },
     bottom = { RatingMark(k, SpCream) })
@@ -206,7 +209,7 @@ private fun SpColorFade(k: SpineKit) {
     val bottom = k.c.bottom ?: k.c.c2
     Zones(k, Modifier.background(Brush.verticalGradient(0f to top, 0.5f to lerp(top, bottom, 0.5f), 1f to bottom)),
         top = { StudioMark(k, inkFor(top)) },
-        middle = { TitleDown(k, inkFor(lerp(top, bottom, 0.5f)), Modifier.weight(1f)) },
+        middle = { TitleDown(k, inkFor(lerp(top, bottom, 0.5f)), Modifier.weight(1f), bg = lerp(top, bottom, 0.5f)) },
         bottom = { RatingMark(k, inkFor(bottom)) })
 }
 
@@ -218,7 +221,7 @@ private fun SpSpectrum(k: SpineKit) {
         verticalArrangement = Arrangement.spacedBy(k.d(1.4f))) { for (c in cs) Rule(k, c, 2.4f) }
     Zones(k, Modifier.background(Color(0xFF0D0C0E)),
         top = { StudioMark(k, SpCream) },
-        middle = { band(stripes); TitleDown(k, SpCream, Modifier.weight(1f)); band(stripes.reversed()) },
+        middle = { band(stripes); TitleDown(k, SpCream, Modifier.weight(1f), bg = Color(0xFF0D0C0E)); band(stripes.reversed()) },
         bottom = { RatingMark(k, SpCream) })
 }
 
@@ -268,7 +271,7 @@ private fun SpSynthGrid(k: SpineKit) {
     }
     Zones(k, Modifier.background(Brush.verticalGradient(listOf(Color(0xFF1B0B2E), Color(0xFF2C0C3E), Color(0xFF1B0B2E)))),
         top = { Box(Modifier.fillMaxSize().grid()) { StudioMark(k, pink) } },
-        middle = { TitleDown(k, pink, Modifier.weight(1f), family = Type.Orbitron, weight = FontWeight.ExtraBold, glow = SpPink) },
+        middle = { TitleDown(k, pink, Modifier.weight(1f), family = Type.Orbitron, weight = FontWeight.ExtraBold, glow = SpPink, bg = Color(0xFF2C0C3E)) },
         bottom = { Box(Modifier.fillMaxSize().grid()) { RatingMark(k, cyan) } })
 }
 
@@ -279,7 +282,7 @@ private fun SpGoldFoil(k: SpineKit) {
         verticalArrangement = Arrangement.spacedBy(k.d(2.2f))) { Rule(k, SpGold, 1.2f); Rule(k, SpGold, 1.2f) }
     Zones(k, Modifier.background(Color(0xFF0A0A0A)),
         top = { StudioMark(k, SpGold, family = Type.Playfair, italic = true) },
-        middle = { rules(); TitleDown(k, SpGold, Modifier.weight(1f), family = Type.Playfair, weight = FontWeight.Black, italic = true); rules() },
+        middle = { rules(); TitleDown(k, SpGold, Modifier.weight(1f), family = Type.Playfair, weight = FontWeight.Black, italic = true, bg = Color(0xFF0A0A0A)); rules() },
         bottom = { RatingMark(k, SpGold, round = true) })
 }
 
@@ -332,7 +335,7 @@ private fun SpHalftone(k: SpineKit) = Zones(k, Modifier.background(k.c.c1).drawB
         }
     },
     top = { Box(Modifier.fillMaxSize().background(k.c.c2)) { StudioMark(k, SpCream) } },
-    middle = { TitleDown(k, SpCream, Modifier.weight(1f)) },
+    middle = { TitleDown(k, SpCream, Modifier.weight(1f), bg = k.c.c1) },
     bottom = { Box(Modifier.fillMaxSize().background(k.c.c2)) { RatingMark(k, SpCream) } })
 
 /** 13 · Neon: black with a pink tube down one edge and a blue one down the other, glowing lettering. */
@@ -344,7 +347,7 @@ private fun SpNeon(k: SpineKit) = Zones(k, Modifier.background(Color(0xFF07060C)
                 drawLine(color.alpha(a), Offset(x, 0f), Offset(x, size.height), maxOf(1f, w * u))
     },
     top = { StudioMark(k, Color(0xFFBFF4FF)) },
-    middle = { TitleDown(k, Color(0xFFFFD6F0), Modifier.weight(1f), glow = SpPink, across = 0.72f) },
+    middle = { TitleDown(k, Color(0xFFFFD6F0), Modifier.weight(1f), glow = SpPink, across = 0.72f, bg = Color(0xFF07060C)) },
     bottom = { RatingMark(k, Color(0xFFFFD6F0)) })
 
 /** 14 · Diagonal Split: two poster colours meeting on a slant at each end. */
