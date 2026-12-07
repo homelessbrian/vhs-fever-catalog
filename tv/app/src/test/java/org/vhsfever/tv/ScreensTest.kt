@@ -242,6 +242,48 @@ abstract class ScreensBase(private val tag: String) {
         shot("7-sleeves")
     }
 
+    /** Each grown-up look's printed spine (no VHS or DVD on them), then DVD cases: front, spines, back and small spines. */
+    @Test fun spines() {
+        val bmp = Bitmap.createBitmap(200, 300, Bitmap.Config.ARGB_8888).apply {
+            val cv = Canvas(this); val p = android.graphics.Paint()
+            p.shader = android.graphics.LinearGradient(0f, 0f, 0f, 300f, intArrayOf(0xFFB0342C.toInt(), 0xFFF29A3A.toInt(),
+                0xFF2A1410.toInt()), floatArrayOf(0f, 0.5f, 1f), android.graphics.Shader.TileMode.CLAMP)
+            cv.drawRect(0f, 0f, 200f, 300f, p); p.shader = null
+            p.color = 0xFFF4F1EA.toInt(); cv.drawRect(30f, 30f, 170f, 80f, p)
+            p.color = 0xFFF4F1EA.toInt(); cv.drawOval(50f, 140f, 150f, 260f, p)
+        }
+        val standIn = androidx.compose.ui.graphics.painter.BitmapPainter(bmp.asImageBitmap())
+        val base = catalog.titles.first().copy(name = "Night of the Creeps", year = "1986", poster = "stand-in", box = null,
+            colors = BoxColors(androidx.compose.ui.graphics.Color(0xFF8E2A2A), androidx.compose.ui.graphics.Color(0xFF1A1016),
+                androidx.compose.ui.graphics.Color(0xFFF2C94C), androidx.compose.ui.graphics.Color(0xFF2B1A4A), androidx.compose.ui.graphics.Color(0xFF1A1018)))
+            .let { it.copy(art = Art(null, null, "A college campus is invaded by alien slugs.", "1986", rating = "R", runtime = 88,
+                studio = "TriStar Pictures", imdbId = "tt0091630")) }
+        val dvd = base.copy(name = "Bolt", year = "2008", tapes = base.tapes.map { it.copy(media = "DVD") })
+            .let { it.copy(art = it.art!!.copy(rating = "PG", studio = "Walt Disney Pictures")) }
+        val minis = (0 until 4).map { i -> base.copy(key = "tmdb:${2000 + i * 104729}") }
+        show {
+            androidx.compose.runtime.CompositionLocalProvider(LocalPosterStandIn provides standIn) {
+                androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize().background(Ink.Navy).padding(12.px),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.px)) {
+                    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.px)) {
+                        for (st in GROWN_UP_LOOKS) BoxSpine(base, 48.px, 300.px, titleSize = 20, dvd = false, style = st)
+                    }
+                    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.px),
+                        verticalAlignment = androidx.compose.ui.Alignment.Bottom) {
+                        BoxFront(dvd, 1.2f, androidx.compose.ui.Modifier.size(212.px, 300.px), dvd = true)
+                        for (st in GROWN_UP_LOOKS.take(7)) BoxSpine(dvd, 24.px, 300.px, titleSize = 13, dvd = true, style = st)
+                        DvdCase(androidx.compose.ui.Modifier.size(212.px, 300.px), openLeft = true) {
+                            BoxBack(dvd, "2009 DVD release", androidx.compose.ui.Modifier.fillMaxSize())
+                        }
+                        for (t in minis) MiniSpine(t)
+                        MiniSpine(dvd)
+                    }
+                }
+            }
+        }
+        shot("7-spines")
+    }
+
     private fun kidsStandIn(): androidx.compose.ui.graphics.painter.BitmapPainter {
         val bmp = Bitmap.createBitmap(200, 300, Bitmap.Config.ARGB_8888).apply {
             val cv = Canvas(this); val p = android.graphics.Paint()

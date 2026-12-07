@@ -89,47 +89,44 @@ fun boxWidth(t: Title, vhsWidth: Int): Int =
 private val CasePlastic = Brush.verticalGradient(listOf(Color(0xFF1C1D22), Color(0xFF0A0A0C), Color(0xFF17181C)))
 
 /**
- * A DVD keep-case seen face on: black plastic showing above and below the printed cover and along the
- * open side, the ridged hinge down the left, and the cover under the case's clear sleeve.
- * The rims are fractions of the case's height, so they look the same at every size.
+ * A DVD keep-case seen face on, like a real one: the printed cover fills almost all of it. The cover wraps round
+ * the hinge side, so no plastic shows there at all; a thin lip of black plastic shows along the top and bottom,
+ * and even less down the open side. [openLeft] is for the back, where the open side is on the left.
+ * The lips are fractions of the case's height, so they look the same at every size.
  */
 @Composable
-fun DvdCase(modifier: Modifier = Modifier, hinge: Boolean = true, content: @Composable () -> Unit) {
+fun DvdCase(modifier: Modifier = Modifier, openLeft: Boolean = false, content: @Composable () -> Unit) {
     BoxWithConstraints(modifier.clip(RoundedCornerShape(3.px)).background(CasePlastic)) {
-        val rim = maxHeight * 0.046f          // plastic above and below the cover
-        val side = maxHeight * 0.018f         // plastic along the open edge
-        val hingeW = if (hinge) maxHeight * 0.055f else side
-        // the cover, tucked inside the clear sleeve
-        Box(Modifier.fillMaxSize().padding(start = hingeW, end = side, top = rim, bottom = rim)) {
+        val top = maxHeight * 0.024f          // plastic above the cover
+        val bottom = maxHeight * 0.02f        // and below it
+        val open = maxHeight * 0.012f         // the open side: a sliver
+        Box(Modifier.fillMaxSize().padding(start = if (openLeft) open else 0.dp, end = if (openLeft) 0.dp else open,
+            top = top, bottom = bottom)) {
             content()
-            // the clear sleeve: a soft diagonal shine and a faint edge where it meets the plastic
+            // where the cover folds round the hinge: a soft shadow along that edge
+            Box(Modifier.fillMaxHeight().fillMaxWidth(0.035f).align(if (openLeft) Alignment.CenterEnd else Alignment.CenterStart)
+                .background(Brush.horizontalGradient(if (openLeft) listOf(Color.Transparent, Color.Black.alpha(0.35f))
+                    else listOf(Color.Black.alpha(0.35f), Color.Transparent))))
+            // the clear sleeve over the cover: a soft diagonal shine
             Box(Modifier.fillMaxSize().background(Brush.linearGradient(
-                0f to Color.White.alpha(0.16f), 0.28f to Color.White.alpha(0.03f), 0.5f to Color.Transparent,
-                0.8f to Color.White.alpha(0.05f), 1f to Color.Transparent)))
-            Box(Modifier.fillMaxSize().border(1.dp, Color.Black.alpha(0.55f)))
+                0f to Color.White.alpha(0.13f), 0.28f to Color.White.alpha(0.03f), 0.5f to Color.Transparent,
+                0.8f to Color.White.alpha(0.04f), 1f to Color.Transparent)))
         }
-        if (hinge) Box(Modifier.fillMaxHeight().width(hingeW).drawBehind {
-            // the hinge: a raised strip with a few grooves running down it
-            drawRect(Brush.horizontalGradient(listOf(Color(0xFF26272D), Color(0xFF0C0C0F), Color(0xFF1E1F24))))
-            val step = size.width / 4f
-            for (i in 1..3) drawLine(Color.Black.alpha(0.7f), Offset(step * i, size.height * 0.02f), Offset(step * i, size.height * 0.98f), 1f)
-        })
         // light catching the case's top and bottom lips
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.alpha(0.22f)))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.alpha(0.2f)))
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).background(Color.White.alpha(0.08f)))
     }
 }
 
-/** The narrow side of a DVD keep-case: black plastic top and bottom, the printed spine under the clear sleeve. */
+/** The hinge side of a DVD keep-case: the cover wraps round it, with the same thin plastic lips top and bottom. */
 @Composable
 fun DvdSpineCase(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     BoxWithConstraints(modifier.clip(RoundedCornerShape(2.px)).background(CasePlastic)) {
-        val rim = maxHeight * 0.046f
-        val side = (maxWidth * 0.1f).coerceAtMost(3.dp)
-        Box(Modifier.fillMaxSize().padding(start = side, end = side, top = rim, bottom = rim)) {
+        Box(Modifier.fillMaxSize().padding(top = maxHeight * 0.024f, bottom = maxHeight * 0.02f)) {
             content()
+            // the hinge is rounded, so the printed spine darkens towards both edges
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-                listOf(Color.White.alpha(0.14f), Color.Transparent, Color.White.alpha(0.06f)))))
+                0f to Color.Black.alpha(0.3f), 0.25f to Color.White.alpha(0.1f), 0.6f to Color.Transparent, 1f to Color.Black.alpha(0.3f))))
         }
     }
 }
@@ -138,12 +135,12 @@ private val coverShadow = Shadow(Color(0xD9000000), Offset(0f, 3f), 5f)
 
 /**
  * The front of a rental box: the poster (or the box colours and title when there is no art),
- * a dark fade at the bottom, little VHS/year printing at the top and the plastic-sleeve shine.
+ * a dark fade at the bottom, the studio and year printed small at the top and the plastic-sleeve shine.
  * [scale] is 1 for the 86×152 shelf box and grows with bigger boxes.
  */
 @Composable
 fun BoxFront(t: Title, scale: Float, modifier: Modifier = Modifier, dvd: Boolean = isDvd(t), inCase: Boolean = false) {
-    if (dvd && !inCase) { DvdCase(modifier) { BoxFront(t, scale * 0.92f, Modifier.fillMaxSize(), dvd = true, inCase = true) }; return }
+    if (dvd && !inCase) { DvdCase(modifier) { BoxFront(t, scale * 0.98f, Modifier.fillMaxSize(), dvd = true, inCase = true) }; return }
     val c = colorsOf(t)
     Box(modifier.background(Brush.verticalGradient(listOf(c.c1, c.c2)))) {
         Box(Modifier.fillMaxSize().drawBehind {
@@ -163,8 +160,9 @@ fun BoxFront(t: Title, scale: Float, modifier: Modifier = Modifier, dvd: Boolean
                     horizontalArrangement = Arrangement.SpaceBetween) {
                     val st = TextStyle(fontFamily = Type.Mono, fontSize = (7 * scale).fs, letterSpacing = (0.6f * scale).fs,
                         color = Color.White.alpha(0.85f), shadow = Shadow(Color.Black, Offset(0f, 1f), 3f))
-                    Text(if (dvd) "DVD" else "VHS", style = st)
-                    Text(yearText(t), style = st)
+                    Text((t.art?.studio ?: "").uppercase(), style = st, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false))
+                    Text(yearText(t), style = st, modifier = Modifier.padding(start = (4 * scale).px))
                 }
                 // no art: the title printed on the box, shrunk to fit rather than broken mid-word
                 FitText(coverText(t).uppercase(), modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.6f)
@@ -196,55 +194,24 @@ fun Modifier.sideways(): Modifier = this
     }
     .graphicsLayer { rotationZ = 90f }
 
+/**
+ * The spine of a made-up box. Like real store boxes it never says VHS or DVD: each sleeve look has its own
+ * printed spine (studio at the top, title down the middle, rating at the bottom), see Spines.kt.
+ */
 @Composable
 fun BoxSpine(t: Title, w: Dp, h: Dp, titleSize: Int = 22, modifier: Modifier = Modifier, dvd: Boolean = isDvd(t),
              style: SleeveStyle = sleeveStyle(t), inCase: Boolean = false) {
-    val c = colorsOf(t)
-    val art = t.art
     if (style.kids && !dvd) {
         Box(modifier.size(w, h).boxWear(t, WearFace.Spine, t.box == null)) {
-            KidsSpineBody(t, kidsTheme(style, c), w, mini = false, titleSize = titleSize); SpineSheen()
+            KidsSpineBody(t, kidsTheme(style, colorsOf(t)), w, mini = false, titleSize = titleSize); SpineShine()
         }
         return
     }
     if (dvd && !inCase) { DvdSpineCase(modifier.size(w, h)) { BoxSpine(t, w, h, titleSize, Modifier.fillMaxSize(), dvd = true, style = style, inCase = true) }; return }
-    Box(modifier.size(w, h).background(Brush.horizontalGradient(listOf(c.c1, c.c2))).boxWear(t, WearFace.Spine, t.box == null && !dvd)) {
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            SpineCap(dvd, if (dvd) 28.px else 40.px, big = true)
-            // the studio's logo, printed in cream like a real spine
-            if (art?.studioLogo != null) AsyncImage(model = art.studioLogo, contentDescription = art.studio,
-                colorFilter = ColorFilter.tint(Ink.CoverCream), contentScale = ContentScale.Fit,
-                modifier = Modifier.padding(top = 12.px).size(w * 0.74f, 28.px))
-            Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.px), contentAlignment = Alignment.Center) {
-                SpineTitle(t, if (dvd) 0.86f else 0.84f, titleSize, maxLines = 2)
-            }
-            // the age rating in a little box, like the real ones
-            art?.rating?.let { r ->
-                Box(Modifier.heightIn(min = if (dvd) 18.px else 26.px).widthIn(min = if (dvd) 18.px else 26.px)
-                    .border(2.px, Ink.CoverCream).padding(horizontal = 3.px), contentAlignment = Alignment.Center) {
-                    Text(r, maxLines = 1, softWrap = false, style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold,
-                        fontSize = ((if (dvd) 10 else 15) * (if (r.length > 2) 0.62f else 1f)).fs, color = Ink.CoverCream))
-                }
-            }
-            Text(yearText(t), modifier = Modifier.padding(top = 10.px), style = TextStyle(fontFamily = Type.Mono,
-                fontSize = (if (dvd) 8 else 11).fs, letterSpacing = 1f.fs, color = Ink.CoverCream))
-            Barcode(barcodeText(t), Modifier.padding(top = 12.px, bottom = 14.px).size(if (dvd) 16.px else 30.px, 64.px), vertical = true)
-        }
-        SpineSheen()
+    val look = if (style.kids) GROWN_UP_LOOKS[Math.floorMod(lookKey(t).hashCode(), GROWN_UP_LOOKS.size)] else style
+    Box(modifier.size(w, h).boxWear(t, WearFace.Spine, t.box == null && !dvd)) {
+        PrintedSpine(t, look, w, h, titleSize, Modifier.fillMaxSize())
     }
-}
-
-/** The cream "VHS" (or "DVD") cap at the top of a spine, with the gold stripe under it. */
-@Composable
-private fun SpineCap(dvd: Boolean, height: Dp, big: Boolean) {
-    Column(Modifier.fillMaxWidth().height(height).background(Ink.CoverCream),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(if (dvd) "DVD" else "VHS", style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold,
-            fontSize = (if (big) (if (dvd) 11 else 16) else 9).fs, letterSpacing = (if (big) 2f else 1f).fs, color = Color(0xFF111111)))
-        if (big && !dvd) Text("HI-FI", maxLines = 1, softWrap = false, style = TextStyle(fontFamily = Type.Mono,
-            fontSize = 7.fs, letterSpacing = 1.5f.fs, color = Color(0xFF3A3A3A)))
-    }
-    Box(Modifier.fillMaxWidth().height(if (big) 4.px else 2.px).background(Ink.Gold))
 }
 
 /**
@@ -266,13 +233,6 @@ internal fun SpineTitle(t: Title, across: Float, titleSize: Int, maxLines: Int) 
                 lineHeight = (titleSize * 1.08f).fs, letterSpacing = (titleSize * 0.04f).fs, color = Ink.CoverCream,
                 shadow = Shadow(Color(0xCC000000), Offset(0f, 2f), 3f)))
     }
-}
-
-/** Light catching the plastic sleeve: brighter on the left edge, a touch darker on the right. */
-@Composable
-private fun SpineSheen() {
-    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-        0f to Color.White.alpha(0.2f), 0.3f to Color.Transparent, 0.75f to Color.Transparent, 1f to Color.Black.alpha(0.22f))))
 }
 
 /**
@@ -342,7 +302,7 @@ fun Box3D(t: Title, angle: Float, tapeText: String, dvd: Boolean, modifier: Modi
                         ?: BoxSpine(t, d.px, h.px, titleSize = if (dvd) 14 else 22, dvd = dvd)
                     "back" -> t.box?.back?.let { AsyncImage(model = it, contentDescription = null,
                         contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize()) }
-                        ?: if (dvd) DvdCase(Modifier.fillMaxSize(), hinge = false) { BoxBack(t, tapeText, Modifier.fillMaxSize()) }
+                        ?: if (dvd) DvdCase(Modifier.fillMaxSize(), openLeft = true) { BoxBack(t, tapeText, Modifier.fillMaxSize()) }
                         else BoxBack(t, tapeText, Modifier.fillMaxSize())
                     else -> Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFF16161A), Color(0xFF0B0B0D)))))
                 }
@@ -356,42 +316,18 @@ fun Box3D(t: Title, angle: Float, tapeText: String, dvd: Boolean, modifier: Modi
 fun miniSpineWidth(t: Title) = if (isDvd(t)) 36 else 58
 const val MINI_SPINE_HEIGHT = 168
 
-/** The little upright spine used in "Similar movies" (DVDs thinner, like the real thing). */
+/** The little upright spine used in "More like this" (DVDs thinner, like the real thing): the same printed spine as the box. */
 @Composable
 fun MiniSpine(t: Title, modifier: Modifier = Modifier) {
-    val c = colorsOf(t)
     val dvd = isDvd(t)
     val style = sleeveStyle(t)
+    val w = miniSpineWidth(t).px
+    val h = MINI_SPINE_HEIGHT.px
     if (style.kids && !dvd) {
-        Box(modifier.size(miniSpineWidth(t).px, MINI_SPINE_HEIGHT.px).clip(RoundedCornerShape(2.px)).boxWear(t, WearFace.Spine)) {
-            KidsSpineBody(t, kidsTheme(style, c), miniSpineWidth(t).px, mini = true, titleSize = 16); SpineSheen()
+        Box(modifier.size(w, h).clip(RoundedCornerShape(2.px)).boxWear(t, WearFace.Spine)) {
+            KidsSpineBody(t, kidsTheme(style, colorsOf(t)), w, mini = true, titleSize = 16); SpineShine()
         }
         return
     }
-    if (dvd) {
-        DvdSpineCase(modifier.size(miniSpineWidth(t).px, MINI_SPINE_HEIGHT.px)) {
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(c.c1, c.c2)))) {
-                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    SpineCap(true, 14.px, big = false)
-                    Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 4.px), contentAlignment = Alignment.Center) {
-                        SpineTitle(t, 0.84f, titleSize = 12, maxLines = 2)
-                    }
-                    Text(yearText(t), modifier = Modifier.padding(bottom = 6.px), style = TextStyle(fontFamily = Type.Mono, fontSize = 8.fs, color = Ink.CoverCream))
-                }
-            }
-        }
-        return
-    }
-    Box(modifier.size(miniSpineWidth(t).px, MINI_SPINE_HEIGHT.px).clip(RoundedCornerShape(2.px))
-        .background(Brush.horizontalGradient(listOf(c.c1, c.c2))).boxWear(t, WearFace.Spine)) {
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            SpineCap(dvd, 16.px, big = false)
-            Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.px), contentAlignment = Alignment.Center) {
-                SpineTitle(t, 0.84f, titleSize = if (dvd) 12 else 17, maxLines = 2)
-            }
-            Text(yearText(t), style = TextStyle(fontFamily = Type.Mono, fontSize = 8.fs, color = Ink.CoverCream))
-            Barcode(barcodeText(t), Modifier.padding(top = 5.px, bottom = 7.px).size(if (dvd) 12.px else 18.px, 22.px), vertical = true)
-        }
-        SpineSheen()
-    }
+    BoxSpine(t, w, h, titleSize = if (dvd) 11 else 15, modifier = modifier.clip(RoundedCornerShape(2.px)), dvd = dvd, style = style)
 }

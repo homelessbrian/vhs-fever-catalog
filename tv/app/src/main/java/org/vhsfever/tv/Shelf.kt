@@ -340,31 +340,8 @@ fun ShelfBox(t: Title, vhsWidth: Int, h: Int, restore: Boolean, onOpen: (Title) 
 
 private fun FloatArray.scaled(s: Float) = FloatArray(size) { this[it] * s }
 
-/** The narrow side of a box on the shelf: a coloured band at the top and the title running down it. */
+/** The narrow side of a box on the shelf: the box's own printed spine (a DVD's inside its case's plastic). */
 @Composable
 fun ShelfSpine(t: Title, w: Dp, h: Dp, dvd: Boolean, scale: Float) {
-    val c = colorsOf(t)
-    // a DVD's side is the case's black plastic, with its printed spine under the clear sleeve
-    if (dvd) {
-        DvdSpineCase(Modifier.size(w, h)) {
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(c.c2, c.c1))), contentAlignment = Alignment.TopCenter) {
-                Text(coverText(t).uppercase(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = (8 * scale).px).sideways(),
-                    style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = (7 * scale).fs,
-                        color = Ink.CoverCream, shadow = Shadow(Color(0xCC000000), Offset(0f, 1f), 2f)))
-            }
-        }
-        return
-    }
-    Column(Modifier.size(w, h).background(Brush.horizontalGradient(listOf(c.c2, c.c1))).boxWear(t, WearFace.Spine, t.box == null && !dvd),
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().height((18 * scale).px).background(c.c3), contentAlignment = Alignment.Center) {
-            Text(if (dvd) "DVD" else "VHS", maxLines = 1, softWrap = false, style = TextStyle(fontFamily = Type.Mono,
-                fontSize = ((if (dvd) 5 else 7) * scale).fs, color = Color(0xFF111111)))
-        }
-        Box(Modifier.weight(1f).padding(top = (6 * scale).px), contentAlignment = Alignment.TopCenter) {
-            Text(coverText(t).uppercase(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.sideways(),
-                style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = ((if (dvd) 7 else 11) * scale).fs,
-                    letterSpacing = 0.8f.fs, color = Ink.CoverCream, shadow = Shadow(Color(0xCC000000), Offset(0f, 1f), 2f)))
-        }
-    }
+    BoxSpine(t, w, h, titleSize = Math.round((if (dvd) 9 else 12) * scale), dvd = dvd)
 }

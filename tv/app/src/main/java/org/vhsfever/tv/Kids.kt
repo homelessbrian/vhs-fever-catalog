@@ -370,7 +370,7 @@ private fun ColumnScope.KidsBackBubbles(b: BackText, th: KidsTheme) {
 
 // ------------------------------------------------------------------ the spine
 
-/** A kids' spine: the look's paper and trim, its VHS tag, the title in its lettering. [mini] for the small upright ones. */
+/** A kids' spine: the look's paper and trim, the studio at the top, the title in its lettering. [mini] for the small upright ones. */
 @Composable
 internal fun KidsSpineBody(t: Title, th: KidsTheme, w: Dp, mini: Boolean, titleSize: Int) {
     val unit = Ui.unit * androidx.compose.ui.platform.LocalDensity.current.density
@@ -378,16 +378,17 @@ internal fun KidsSpineBody(t: Title, th: KidsTheme, w: Dp, mini: Boolean, titleS
     Box(Modifier.fillMaxSize().background(th.bg)) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height((7 * m).px))
-            // the VHS tag: a sun on the sky look, a ribbon on the storybook, a rounded label otherwise
+            // the top: a sun on the sky look, the studio on a ribbon (storybook) or a rounded label otherwise.
+            // Like real boxes, the spine doesn't say VHS.
             when (th.trim) {
-                KidsTrim.Clouds -> Box(Modifier.size((30 * m).px).clip(CircleShape).background(Sunny), contentAlignment = Alignment.Center) {
-                    Text("VHS", style = th.type(th.tagFg, 10f * m))
+                KidsTrim.Clouds -> Box(Modifier.size((30 * m).px).clip(CircleShape).background(Sunny))
+                KidsTrim.Stitch -> Box(Modifier.fillMaxWidth(0.92f).height((22 * m).px).clip(RibbonShape).background(StoryGold)
+                    .padding(horizontal = (8 * m).px, vertical = (3 * m).px), contentAlignment = Alignment.Center) {
+                    KidsStudio(t, th, th.tagFg, 11f * m)
                 }
-                KidsTrim.Stitch -> Box(Modifier.fillMaxWidth(0.92f).clip(RibbonShape).background(StoryGold).padding(vertical = (3 * m).px),
-                    contentAlignment = Alignment.Center) { Text("VHS", style = th.type(th.tagFg, 13f * m, family = Type.Oswald)) }
-                else -> Box(Modifier.clip(RoundedCornerShape((5 * m).px)).background(th.tagBg)
-                    .padding(horizontal = (5 * m).px, vertical = (2 * m).px)) {
-                    Text("VHS", style = th.type(th.tagFg, (if (th.font == Type.Bangers) 17f else 13f) * m))
+                else -> Box(Modifier.fillMaxWidth(0.84f).height((24 * m).px).clip(RoundedCornerShape((5 * m).px)).background(th.tagBg)
+                    .padding(horizontal = (4 * m).px, vertical = (3 * m).px), contentAlignment = Alignment.Center) {
+                    KidsStudio(t, th, th.tagFg, 11f * m)
                 }
             }
             Spacer(Modifier.height((7 * m).px))
@@ -402,9 +403,7 @@ internal fun KidsSpineBody(t: Title, th: KidsTheme, w: Dp, mini: Boolean, titleS
                     Text(r, maxLines = 1, softWrap = false, style = th.type(th.ink, 13f * (if (r.length > 2) 0.62f else 1f)))
                 }
             }
-            Text(yearText(t), modifier = Modifier.padding(top = (8 * m).px), style = th.type(th.ink, if (mini) 8f else 11f))
-            Barcode(barcodeText(t), Modifier.padding(top = (10 * m).px, bottom = (12 * m).px).size(if (mini) 18.px else 30.px,
-                if (mini) 22.px else 60.px), vertical = true)
+            Spacer(Modifier.height((14 * m).px))
         }
         if (th.trim == KidsTrim.Stitch) Box(Modifier.fillMaxSize().drawBehind { stitch(th.trimColor, unit, 3f * m) })
         if (th.trim == KidsTrim.Confetti) Box(Modifier.fillMaxSize().drawBehind {
@@ -424,6 +423,17 @@ private fun SpineTrim(th: KidsTheme, unit: Float, m: Float, top: Boolean) {
         KidsTrim.Clouds -> Box(Modifier.fillMaxWidth().height((10 * m).px).drawBehind { clouds(unit * m, atTop = !top, r = 5f) })
         else -> Unit
     }
+}
+
+/** The studio at the top of a kids' spine: its logo in one colour, or its name in the look's lettering. */
+@Composable
+private fun KidsStudio(t: Title, th: KidsTheme, color: Color, size: Float) {
+    val logo = t.art?.studioLogo
+    if (logo != null && LocalPosterStandIn.current == null) coil.compose.AsyncImage(model = logo, contentDescription = t.art?.studio,
+        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(color), contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+        modifier = Modifier.fillMaxSize())
+    else FitText((t.art?.studio ?: "Home Video").uppercase(), th.type(color, size), Modifier.fillMaxSize(), maxLines = 2,
+        minScale = 0.4f, wordsWhole = true, textAlign = TextAlign.Center, align = Alignment.Center)
 }
 
 /** The title down a kids' spine: its TMDB logo when there is one, otherwise the name in the look's lettering. */
