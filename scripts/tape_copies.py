@@ -219,8 +219,9 @@ WORDS = [
     (r"\b(?:uk|u\.k\.|british|pal)\b", "UK"), (r"\baustralian?\b|\baus\b", "Australian"),
     (r"\bwith (?:previews|trailers)\b|\bw/ ?previews\b", "With previews"), (r"\brental\b", "Rental copy"),
 ]
-MEDIA_WORDS = [(r"betamax|\bbeta\b", "Betamax"), (r"laser ?disc", "LaserDisc"), (r"\bvhs\b", "VHS")]
-MEDIA_NAMES = {"BETAMAX": "Betamax", "LASERDISC": "LaserDisc", "VHS": "VHS"}
+MEDIA_WORDS = [(r"betamax|\bbeta\b", "Betamax"), (r"laser ?disc", "LaserDisc"), (r"\bvhs\b", "VHS"),
+               (r"\bdvd(?:rip)?\b", "DVD")]
+MEDIA_NAMES = {"BETAMAX": "Betamax", "LASERDISC": "LaserDisc", "VHS": "VHS", "DVD": "DVD"}
 PAL_SPEED = 25 / 23.976     # UK tapes run about 4% fast
 
 
@@ -353,7 +354,7 @@ def name_movie(files: list[dict[str, Any]], runtime: int | None, film_year: str 
         extra = [w for w in r["words"] if w not in tags and w != "UK"
                  and not (w in ("Widescreen", "Full screen") and pic)]
         year = r["year"]
-        if year and year == str(film_year or "") and not any(re.search(r"vhs|beta|laser", f["n"], I) for f in r["files"]):
+        if year and year == str(film_year or "") and not any(re.search(r"vhs|beta|laser|dvd", f["n"], I) for f in r["files"]):
             year = None   # that's the film's year written on the file, not the tape's
         head = " ".join(p for p in [year, ("UK " if r["pal"] else "") + r["media"] + (" (PAL)" if r["pal"] else "")] if p)
         r["label"] = " · ".join([head] + extra + tags)

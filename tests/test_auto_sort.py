@@ -81,6 +81,22 @@ class HoldNewlySure(unittest.TestCase):
         r = sort_one("1990 Michael Jordan Coca Cola Commercial.mp4", 30, prev=[])
         self.assertEqual((r["verdict"], r["confidence"]), ("good", "medium"))
 
+    def test_dvd_is_always_held_even_when_the_film_is_already_shelved(self):
+        # A DVD of a film already on the shelves is a second copy, and Brian
+        # still checks it before it goes up: no previous run, however sure,
+        # lets a DVD skip review.
+        r = sort_one("Bambi (1989 DVD).mp4", 4200, title=SURE,
+                     prev=[{"tmdb": {"confidence": "sure", "candidates": [{"tmdb_id": 1234}]}}])
+        self.assertEqual(r["verdict"], "review")
+        self.assertEqual(r["verdict_why"][0], a.HOLD_WHY)
+        self.assertEqual(r["shelf"], "dvd_release")
+
+    def test_dvd_is_held_with_no_previous_run_either(self):
+        # The hold's prev_sure=None escape hatch does not apply to DVDs.
+        r = sort_one("Bambi (1989 DVD).mp4", 4200, title=SURE)
+        self.assertEqual(r["verdict"], "review")
+        self.assertEqual(r["verdict_why"][0], a.HOLD_WHY)
+
 
 class KindAndVerdict(unittest.TestCase):
     def test_full_vhs_movie_is_good(self):
@@ -128,8 +144,25 @@ class KindAndVerdict(unittest.TestCase):
         self.assertEqual(sort_one("B (1996 VHS).mp4", 5200, probe=dict(OK, sample_max_db=[0.0, -0.0]))["verdict"],
                          "review")
 
+    def test_vob_chunk_of_a_dvd_film_is_not_a_clip(self):
+        # A DVD's .vob chunks play through as one film, so a chunk is not a
+        # piece of a split video. The kind follows the whole film's length.
+        it = interpret_filename("VIDEO_TS/VTS_01_1.VOB")
+        it["part_index"], it["part_total"] = 1, 3
+        it["split_base"] = "London in the Raw"
+        it["title"] = "London in the Raw"
+        it["media_format"] = "DVD"
+        it["flags"] = [f for f in it["flags"] if f != "dvd_video_ts_file"] + ["dvd_video_ts_chunks_grouped"]
+        src = {"source_id": "f1", "original_name": "VIDEO_TS/VTS_01_1.VOB", "archive_identifier": "london",
+               "duration_seconds": 1100, "role": "original"}
+        recd = {"recording_id": "r1", "interpretation": it, "part_count": 3, "duration_seconds": 3000,
+                "segments": [{"duration_seconds": 3000, "sources": [src]}]}
+        item = {"archive_identifier": "london", "archive_title": "London in the Raw (1964)", "collection": ["dvd"]}
+        self.assertEqual(a.detect_kind(recd, src, item, 1100)["kind"], "movie")
+
     def test_dvd_rip_and_bluray_formats(self):
         self.assertEqual(sort_one("Bedazzled_2000_English_DVDRIP_300MB.mp4", 5300)["format"], "DVD")
+        self.assertEqual(sort_one("Bedazzled_2000_English_DVDRIP_300MB.mp4", 5300)["shelf"], "dvd_release")
         r = sort_one("All.Dogs.Go.To.Heaven.1989.1080p.BluRay.x264.mp4", 5000,
                      probe=dict(OK, width=1920, height=1040))
         self.assertEqual((r["format"], r["shelf"]), ("BLU-RAY", "other_media_release"))

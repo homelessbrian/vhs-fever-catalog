@@ -4,11 +4,14 @@ name: Find VHS movies
 #   1. finds new Archive uploads (VHS Vault, plus tapes found outside it)
 #   2. picks the next pages it hasn't read yet (data/batches/ lists every page read)
 #   3. reads every page so far, keeps only recordings 40 minutes or longer that
-#      aren't split, taped off TV, tape openings or DVD/Blu-ray
+#      aren't split, taped off TV, tape openings or Blu-ray (DVDs go through the
+#      DVD run instead — dvd-movies.yml — and are folded back in below)
 #   4. matches those to TMDB and checks their sound and picture
 #   5. keeps only full-length VHS movies, cleans up the names, adds genres (IMDb's, with TMDB's as the fallback), names each
 #      tape ("1992 VHS · Full screen") and picks the copy that plays first
 #   6. publishes the one movie list to the movies-data branch, which both apps read
+#      (DVDs the DVD run matched are folded in just before naming: they wait in
+#      the review app for Brian's OK and never go on the shelves by themselves)
 # Then, when data/batches/auto.json says keep_going, it starts the next run.
 # Nothing is ever approved for you: the bot only puts a movie on the shelves when
 # it is sure, and you can always mark it bad in the review app.
@@ -46,7 +49,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Run tests
-        run: python -m unittest tests.test_vhs_movies tests.test_auto_sort tests.test_title_search tests.test_catalog_model tests.test_match_titles_tmdb tests.test_discover_more_items tests.test_unsure_kinds tests.test_tape_copies tests.test_imdb_genres tests.test_hand_added tests.test_adult tests.test_check_audio tests.test_kids_tapes tests.test_tv_episodes tests.test_tv_tapes tests.test_videotapes_client
+        run: python -m unittest tests.test_vhs_movies tests.test_auto_sort tests.test_title_search tests.test_catalog_model tests.test_match_titles_tmdb tests.test_discover_more_items tests.test_discover_dvd_items tests.test_merge_dvd_feed tests.test_unsure_kinds tests.test_tape_copies tests.test_imdb_genres tests.test_hand_added tests.test_adult tests.test_check_audio tests.test_kids_tapes tests.test_tv_episodes tests.test_tv_tapes tests.test_videotapes_client
 
       - name: What the bot found and read before
         run: |
@@ -210,6 +213,12 @@ jobs:
           python scripts/vhs_movies.py finish --model-dir model --auto-sort sorted/auto-sort.jsonl \
             --audio model/audio-checks.jsonl --output-dir site --tmdb-cache prev/bot/tmdb-movies.json --imdb-cache prev/bot/imdb-genres.json \
             --pages-read "$(python -c 'import json;print(json.load(open("model/catalog-model.summary.json"))["pages_read"])' 2>/dev/null || wc -l < all-pages.txt)"
+          # DVDs the DVD run matched (data/dvd/ on main): fold them into the
+          # movie list as titles waiting for Brian's OK. Without this the
+          # next VHS publish would drop them from the list.
+          if [ -f data/dvd/dvd-feed.json ]; then
+            python scripts/merge_dvd_feed.py --site site --model-audio model/audio-checks.jsonl --dvd-dir data/dvd
+          fi
           # Name every tape ("1992 VHS · Full screen") and pick the copy that plays first. New files get a
           # quick look for black bars first (earlier looks are reused; anything left over is done next run).
           mkdir -p prev/bot && touch prev/bot/picture-checks.jsonl

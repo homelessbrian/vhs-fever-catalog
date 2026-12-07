@@ -12,7 +12,7 @@ For each file in the catalog model it works out:
            (true / likely / false / unknown), so the TV guide never adds more;
 * verdict - good / bad / review, with a reason in the same words the review
            app uses ("Clip", "Won't play", "No audio", ...);
-* shelf  - the review app shelf (vhs_release, other_media_release, not_catalog);
+* shelf  - the review app shelf (vhs_release, dvd_release, other_media_release, not_catalog);
 * artwork - real box scans from the Archive item first, TMDB poster as backup
            (kept apart, never mixed).
 
@@ -361,6 +361,14 @@ def detect_kind(rec: dict[str, Any], src: dict[str, Any], item: dict[str, Any], 
             why.append(f"piece {tv['piece']} of {tv['pieces']} of one tape; play them in order")
         why.append("taped off TV, so ads are probably in it")
         return {"kind": kind, "builtin_commercials": commercials, "why": why}
+    if "dvd_video_ts_chunks_grouped" in (it.get("flags") or []):
+        # A DVD's .vob chunks: played in order they are the film, so a chunk
+        # is not a clip. The kind follows the whole recording's length, not
+        # the one chunk's.
+        total = rec.get("duration_seconds") or 0
+        kind = "movie" if total >= 15 * 60 else "clip"
+        why.append("one .vob chunk of a DVD film; the chunks play through as one film")
+        return {"kind": kind, "builtin_commercials": commercials, "why": why}
     airing = au_airing(raw_name) or au_airing(item.get("archive_title") or "")
     if airing:
         extra = {"air_date": airing["air_date"], "channel": airing["channel"]}
@@ -669,7 +677,9 @@ def shelf_for(fmt: dict[str, Any], kind: str) -> tuple[str | None, str]:
         if kind in {"tv_recording", "tv_episode"}:
             return "tv_recording", "recorded from TV"
         return None, "recorded from TV"
-    if fmt["format"] in {"DVD", "BLU-RAY", "LASERDISC", "VCD", "WEB"}:
+    if fmt["format"] == "DVD":
+        return "dvd_release", "DVD"
+    if fmt["format"] in {"BLU-RAY", "LASERDISC", "VCD", "WEB"}:
         return "other_media_release", fmt["format"]
     return None, "format unknown"
 
@@ -762,7 +772,8 @@ def previous_sure_map(prev_titles: list[dict[str, Any]]) -> dict[str, dict[str, 
 
 
 def hold_newly_sure(d: dict[str, Any], title: dict[str, Any] | None,
-                    prev_sure: dict[str, dict[str, Any]] | None, tid: str | None) -> dict[str, Any]:
+                    prev_sure: dict[str, dict[str, Any]] | None, tid: str | None,
+                    dvd: bool = False) -> dict[str, Any]:
     """Hold a confident match for a person's check instead of calling it good.
 
     Brian always reviews a confident match before it goes on the shelves, so
@@ -773,9 +784,16 @@ def hold_newly_sure(d: dict[str, Any], title: dict[str, Any] | None,
     be approved or denied there. Ads, trailers and tape openings are never
     held: they don't go on the movie shelves, so there is nothing to approve.
     ``prev_sure`` is None when there is no previous run to compare against,
-    and then nothing is held.
+    and then nothing is held — except a DVD, which is always held: a DVD of
+    a film already on the shelves is a second copy, and Brian still checks
+    it before it goes up.
     """
-    if d["verdict"] != "good" or prev_sure is None:
+    if d["verdict"] != "good":
+        return d
+    if dvd:
+        return {"verdict": "review", "reason": None, "confidence": "medium",
+                "why": [HOLD_WHY] + list(d["why"])}
+    if prev_sure is None:
         return d
     tm = (title or {}).get("tmdb") or {}
     top = (tm.get("candidates") or [{}])[0]
@@ -825,7 +843,8 @@ def sort_all(recs, items, art, titles, probes, prev_titles=None) -> list[dict[st
                                clues=fmt["clues"] + ["recorded from TV, no disc or tape named"])
                 d = decide(kind, src, probe, dur, src.get("original_name") or "", copy_probe,
                            identity(kind, title, rec))
-                d = hold_newly_sure(d, title, prev_sure, rec.get("title_suggestion_id"))
+                d = hold_newly_sure(d, title, prev_sure, rec.get("title_suggestion_id"),
+                                    dvd=fmt["format"] == "DVD")
                 shelf, shelf_why = shelf_for(fmt, kind["kind"])
                 out.append({
                     "file_id": fid, "recording_id": rec["recording_id"],

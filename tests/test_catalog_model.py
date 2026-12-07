@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from catalog_model import archive_file_id, build, interpret_filename  # noqa: E402
+from catalog_model import DISC_IMAGE_ONLY_REASON, archive_file_id, build, interpret_filename, summarize  # noqa: E402
 
 FIXTURE = json.loads((ROOT / "tests/fixtures/archive_real_items.json").read_text(encoding="utf-8"))
 DISNEY = "fun-and-fancy-free-1997-vhs"
@@ -52,6 +52,14 @@ class FilenameInterpretation(unittest.TestCase):
     def test_dvd_is_not_vhs(self):
         i = interpret_filename("101 Dalmatians (2015 DVD).mp4")
         self.assertEqual(i["media_format"], "DVD")
+
+    def test_dvdrip_is_a_dvd(self):
+        # The scene tags are stripped before the media is read, so the rip
+        # marker is the only format signal left.
+        i = interpret_filename("Casablanca dvdrip.mp4")
+        self.assertEqual(i["media_format"], "DVD")
+        self.assertIn("format_from_dvdrip_in_filename", i["flags"])
+        self.assertNotIn("no_media_format_in_filename", i["flags"])
 
     def test_meaningful_parentheses_kept_as_title_qualifier(self):
         i = interpret_filename("101 Dalmatians (Live Action) (1997 VHS) (Version 2).mp4")
@@ -117,6 +125,8 @@ class Categories(unittest.TestCase):
 
     def test_categories(self):
         self.assertEqual(self.rec("Peter Pan (1998 VHS).mp4")["catalog_category"], "vhs_release")
+        self.assertEqual(self.rec("101 Dalmatians (2015 DVD).mp4")["catalog_category"], "dvd_release")
+        self.assertEqual(self.rec("Casablanca (2000 Blu-ray).mp4")["catalog_category"], "other_media_release")
         self.assertEqual(self.rec("Opening to Toy Story 1996 VHS.mp4")["catalog_category"], "vhs_opening_or_previews")
         r = self.rec("Blue's Spooky Adventures (Fanmade VHS)_2.mp4")
         self.assertEqual(r["catalog_category"], "manual_review")
@@ -128,6 +138,94 @@ class Categories(unittest.TestCase):
         r = self.rec("A Bug's Life (199 VHS) (Version 2).mp4")
         self.assertEqual(r["catalog_category"], "manual_review")
         self.assertIn("release year in filename is malformed", r["category_reasons"])
+
+
+class VideoTsGrouping(unittest.TestCase):
+    def test_video_ts_chunks_group_into_one_dvd_recording(self):
+        # A DVD's VIDEO_TS folder: the film is split into .vob chunks whose
+        # names say nothing about the film. The chunks play through as one
+        # film named after the Archive page; chunk 0 (the disc menu) stays out.
+        item = {"identifier": "london-in-the-raw", "title": "London in the Raw (1964)",
+                "files": [{"name": f"VIDEO_TS/VTS_01_{n}.VOB", "source": "original", "format": "MPEG2",
+                           "md5": f"vts{n}", "length": dur}
+                          for n, dur in [(0, 25), (1, 1100), (2, 1100), (3, 800)]]}
+        m = build([item])
+        film = [r for r in m["recordings"] if r["display_name"] == "London in the Raw"]
+        self.assertEqual(len(film), 1)
+        self.assertEqual(film[0]["catalog_category"], "dvd_release")
+        self.assertEqual(film[0]["duration_seconds"], 3000)
+        self.assertEqual(film[0]["part_count"], 3)
+        self.assertEqual(film[0]["interpretation"]["media_format"], "DVD")
+        self.assertEqual(film[0]["interpretation"]["release_year"], "1964")
+        self.assertNotIn("dvd_video_ts_file", film[0]["flags"])
+        eds = editions_by(m, "London in the Raw", "DVD", "1964")
+        self.assertEqual(len(eds), 1)
+        self.assertEqual(recordings_of(m, eds[0]), film)
+
+    def test_video_ts_without_a_page_title_stays_split(self):
+        # No usable title on the page: nothing to name the film after, so the
+        # chunks stay separate (and keep-long drops them as too short).
+        item = {"identifier": "no-title", "title": "",
+                "files": [{"name": f"VIDEO_TS/VTS_01_{n}.VOB", "source": "original", "format": "MPEG2",
+                           "md5": f"nt{n}", "length": 1100} for n in (1, 2)]}
+        m = build([item])
+        self.assertEqual(len(m["recordings"]), 2)
+        self.assertTrue(all(r["catalog_category"] == "manual_review" for r in m["recordings"]))
+
+
+class DiscImageOnly(unittest.TestCase):
+    def test_iso_only_item_is_recorded_dropped_and_yields_no_recordings(self):
+        # 'the-actress-reg-4-iso': a 4.4 GB zip holding the disc image and
+        # nothing playable. The film is trapped inside the image, so the item
+        # is excluded — recorded as dropped, not silently skipped.
+        item = {"identifier": "the-actress-reg-4-iso", "title": "The Actress",
+                "files": [{"name": "The_Actress_REG4ISO.zip", "source": "original",
+                           "format": "ZIP", "size": 4462121641}]}
+        m = build([item])
+        self.assertEqual(m["recordings"], [])
+        self.assertEqual(len(m["dropped"]), 1)
+        self.assertEqual(m["dropped"][0]["archive_identifier"], "the-actress-reg-4-iso")
+        self.assertEqual(m["dropped"][0]["reason"], DISC_IMAGE_ONLY_REASON)
+        self.assertTrue(m["dropped"][0]["has_dvd_zip"])
+        self.assertFalse(m["dropped"][0]["has_iso"])
+        self.assertEqual(summarize(m)["dropped_disc_image_only"], 1)
+
+    def test_iso_only_item_with_a_short_menu_video_is_still_dropped(self):
+        # The real page also holds an 87-second 'Title Menu' video. A menu
+        # isn't the film, so the item is still dropped.
+        item = {"identifier": "the-actress-reg-4-iso", "title": "The Actress",
+                "files": [{"name": "The_Actress_REG4ISO.zip", "source": "original",
+                           "format": "ZIP", "size": 4462121641},
+                          {"name": "Title Menu.mp4", "source": "original", "format": "MPEG4",
+                           "md5": "menu", "length": 87.32},
+                          {"name": "Title Menu.ia.mp4", "source": "derivative", "format": "h.264 IA",
+                           "original": "Title Menu.mp4", "length": 87.32}]}
+        m = build([item])
+        self.assertEqual(len(m["dropped"]), 1)
+        self.assertEqual(m["dropped"][0]["reason"], DISC_IMAGE_ONLY_REASON)
+
+    def test_iso_with_a_full_length_file_is_not_dropped(self):
+        # A page holding both the disc image and a playable copy of the film
+        # is not disc-image-only: the film can play.
+        item = {"identifier": "dual-upload", "title": "Some Film (2000)",
+                "files": [{"name": "Some Film.iso", "source": "original", "format": "ISO",
+                           "size": 4000000000},
+                          {"name": "Some Film.mp4", "source": "original", "format": "MPEG4",
+                           "md5": "film", "length": 5400}]}
+        m = build([item])
+        self.assertEqual(m["dropped"], [])
+        self.assertEqual(len(m["recordings"]), 1)
+
+    def test_video_ts_item_is_not_dropped(self):
+        # A VIDEO_TS folder holds real .vob files: the film plays, so the
+        # item is not a disc-image-only drop.
+        item = {"identifier": "london-in-the-raw", "title": "London in the Raw (1964)",
+                "files": [{"name": f"VIDEO_TS/VTS_01_{n}.VOB", "source": "original", "format": "MPEG2",
+                           "md5": f"vts{n}", "length": dur}
+                          for n, dur in [(0, 25), (1, 1100), (2, 1100), (3, 800)]]}
+        m = build([item])
+        self.assertEqual(m["dropped"], [])
+        self.assertEqual(len([r for r in m["recordings"] if r["display_name"] == "London in the Raw"]), 1)
 
 
 class RealArchiveItem(unittest.TestCase):
@@ -238,7 +336,8 @@ class RealArchiveItem(unittest.TestCase):
     def test_non_vhs_items_go_to_manual_review_not_removed(self):
         cat = {r["display_name"]: r["catalog_category"] for r in self.m["recordings"]}
         self.assertEqual(cat["A Bug's Life (2000 VHS).mp4"], "vhs_release")
-        self.assertEqual(cat["101 Dalmatians (2015 DVD).mp4"], "other_media_release")
+        # A DVD is its own shelf now, not "other media": the DVD run picks it up.
+        self.assertEqual(cat["101 Dalmatians (2015 DVD).mp4"], "dvd_release")
         self.assertEqual(cat["(1954) Godzilla.mp4"], "manual_review")
         mickey = [r for r in self.m["recordings"] if r["display_name"].startswith("Mickeys")][0]
         self.assertEqual(mickey["catalog_category"], "manual_review")

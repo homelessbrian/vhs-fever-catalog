@@ -36,6 +36,35 @@ class KeepLong(unittest.TestCase):
         for cat in ("tv_recording", "vhs_opening_or_previews", "other_media_release"):
             self.assertFalse(vm.is_long_candidate(rec("a", 90, cat=cat)))
 
+    def test_dropped_disc_image_items_survive_the_trim_and_are_counted(self):
+        # keep-long rewrites the model dir and its summary: the dropped list
+        # and its count must ride along, not be silently lost.
+        import json
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            for n in vm.MODEL_FILES:
+                rows = []
+                if n == "recordings":
+                    rows = [rec("a", 75)]
+                elif n == "archive-items":
+                    rows = [{"archive_identifier": "page-a"}]
+                elif n == "dropped":
+                    rows = [{"archive_identifier": "the-actress-reg-4-iso",
+                             "reason": "disc image only — the app can't play it"}]
+                vm.write_jsonl(d / f"{n}.jsonl", rows)
+            summary = vm.keep_long(d)
+            self.assertEqual(summary["dropped_disc_image_only"], 1)
+            self.assertEqual(len(vm.read_jsonl(d / "dropped.jsonl")), 1)
+            self.assertEqual(json.loads((d / "catalog-model.summary.json").read_text())
+                             ["dropped_disc_image_only"], 1)
+
+    def test_multi_part_dvd_recording_is_kept(self):
+        # A DVD's .vob chunks are one film split by the disc, not a split tape.
+        self.assertTrue(vm.is_long_candidate(rec("a", 90, parts=4, cat="dvd_release")))
+        self.assertFalse(vm.is_long_candidate(rec("a", 90, parts=4, cat="vhs_release")))
+        self.assertFalse(vm.is_long_candidate(rec("a", 30, parts=4, cat="dvd_release")))
+
     def test_trim_keeps_matching_titles_editions_and_pages(self):
         model = {
             "recordings": [rec("a", 80, edition="e1"), rec("b", 5, edition="e1"), rec("c", 90, title="t2")],
@@ -58,9 +87,22 @@ class WhatIsKept(unittest.TestCase):
     def test_vhs_movie_is_kept(self):
         self.assertIsNone(vm.why_not_kept(row(), title()))
 
+    def test_dvd_movie_is_kept(self):
+        # A DVD goes through the same gate as a VHS tape, minus the VHS-only checks.
+        self.assertIsNone(vm.why_not_kept(row(format="DVD", name="Bambi (1989 DVD).mp4"), title()))
+        self.assertIsNone(vm.why_not_kept(row(format="DVD", name="Bambi (1989 DVD).mp4"),
+                                          title(), check_tape=True))
+        self.assertIn("40 minutes", vm.why_not_kept(row(format="DVD", duration_seconds=30 * 60), title()))
+
+    def test_dvd_vob_chunk_is_judged_by_the_whole_film(self):
+        # One .vob chunk is 18 minutes; the film it belongs to is 50. The
+        # chunk alone would fail the length check; the film passes it.
+        chunk = row(format="DVD", name="VIDEO_TS/VTS_01_1.VOB", duration_seconds=18 * 60)
+        self.assertIn("40 minutes", vm.why_not_kept(chunk, title()))
+        self.assertIsNone(vm.why_not_kept(chunk, title(), recording_seconds=50 * 60))
+
     def test_everything_else_is_left_out(self):
         self.assertIn("not a movie", vm.why_not_kept(row(kind="tv_episode"), title()))
-        self.assertIn("not VHS", vm.why_not_kept(row(format="DVD"), title()))
         self.assertIn("40 minutes", vm.why_not_kept(row(duration_seconds=30 * 60), title()))
         self.assertIn("doesn't play", vm.why_not_kept(row(verdict="bad", reason="No audio"), title()))
         self.assertIn("TV show", vm.why_not_kept(row(), title(media="tv")))
@@ -83,6 +125,8 @@ class WhatIsKept(unittest.TestCase):
                                           title(runtime=95)))
         self.assertIsNone(vm.why_not_kept(row(format="LASERDISC"), title(runtime=70)))
         self.assertIsNone(vm.why_not_kept(row(format="BETAMAX"), title(runtime=70)))
+        self.assertIsNone(vm.why_not_kept(row(format="DVD", duration_seconds=95 * 60,
+                                              name="The Caddy (1989 DVD).mp4"), title(runtime=95)))
         # but not when the length doesn't fit, the match is weak, or the name says it's an extra
         self.assertIn("not a movie", vm.why_not_kept(row(kind="kids_show", duration_seconds=45 * 60), turtles))
         self.assertIn("not a movie", vm.why_not_kept(row(kind="kids_show", duration_seconds=95 * 60),
@@ -90,7 +134,6 @@ class WhatIsKept(unittest.TestCase):
         self.assertIn("not a movie", vm.why_not_kept(row(kind="workout", duration_seconds=70 * 60), title(runtime=70)))
         self.assertIn("not a movie", vm.why_not_kept(row(kind="extra", duration_seconds=70 * 60), title(runtime=70)))
         self.assertIn("TV", vm.why_not_kept(row(name="CBeebies shows 2002.mp4"), title()))
-        self.assertIn("not VHS", vm.why_not_kept(row(format="DVD", duration_seconds=95 * 60), title(runtime=95)))
 
     def test_those_rescued_movies_always_wait_for_review(self):
         self.assertTrue(vm.bot_sure(row(kind="kids_show"), title(runtime=93)))
@@ -102,6 +145,14 @@ class WhatIsKept(unittest.TestCase):
         self.assertTrue(vm.bot_sure(row(), title(conf=None)))
         self.assertTrue(vm.bot_sure(row(format_confidence="low"), title()))
         self.assertTrue(vm.bot_sure(row(verdict="review", verdict_why=["sound is maxed out"]), title()))
+
+    def test_dvd_is_never_bot_sure(self):
+        # Even a sure DVD match waits for Brian's OK in the review app.
+        worries = vm.bot_sure(row(format="DVD"), title())
+        self.assertTrue(any("DVD" in w for w in worries))
+        worries = vm.bot_sure(row(format="DVD", format_confidence="low"), title())
+        self.assertIn("not clear it's a DVD", worries)
+        self.assertNotIn("not clear it's a VHS tape", worries)
 
     def test_held_newly_sure_row_is_not_shelved(self):
         # The hold flips a newly-sure file to verdict "review" in auto-sort,

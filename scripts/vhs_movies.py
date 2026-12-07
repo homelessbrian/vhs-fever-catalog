@@ -5,17 +5,21 @@ Two steps, run by the "Find VHS movies" workflow:
 
   keep-long   After the Archive pages are read: throws away every recording
               shorter than 40 minutes, split into pieces, taped off TV, a tape
-              opening, or a DVD/Blu-ray. Only what's left is matched on TMDB
+              opening, or a Blu-ray. Only what's left is matched on TMDB
               and checked for sound, so the bot doesn't waste time on clips.
+              DVDs are kept (a DVD's .vob chunks are one film split by the
+              disc, not a split tape), and a DVD run works the same way.
 
   finish      After the auto-sort: keeps only files it calls a movie on VHS
-              that play, adds a clean name, year and TMDB genres, and writes
-              the list both apps read (reviewer-feed.json), plus the details
-              the review app shows (auto-sort.jsonl, audio-checks.jsonl).
+              or DVD that play, adds a clean name, year and TMDB genres, and
+              writes the list both apps read (reviewer-feed.json), plus the
+              details the review app shows (auto-sort.jsonl, audio-checks.jsonl).
 
 A movie goes straight onto the shelves ("bot sure") only when TMDB found one
 clear match whose running time fits the file, the file is clearly VHS, and it
-plays with sound and picture. Everything else waits in the review app.
+plays with sound and picture. Everything else waits in the review app. A DVD
+never goes straight onto the shelves: it always waits for Brian's OK in the
+review app, even when the match is sure (see auto_sort.hold_newly_sure).
 """
 from __future__ import annotations
 
@@ -41,7 +45,7 @@ import hand_added  # noqa: E402
 
 MIN_SECONDS = 40 * 60
 DROP_CATEGORIES = {"tv_recording", "vhs_opening_or_previews", "other_media_release"}
-MODEL_FILES = ("archive-items", "recordings", "editions", "titles", "artwork")
+MODEL_FILES = ("archive-items", "recordings", "editions", "titles", "artwork", "dropped")
 
 TMDB = "https://api.themoviedb.org/3"
 IMG = "https://image.tmdb.org/t/p/"
@@ -66,9 +70,12 @@ def write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
 # --------------------------------------------------------------------------
 def is_long_candidate(rec: dict[str, Any], by_hand: bool = False) -> bool:
     """Long, whole (not split) and not a TV recording / tape opening / disc release.
-    A file listed in data/hand-added.json skips the kind-of-release check."""
+    A file listed in data/hand-added.json skips the kind-of-release check.
+    A DVD's .vob chunks are one film split by the disc authoring, not a split
+    tape, so a multi-part dvd_release recording counts when the parts add up
+    to a full film."""
     return ((rec.get("duration_seconds") or 0) >= MIN_SECONDS
-            and (rec.get("part_count") or 1) == 1
+            and ((rec.get("part_count") or 1) == 1 or rec.get("catalog_category") == "dvd_release")
             and (by_hand or rec.get("catalog_category") not in DROP_CATEGORIES))
 
 
@@ -91,7 +98,10 @@ def trim_model(model: dict[str, list[dict[str, Any]]], keep_recs: set[str]) -> d
     pages = {a for r in recs for a in r.get("archive_identifiers") or []}
     items = [i for i in model["archive-items"] if i["archive_identifier"] in pages]
     art = [a for a in model["artwork"] if a.get("recording_id") in keep_recs]
-    return {"archive-items": items, "recordings": recs, "editions": editions, "titles": titles, "artwork": art}
+    # Dropped items aren't tied to any recording: they ride along unchanged,
+    # so the reason an item was excluded stays visible after the trim.
+    return {"archive-items": items, "recordings": recs, "editions": editions, "titles": titles, "artwork": art,
+            "dropped": model.get("dropped", [])}
 
 
 def load_model(d: Path) -> dict[str, list[dict[str, Any]]]:
@@ -128,7 +138,8 @@ def keep_long(model_dir: Path, hand_path: Path | None = hand_added.DEFAULT) -> d
             keep.add(r["recording_id"])
     trimmed = trim_model(model, keep)
     summary = {"pages_read": total_pages, "recordings_read": total, "long_enough": len(keep),
-               "blocked_adult_pages": len(blocked)}
+               "blocked_adult_pages": len(blocked),
+               "dropped_disc_image_only": len(model.get("dropped", []))}
     save_model(model_dir, trimmed, summary)
     return summary
 
@@ -267,7 +278,8 @@ def is_feature_film(row: dict[str, Any], title: dict[str, Any] | None) -> bool:
 
 
 def why_not_kept(row: dict[str, Any], title: dict[str, Any] | None,
-                 page: dict[str, Any] | None = None, check_tape: bool = False, by_hand: bool = False) -> str | None:
+                 page: dict[str, Any] | None = None, check_tape: bool = False, by_hand: bool = False,
+                 recording_seconds: float | None = None) -> str | None:
     if by_hand:
         # Picked by a person (data/hand-added.json): only a file that is too short or won't play is left out.
         if (row.get("duration_seconds") or 0) < MIN_SECONDS:
@@ -286,16 +298,23 @@ def why_not_kept(row: dict[str, Any], title: dict[str, Any] | None,
         return "taped off TV or a TV episode"
     if row["kind"] != "movie" and not (film and row["kind"] in OVERRULED_KINDS):
         return "not a movie (" + row["kind"] + ")"
-    if row["format"] not in TAPE_FORMATS:
+    if row["format"] == "DVD":
+        # A DVD goes through the same gate as a VHS tape, minus the
+        # VHS-only checks: nobody needs "clearly a VHS tape" from a DVD.
+        pass
+    elif row["format"] not in TAPE_FORMATS:
         return "not VHS (" + row["format"] + ")"
-    if (row.get("duration_seconds") or 0) < MIN_SECONDS:
+    # A DVD's .vob chunks are judged by the whole film's length, not one
+    # chunk's: keep-long already checked the recording adds up to a film.
+    seconds = recording_seconds if (row["format"] == "DVD" and recording_seconds) else row.get("duration_seconds")
+    if (seconds or 0) < MIN_SECONDS:
         return "shorter than 40 minutes"
     if row["verdict"] == "bad":
         return "doesn't play (" + (row.get("reason") or "bad") + ")"
     cand, conf = best_candidate(title)
     if conf in {"sure", "likely"} and cand.get("media_type") == "tv":
         return "TMDB says it's a TV show"
-    if check_tape and not tape_sign(row, title, page):
+    if row["format"] != "DVD" and check_tape and not tape_sign(row, title, page):
         return "not VHS (nothing says it's a tape)"
     return None
 
@@ -319,7 +338,12 @@ def bot_sure(row: dict[str, Any], title: dict[str, Any] | None, is_adult: bool =
     if taped_off_tv(row.get("name") or ""):
         worries.append("file name looks taped off TV, but TMDB says it's a film")
     if row["format_confidence"] != "high":
-        worries.append("not clear it's a VHS tape")
+        worries.append("not clear it's a DVD" if row.get("format") == "DVD" else "not clear it's a VHS tape")
+    if row.get("format") == "DVD":
+        # Even a sure DVD match waits for Brian's OK in the review app; the
+        # auto-sort already holds it, and this is the backstop in case the
+        # auto-sort rows came from anywhere else.
+        worries.append("DVD: always checked by hand before it goes on the shelves")
     if row["verdict"] != "good":
         worries.append("; ".join(row.get("verdict_why") or []) or "sound or picture not checked")
     return worries
@@ -435,6 +459,7 @@ def finish(model_dir: Path, sort_path: Path, audio_path: Path, out: Path, cache_
     blocked_pages = {i["archive_identifier"] for i in model["archive-items"] if i.get("blocked")}
     pages = {i["archive_identifier"]: i for i in model["archive-items"]}
     rec_pages = {r["recording_id"]: set(r.get("archive_identifiers") or []) for r in model["recordings"]}
+    rec_dur = {r["recording_id"]: r.get("duration_seconds") for r in model["recordings"]}
     adult_recs = {rid for rid, pages in rec_pages.items() if pages & adult_pages}
     # Files a person added by hand (data/hand-added.json): kept as they are, always checked in the review app.
     hand_entries = hand_added.load(hand_path)
@@ -454,7 +479,8 @@ def finish(model_dir: Path, sort_path: Path, audio_path: Path, out: Path, cache_
         on_pages = [pages[p] for p in sorted(rec_pages.get(rid, set()) | {group[0].get("archive_identifier")})
                     if p in pages] or [None]
         on_pages.sort(key=lambda pg: tape_sign(group[0], title, pg) is None)
-        why = why_not_kept(group[0], title, on_pages[0], check_tape=True, by_hand=rid in hand_recs)
+        why = why_not_kept(group[0], title, on_pages[0], check_tape=True, by_hand=rid in hand_recs,
+                           recording_seconds=rec_dur.get(rid))
         if rec_pages.get(rid, set()) & blocked_pages:
             why = "blocked adult tape"
         if why is None:
@@ -613,6 +639,7 @@ def finish(model_dir: Path, sort_path: Path, audio_path: Path, out: Path, cache_
         "kids_shelf": dict(kids_count.most_common()),
         "genre_source": dict(genre_source.most_common()), "imdb_lookups": imdb_lookups,
         "left_out": dict(dropped.most_common()), "tmdb_detail_lookups": calls,
+        "dropped_disc_image_only": len(model.get("dropped", [])),
     }
     (out / "reviewer-feed.json").write_text(json.dumps(feed, ensure_ascii=False, separators=(",", ":")),
                                             encoding="utf-8")

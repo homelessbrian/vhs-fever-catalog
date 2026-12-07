@@ -253,11 +253,13 @@ def interpret_filename(name: str) -> dict[str, Any]:
     if " " not in text and text.count(".") >= 2:
         text = text.replace(".", " ")
         flags.append("dotted_release_name")
+    scene_dvdrip = False
     if SCENE_TAGS.search(text):
         if re.search(r"WEB[-. ]?DL|WEBRip", text, re.I):
             media_raw_hint = "WEB"
         else:
             media_raw_hint = None
+        scene_dvdrip = bool(re.search(r"DVDRip", text, re.I))
         text = SCENE_TAGS.sub("", text).strip()
         flags.append("scene_style_encoding_tags_removed")
         if media_raw_hint:
@@ -364,6 +366,12 @@ def interpret_filename(name: str) -> dict[str, Any]:
             flags.append("media_label_irregular_case")
         if media == "TAPE_UNSPECIFIED":
             flags.append("tape_format_not_stated")
+    if media is None and scene_dvdrip:
+        # "Wild Boys of the Road (1933) dvdrip.mp4": the scene tags are
+        # stripped before the media is read, so the rip marker is the only
+        # format signal left. A dvdrip is a DVD copy, not a VHS tape.
+        media, media_raw = "DVD", "dvdrip"
+        flags.append("format_from_dvdrip_in_filename")
 
     title = re.sub(r"[_]+", " ", base)
     if episode is not None:
@@ -490,6 +498,41 @@ def _is_video(f: dict[str, Any]) -> bool:
     if PurePosixPath(str(f.get("name", ""))).suffix.lower() in VIDEO_EXTS:
         return True
     return str(f.get("format") or "").casefold() in VIDEO_FORMATS
+
+
+DISC_IMAGE_ONLY_REASON = "disc image only — the app can't play it"
+# A video file shorter than this is a clip or a disc menu, not the film
+# (auto_sort treats anything under 3 minutes as a clip, not a full program).
+MIN_FILM_SECONDS = 3 * 60
+
+
+def _disc_image_only(files: list[dict[str, Any]]) -> tuple[bool, bool, bool]:
+    """(has_iso, has_dvd_zip, disc_image_only) for one Archive item's files.
+
+    The film is trapped inside the disc image when the page holds only an
+    ISO file and/or a zip holding one (same signals as
+    discover_dvd_items.dvd_signals) and no video file that could be the
+    film. Playing it would mean downloading a multi-GB zip, unpacking the
+    disc image on the TV and playing raw DVD files, which the app can't do,
+    so the item is excluded — recorded as dropped, not silently skipped. A
+    short menu video doesn't count as the film: on 'the-actress-reg-4-iso'
+    the only video is an 87-second 'Title Menu' next to a 4.4 GB ISO zip.
+    A video file with unknown length is treated as possibly the film, so the
+    item is kept rather than guessed away.
+    """
+    names = [str(f.get("name") or "").lower() for f in files if str(f.get("name") or "")]
+    has_iso = any(n.endswith(".iso") for n in names)
+    has_dvd_zip = any(n.endswith(".zip") and ("iso" in n or "dvd" in n or "video_ts" in n)
+                      for n in names)
+    if not (has_iso or has_dvd_zip):
+        return has_iso, has_dvd_zip, False
+    for f in files:
+        if not _is_video(f):
+            continue
+        dur = _num(f.get("length"))
+        if dur is None or dur >= MIN_FILM_SECONDS:
+            return has_iso, has_dvd_zip, False
+    return has_iso, has_dvd_zip, True
 
 
 def _is_image(f: dict[str, Any]) -> bool:
@@ -774,6 +817,9 @@ def build(items: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
     archive_files: list[dict[str, Any]] = []
     artwork: list[dict[str, Any]] = []
     legacy_map: list[dict[str, Any]] = []
+    # Items excluded outright, with the reason, so the exclusion is visible
+    # instead of silent (today a disc-image-only DVD page just yields nothing).
+    dropped: list[dict[str, Any]] = []
 
     # piece_key -> piece dict (one original file's bytes, plus its encodes)
     pieces: dict[str, dict[str, Any]] = {}
@@ -787,6 +833,20 @@ def build(items: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
     for item in items:
         ident = item["identifier"]
         files = [f for f in item.get("files") or [] if str(f.get("name") or "")]
+        has_iso, has_dvd_zip, disc_only = _disc_image_only(files)
+        if disc_only:
+            # The film is inside the disc image and the app can't play it.
+            # A short menu video on the page may still form a recording
+            # below; keep-long drops it as too short, so the item still
+            # yields no film — this row is the record of why.
+            dropped.append({
+                "archive_identifier": ident,
+                "archive_title": item.get("title"),
+                "reason": DISC_IMAGE_ONLY_REASON,
+                "has_iso": has_iso,
+                "has_dvd_zip": has_dvd_zip,
+                "archive_url": f"https://archive.org/details/{ident}",
+            })
         tv = tv_tapes.read_page(item)
         if tv:
             tv_by_item[ident] = tv
@@ -992,6 +1052,50 @@ def build(items: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
                 it["flags"] = [f for f in it["flags"] if f != "no_media_format_in_filename"] + [
                     "format_from_other_files_on_page"]
 
+    # A DVD's VIDEO_TS folder: the film is split into .vob chunks
+    # ("VTS_01_1.VOB" ... "VTS_01_9.VOB") whose names say nothing about the
+    # film — the Archive page title is the film's name. Group the first
+    # title set (VTS_01, the main feature on a normal disc) into one
+    # recording so the chunks play through as one film. Chunk 0 is the disc
+    # menu, not the film, so it stays out, and other title sets (extras) are
+    # left alone: they have no usable title either and are usually short
+    # enough for keep-long to drop. The grouped pieces get part numbers, so
+    # the existing multipart machinery below turns them into one recording
+    # with the summed duration; the "raw DVD folder file" flag is stripped
+    # because the recording as a whole IS the release.
+    title_by_ident = {a["archive_identifier"]: a.get("archive_title") or "" for a in archive_items}
+    vts_groups: dict[str, list[tuple[dict[str, Any], int]]] = defaultdict(list)
+    for p in pieces.values():
+        it = p["interpretation"]
+        if "dvd_video_ts_file" not in (it.get("flags") or []):
+            continue
+        first = p["original_files"][0] if p["original_files"] else p["sources"][0]
+        m = re.match(r"(?i)^VTS_01_(\d+)$", PurePosixPath(first["original_name"]).stem)
+        if not m:
+            continue
+        vts_groups[first.get("archive_identifier")].append((p, int(m.group(1))))
+    for ident, members in vts_groups.items():
+        raw_title = title_by_ident.get(ident) or ""
+        page_it = interpret_filename(raw_title + ".mp4") if raw_title else None
+        film_title = (page_it or {}).get("title") or ""
+        chunks = sorted([x for x in members if x[1] != 0], key=lambda x: x[1])
+        if not chunks or not film_title:
+            continue
+        total = len(chunks)
+        for p, n in chunks:
+            it = p["interpretation"]
+            it["part_index"], it["part_total"] = n, total
+            it["split_base"] = film_title
+            it["title"] = film_title
+            it["media_format"] = "DVD"
+            it["media_label_raw"] = it.get("media_label_raw") or "VIDEO_TS folder"
+            it["release_year"] = it.get("release_year") or page_it.get("release_year") or page_it.get("work_year")
+            it["work_year"] = it.get("work_year") or page_it.get("work_year")
+            p["also_named"] = [film_title]
+            it["flags"] = [f for f in (it.get("flags") or []) if f not in {"dvd_video_ts_file", "no_media_format_in_filename"}] + [
+                "dvd_video_ts_chunks_grouped"]
+            p["flags"] = [f for f in (p.get("flags") or []) if f != "dvd_video_ts_file"]
+
     recordings: list[dict[str, Any]] = []
     multipart: dict[tuple, list[dict[str, Any]]] = defaultdict(list)
     for p in pieces.values():
@@ -1125,6 +1229,7 @@ def build(items: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
         "titles": list(titles.values()),
         "artwork": artwork,
         "legacy_program_map": legacy_map,
+        "dropped": dropped,
     }
 
 
@@ -1157,6 +1262,8 @@ def categorize(rec: dict[str, Any]) -> tuple[str, list[str]]:
         reasons.append("no release year in filename")
     if reasons:
         return "manual_review", sorted(set(reasons))
+    if it["media_format"] == "DVD":
+        return "dvd_release", []
     if it["media_format"] == "VHS":
         return "vhs_release", []
     return "other_media_release", [f"{it['media_format']} release, not VHS"]
@@ -1208,6 +1315,8 @@ def summarize(model: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         "artwork_candidates": len(model["artwork"]),
         "confirmed_titles": 0,
         "files_deleted": 0,
+        "dropped_disc_image_only": sum(
+            1 for d in model.get("dropped", []) if d.get("reason") == DISC_IMAGE_ONLY_REASON),
     }
 
 

@@ -1,0 +1,154 @@
+name: Find DVD movies
+
+# The DVD bot. Each run:
+#   1. sweeps the Archive for DVD rips (one query per source, each with its
+#      own known list under data/dvd/known/)
+#   2. reads every DVD page found so far and keeps only recordings 40 minutes
+#      or longer (a DVD's .vob chunks are one film split by the disc, not a
+#      split tape)
+#   3. matches those to TMDB (reusing the VHS run's matches, so a DVD of a
+#      film already in the catalog is the same film, not a second listing)
+#      and checks their sound and picture
+#   4. writes the fragment under data/dvd/ (dvd-feed.json, auto-sort.jsonl,
+#      audio-checks.jsonl, titles.jsonl) and commits it to main
+#   5. starts the VHS run, which folds the fragment into the movie list
+# Nothing here goes on the shelves by itself: every DVD waits in the review
+# app for Brian's OK, even when the TMDB match is sure. DVD cover art is
+# the TMDB poster only — never videotapes.io.
+# First run: dispatch with full=true so the whole sweep is listed, not just
+# the newest pages.
+
+on:
+  workflow_dispatch:
+    inputs:
+      full:
+        description: "List every DVD source in full (first run: true)"
+        required: false
+        type: boolean
+        default: false
+      max-pages:
+        description: "Newest-first pages per source when not full"
+        required: false
+        default: "25"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: vhs-fever-movies
+  cancel-in-progress: false
+
+env:
+  RAW: https://raw.githubusercontent.com/${{ github.repository }}
+
+jobs:
+  dvd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run tests
+        run: python -m unittest tests.test_vhs_movies tests.test_auto_sort tests.test_title_search tests.test_catalog_model tests.test_match_titles_tmdb tests.test_discover_more_items tests.test_discover_dvd_items tests.test_merge_dvd_feed tests.test_unsure_kinds tests.test_tape_copies tests.test_imdb_genres tests.test_hand_added tests.test_adult tests.test_check_audio tests.test_kids_tapes tests.test_tv_episodes tests.test_tv_tapes tests.test_videotapes_client
+
+      - name: What the bot found and read before
+        run: |
+          mkdir -p prev/bot data/dvd
+          git fetch -q --depth 1 origin movies-data && git worktree add -q prev-tree FETCH_HEAD && cp -r prev-tree/bot/. prev/bot/ || true
+          for f in prev/bot/*.gz; do [ -e "$f" ] && gunzip -kf "$f"; done
+          ls -la prev/bot
+
+      - name: Restore saved Archive pages
+        uses: actions/cache/restore@v4
+        with:
+          path: work/archive-cache
+          key: archive-pages-${{ github.run_id }}
+          restore-keys: archive-pages-
+
+      - name: Find DVD rips
+        run: |
+          if [ "${{ inputs.full }}" = "true" ]; then FULL=--full; else FULL=; fi
+          python scripts/discover_dvd_items.py --output-dir data/dvd $FULL --max-pages ${{ inputs.max-pages }}
+
+      - name: Read every DVD page so far and keep recordings 40 minutes or longer
+        run: |
+          python -c 'import json;print("\n".join(json.loads(l)["identifier"] for l in open("data/dvd/dvd-items.jsonl") if l.strip()))' | sort -u > dvd-pages.txt
+          echo "$(wc -l < dvd-pages.txt) DVD pages in all"
+          python scripts/catalog_model.py --identifiers dvd-pages.txt --cache-dir work/archive-cache \
+            --max-age-days 120 --time-budget-minutes 75 --output-dir dvd-model
+          python scripts/vhs_movies.py keep-long --model-dir dvd-model
+          python -c "import json; s=json.load(open('dvd-model/catalog-model.summary.json')); print('Disc-image-only items dropped:', s['dropped_disc_image_only'], '(list: dvd-model/dropped.jsonl)')"
+      - name: Save the Archive pages
+        if: ${{ always() }}
+        uses: actions/cache/save@v4
+        with:
+          path: work/archive-cache
+          key: archive-pages-${{ github.run_id }}
+
+      - name: Match them on TMDB (suggestions only)
+        env:
+          TMDB_API_READ_ACCESS_TOKEN: ${{ secrets.TMDB_API_READ_ACCESS_TOKEN }}
+          TVDB_API_KEY: ${{ secrets.TVDB_API_KEY }}
+          TVDB_PIN: ${{ secrets.TVDB_PIN }}
+        run: |
+          touch prev/bot/titles.jsonl data/dvd/titles.jsonl
+          python scripts/match_titles_tmdb.py --model-dir dvd-model --reuse prev/bot/titles.jsonl data/dvd/titles.jsonl
+
+      - name: Check sound and picture
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          touch prev/bot/audio-checks.jsonl
+          python scripts/check_audio.py --recordings dvd-model/recordings.jsonl --previous prev/bot/audio-checks.jsonl \
+            --output dvd-audio.jsonl --workers 12
+
+      - name: Sort them and build the DVD fragment
+        run: |
+          # TMDB/IMDb details the DVD run looked up before, plus the VHS run's, so nothing is looked up twice.
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for name in ("tmdb-movies", "imdb-genres"):
+              merged = {}
+              for p in (Path("prev/bot") / f"{name}.json", Path("data/dvd") / f"{name}.json"):
+                  if p.is_file():
+                      merged.update(json.loads(p.read_text()))
+              Path(f"dvd-{name}-cache.json").write_text(json.dumps(merged, sort_keys=True))
+          PY
+          python scripts/auto_sort.py --model-dir dvd-model --audio dvd-audio.jsonl --output-dir dvd-sorted \
+            --previous-titles prev/bot/titles.jsonl
+          python scripts/vhs_movies.py finish --model-dir dvd-model --auto-sort dvd-sorted/auto-sort.jsonl \
+            --audio dvd-audio.jsonl --output-dir dvd-site --tmdb-cache dvd-tmdb-movies-cache.json \
+            --imdb-cache dvd-imdb-genres-cache.json --pages-read "$(wc -l < dvd-pages.txt)"
+
+      - name: Save the fragment and check it
+        run: |
+          cp dvd-site/reviewer-feed.json data/dvd/dvd-feed.json
+          cp dvd-site/auto-sort.jsonl data/dvd/auto-sort.jsonl
+          cp dvd-site/audio-checks.jsonl data/dvd/audio-checks.jsonl
+          cp dvd-model/titles.jsonl data/dvd/titles.jsonl
+          cp dvd-site/tmdb-movies.json data/dvd/tmdb-movies.json
+          cp dvd-site/imdb-genres.json data/dvd/imdb-genres.json
+          cp dvd-model/dropped.jsonl data/dvd/dropped.jsonl
+          python scripts/merge_dvd_feed.py --dvd-dir data/dvd --check
+          cat data/dvd/dvd-summary.json
+          python -c "import json; s=json.load(open('data/dvd/dvd-feed.json'))['summary']; print('Disc-image-only items dropped:', s['dropped_disc_image_only'])"
+
+      - name: Commit the fragment to main
+        run: |
+          git config user.name homelessbrian
+          git config user.email 38150792+homelessbrian@users.noreply.github.com
+          git add data/dvd
+          COUNT=$(python -c "import json;print(json.load(open('data/dvd/dvd-feed.json'))['summary']['vhs_movies'])" 2>/dev/null || echo '?')
+          git commit -q -m "DVD bot: matched fragment ($COUNT titles)" || echo "Nothing new to commit."
+          for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep 5; done
+
+      - name: Start the VHS run so the fragment is published
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run movies.yml --repo "${{ github.repository }}" --ref main
+          echo "Started the VHS run; it folds data/dvd/ into the movie list."
