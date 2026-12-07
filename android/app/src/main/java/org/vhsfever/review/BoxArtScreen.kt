@@ -70,7 +70,7 @@ private fun TopBar(title: String, sub: String?, onBack: () -> Unit, action: (@Co
 fun BoxArtListScreen(m: AppModel) {
     val b = m.boxArt
     LaunchedEffect(Unit) { if (!b.loaded) b.load() }
-    val list = remember(b.titles, b.picks, b.onTv, b.filter, b.search) { b.list() }
+    val list = remember(b.titles, b.picks, b.onTv, b.posterPicks, b.filter, b.search) { b.list() }
     Column(Modifier.fillMaxSize()) {
         TopBar("Box art", "Pick the box each movie shows on the TV", { m.back() }) {
             IconButton(onClick = { b.load() }) { Icon(Icons.Filled.Refresh, "Reload", tint = C.text) }
@@ -114,7 +114,11 @@ private fun ArtRow(m: AppModel, t: ArtTitle) {
                 val n = b.candidatesOf(t).size
                 Tag(if (n == 1) "1 version" else "$n versions")
                 when (b.stateOf(t)) {
-                    ArtFilter.MINE -> Tag(if (b.picks[t.key] == "none") "You: TMDB poster" else "Your pick", C.blueBg, C.blue)
+                    ArtFilter.MINE -> Tag(when {
+                        b.picks[t.key] == "none" -> "You: TMDB poster"
+                        b.posterPicks[t.key] != null -> "Your poster"
+                        else -> "Your pick"
+                    }, C.blueBg, C.blue)
                     ArtFilter.ON_TV -> Tag(b.whoChose(t) ?: "On TV", C.panel2, C.good)
                     ArtFilter.REVIEW -> Tag("Needs a look", C.warnBg, C.warn)
                     else -> {}

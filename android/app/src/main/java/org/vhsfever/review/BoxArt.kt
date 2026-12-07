@@ -475,6 +475,7 @@ class BoxArtModel(private val scope: CoroutineScope, private val token: () -> St
     fun stateOf(t: ArtTitle): ArtFilter = when {
         t.key in picks -> ArtFilter.MINE
         t.key in onTv -> ArtFilter.ON_TV
+        t.key in posterPicks -> ArtFilter.MINE
         t.candidates.isEmpty() -> ArtFilter.NONE
         else -> ArtFilter.REVIEW
     }
