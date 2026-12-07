@@ -37,7 +37,7 @@ API = "https://api.themoviedb.org/3"
 # Bumped whenever the search gets smarter. Titles that found nothing (or only
 # weak guesses) with an older version are searched again instead of being
 # copied forward; confident matches are kept.
-MATCHER_VERSION = 7
+MATCHER_VERSION = 8
 KEEP_STATUSES = {"one_likely_candidate", "one_likely_episode", "skipped_tape_opening",
                  "skipped_commercial_or_promo", "skipped_not_english", "skipped_adult"}
 # File names that are a piece of a tape, not the film itself: the Archive
@@ -321,9 +321,14 @@ def main() -> None:
 
     def smart_search(query: str, tid: str, hint_year: int | None, extra: list[tuple[str, str]] | None = None,
                      show: str | None = None) -> dict[str, Any]:
+        # Every name the tape goes by: its display names and its Archive page
+        # titles. The matcher judges the TMDB title against all of them, so a
+        # tape filed under a broadcaster's name still matches the film on its page.
+        extra_names = [n for n in names.get(tid, []) if n]
+        extra_names += [p.get("archive_title") or "" for p in pages_of.get(tid, [])]
         common = dict(vocab=vocab, ceiling=first_release.get(tid) or name_ceiling(tid, query), hint_year=hint_year,
                       minutes=typical_minutes(tid), details=details, extra=extra, show=show,
-                      kids_hint=disney_tape(tid, query))
+                      kids_hint=disney_tape(tid, query), extra_names=extra_names)
         res = title_search.search(query, find=raw_find("movie"), **common)
         if res["confidence"] in {"none", "weak"}:
             # TV specials and video collections of shows live under TV on TMDB.
@@ -371,11 +376,11 @@ def main() -> None:
             # Matches found by cutting words off the name ("Alphabet Soup With
             # Barney" -> "Alphabet Soup") are checked again against the show.
             retry = True
-        if (old and (old.get("matcher") or 1) < 7 and old.get("confidence") in {"likely", "several", "weak", "none"}):
-            # Matcher 7: every guess the bot wasn't sure about is looked at again
-            # with the newest rules (years after the name, extras and shorts
-            # ruled out, Disney tapes, more junk words dropped). Before this,
-            # guesses from older matchers were never re-checked.
+        if (old and (old.get("matcher") or 1) < 8 and old.get("confidence") in {"likely", "several", "weak", "none"}):
+            # Matcher 8: every guess the bot wasn't sure about is looked at again
+            # with the Muse-check rule (name judged against every name the tape
+            # goes by, running time a sanity check not a gate, clear leaders
+            # win their ties). Confident matches are never re-checked.
             retry = True
         if old and dash and dash.get("from") == "Archive page show" and not old.get("page_show_tried"):
             # The Archive page names a show this title was never tried

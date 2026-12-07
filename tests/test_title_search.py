@@ -351,3 +351,46 @@ class MatcherSevenTests(unittest.TestCase):
                  dict(title="Alice in Wonderland", release_date="1966-12-28", runtime=72, popularity=3, tmdb_id=3)]
         ranked = ts.rank("Alice in Wonderland", cands, ceiling=1985, hint_year=None, minutes=85, kids_hint=True)
         assert ranked[0]["tmdb_id"] == 12092 and ts.confidence(ranked) == "sure"
+
+
+class MatcherEightTests(unittest.TestCase):
+    """Matcher 8: the Muse-check rule. A name that lines up, a year within one,
+    and a feature-length file is sure — running time is a sanity check, not a gate."""
+
+    def test_likely_promoted_when_runtime_unknown(self):
+        # No runtime on file: the old code needed runtime_match for "sure" and
+        # stopped at "likely". The name, year and length are enough.
+        cands = [dict(title="The Keegans", release_date="1976-05-03", popularity=5, tmdb_id=1)]
+        ranked = ts.rank("The Keegans TV Movie", cands, ceiling=None, hint_year=1976, minutes=70)
+        assert ts.confidence(ranked, 70) == "sure"
+
+    def test_close_name_and_year_is_sure(self):
+        cands = [dict(title="Cyberscape: A Computer Animation Vision", release_date="1997-01-01",
+                      popularity=5, tmdb_id=1)]
+        ranked = ts.rank("Cyberscape - A Computer Animation Vision Videocassette", cands,
+                         ceiling=None, hint_year=1997, minutes=48)
+        assert ts.confidence(ranked, 48) == "sure"
+
+    def test_clear_leader_wins_a_several_way_tie(self):
+        cands = [dict(title="Aladdin", release_date="1992-11-25", runtime=90, popularity=13, tmdb_id=1),
+                 dict(title="Aladdin", release_date="2019-05-22", runtime=128, popularity=30, tmdb_id=2)]
+        ranked = ts.rank("Aladdin", cands, ceiling=1993, hint_year=1992, minutes=90)
+        assert ranked[0]["tmdb_id"] == 1 and ts.confidence(ranked, 90) == "sure"
+
+    def test_archive_page_title_counts_as_a_name(self):
+        # Filed as "Star Wars CBS FOX": the search name alone doesn't match the
+        # film, but the Archive page title does.
+        cands = [dict(title="Return of the Jedi", release_date="1983-05-25", popularity=20, tmdb_id=1)]
+        ranked = ts.rank("Star Wars CBS FOX", cands, ceiling=None, hint_year=1983, minutes=120,
+                         names=["Return of the Jedi"])
+        assert ts.confidence(ranked, 120) == "sure"
+
+    def test_file_far_longer_than_the_film_is_not_sure(self):
+        cands = [dict(title="Race", release_date="2013-03-01", runtime=106, popularity=5, tmdb_id=1)]
+        ranked = ts.rank("RACE", cands, ceiling=None, hint_year=2013, minutes=303)
+        assert ts.confidence(ranked, 303) != "sure"
+
+    def test_short_file_is_not_sure(self):
+        cands = [dict(title="The Keegans", release_date="1976-05-03", popularity=5, tmdb_id=1)]
+        ranked = ts.rank("The Keegans TV Movie", cands, ceiling=None, hint_year=1976, minutes=20)
+        assert ts.confidence(ranked, 20) != "sure"

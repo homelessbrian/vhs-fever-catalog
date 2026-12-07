@@ -607,13 +607,27 @@ def year_of(date: str | None) -> int | None:
 
 
 def rank(query: str, cands: list[dict[str, Any]], *, ceiling: int | None, hint_year: int | None,
-         minutes: float | None, kids_hint: bool = False) -> list[dict[str, Any]]:
-    """Score every candidate. Adds 'score', 'year_consistent', 'runtime_match' and 'why'."""
+         minutes: float | None, kids_hint: bool = False,
+         names: list[str] | None = None) -> list[dict[str, Any]]:
+    """Score every candidate. Adds 'score', 'year_consistent', 'runtime_match' and 'why'.
+
+    The candidate's title is compared against every name the tape goes by
+    (the cleaned search name plus the tape's display/file names and its Archive
+    page title), not just the search query: a tape filed as "Star Wars CBS FOX"
+    still matches "Return of the Jedi" when the page title says so.
+    """
+    compared = [query] + list(names or [])
     for c in cands:
         why = []
         names = [c.get("title") or "", c.get("original_title") or ""] + list(c.get("alt_titles") or [])
-        sim = max(name_similarity(query, n) for n in names if n) if any(names) else 0.0
+        sim = max(name_similarity(q, n) for q in compared for n in names if n) if any(names) else 0.0
         c["similarity"] = sim
+        # The TMDB title spelled out inside one of the tape's names (or the other
+        # way round): strong evidence even when the cleaned name only partly matches.
+        # Short titles ("Race") count only by similarity: they are contained everywhere.
+        c["contained"] = any(
+            len(plain(n)) >= 10 and (plain(n) in plain(q) or plain(q) in plain(n))
+            for q in compared for n in names if n)
         score = sim * 60
         why.append(f"name {round(sim * 100)}% alike")
         y = year_of(c.get("release_date"))
@@ -668,6 +682,7 @@ def rank(query: str, cands: list[dict[str, Any]], *, ceiling: int | None, hint_y
                 why.append(f"runs {rt} min, file runs {round(minutes)}")
             elif diff > 0.35:
                 score -= 12
+                c["runtime_far"] = True
                 why.append(f"runs {rt} min but the file runs {round(minutes)}")
         if rt and minutes and minutes >= 40 and rt < minutes * 0.5:
             # A feature-length tape is never a 10-30 minute short or extra.
@@ -694,7 +709,23 @@ EXTRA_WORDS = re.compile(r"\b(?:making of|behind the scenes|story behind|feature
                          r"bonus features?|deleted scenes|documentary about)\b")
 
 
-def confidence(cands: list[dict[str, Any]]) -> str:
+def _passes_muse_rule(c: dict[str, Any], minutes: float | None) -> bool:
+    """The rule Muse's confident picks followed: the name lines up (close match,
+    or the TMDB title spelled out in one of the tape's names), the year is within
+    one of the file-name year when there is one, and the file runs a feature
+    length (45-240 min). Running time is a sanity check here, not a gate: a
+    tape a bit longer than the film (trailers before it) is still the film.
+    """
+    if not (c.get("similarity", 0) >= 0.92 or c.get("contained")):
+        return False
+    if c.get("year_consistent") is False:
+        return False
+    if minutes is not None and not 45 <= minutes <= 240:
+        return False
+    return not c.get("too_short") and not c.get("runtime_far")
+
+
+def confidence(cands: list[dict[str, Any]], minutes: float | None = None) -> str:
     """sure / likely / several / weak / none, for the best candidate."""
     if not cands:
         return "none"
@@ -705,7 +736,17 @@ def confidence(cands: list[dict[str, Any]]) -> str:
     if best["similarity"] >= 0.95 and best.get("year_consistent") is not False:
         if best.get("runtime_match") and lead >= 10:
             return "sure"
+        if _passes_muse_rule(best, minutes) and (lead >= 10 or len(cands) == 1):
+            return "sure"
         if lead >= 10 or len(cands) == 1:
+            return "likely"
+        return "several"
+    if _passes_muse_rule(best, minutes):
+        # The leader passes the Muse-check rule and the runner-up doesn't:
+        # that breaks a "several candidates" tie instead of leaving it unsure.
+        if len(cands) == 1 or not _passes_muse_rule(cands[1], minutes):
+            return "sure"
+        if lead >= 10:
             return "likely"
         return "several"
     if best["similarity"] >= 0.85 and best.get("year_consistent") is not False and lead >= 10:
@@ -721,7 +762,8 @@ def search(title: str, *, find: Callable[[str, int | None], list[dict[str, Any]]
            details: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
            vocab: Counter[str] | None = None, ceiling: int | None = None, hint_year: int | None = None,
            minutes: float | None = None, kids_hint: bool = False, max_tries: int = 11,
-           extra: list[tuple[str, str]] | None = None, show: str | None = None) -> dict[str, Any]:
+           extra: list[tuple[str, str]] | None = None, show: str | None = None,
+           extra_names: list[str] | None = None) -> dict[str, Any]:
     """Try each search until a clear match turns up; return ranked candidates.
 
     ``find(query, year)`` returns raw candidate dicts (tmdb_id, title,
@@ -753,7 +795,7 @@ def search(title: str, *, find: Callable[[str, int | None], list[dict[str, Any]]
                 pool[key] = r
         if pool:
             ranked = rank(judge(q, how), list(pool.values()), ceiling=ceiling, hint_year=hint_year,
-                          minutes=minutes, kids_hint=kids_hint)
+                          minutes=minutes, kids_hint=kids_hint, names=extra_names)
             # Stop on a clear name match. A match found only after a spelling
             # fix must still look like the name as written.
             if ranked[0]["similarity"] >= 0.95 and (
@@ -766,12 +808,13 @@ def search(title: str, *, find: Callable[[str, int | None], list[dict[str, Any]]
                 "found_with": None}
     best_query = (found_with and judge(next(t["query"] for t in tried if t["how"] == found_with), found_with)
                   or full or title)
-    ranked = rank(best_query, cands, ceiling=ceiling, hint_year=hint_year, minutes=minutes, kids_hint=kids_hint)
+    ranked = rank(best_query, cands, ceiling=ceiling, hint_year=hint_year, minutes=minutes, kids_hint=kids_hint,
+                  names=extra_names)
     if details:
         for c in ranked[:4]:
             c.update({k: v for k, v in (details(c) or {}).items() if v is not None})
         ranked = rank(best_query, ranked, ceiling=ceiling, hint_year=hint_year, minutes=minutes,
-                      kids_hint=kids_hint)
+                      kids_hint=kids_hint, names=extra_names)
     if show:
         # "Alphabet Soup With Barney": a film called "Alphabet Soup" that has
         # nothing to do with Barney is a different video, however close the name.
@@ -782,6 +825,6 @@ def search(title: str, *, find: Callable[[str, int | None], list[dict[str, Any]]
                 c["not_the_show"] = True
                 c.setdefault("why", []).append(f"nothing about {show} in it")
         ranked.sort(key=lambda c: c["score"], reverse=True)
-    conf = confidence(ranked)
+    conf = confidence(ranked, minutes)
     return {"confidence": conf, "status": STATUS[conf], "candidates": ranked[:5], "tried": tried,
             "found_with": ranked[0].get("found_with")}
