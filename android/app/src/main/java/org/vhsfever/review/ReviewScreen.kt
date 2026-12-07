@@ -320,8 +320,10 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
     val sound = m.soundFor(f)
     var error by remember(f.id) { mutableStateOf<String?>(null) }
     var liveAudio by remember(f.id) { mutableStateOf<Boolean?>(null) }
-    // A still picture until Brian taps play: no autoplay, no player spinning up on every card.
-    var playing by remember(f.id) { mutableStateOf(false) }
+    // Autoplay: Brian checks the video on every card, so it starts on its own.
+    // It plays in a short strip so the card still fits on one page; tap
+    // Enlarge for the big view with the seek chips.
+    var expanded by remember(f.id) { mutableStateOf(false) }
     val player = remember(f.id) { ExoPlayer.Builder(ctx).build() }
     DisposableEffect(player) {
         val l = object : Player.Listener {
@@ -331,9 +333,8 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
         player.addListener(l)
         onDispose { player.removeListener(l); player.release() }
     }
-    LaunchedEffect(playing) {
-        if (playing) { player.setMediaItem(MediaItem.fromUri(playable.url)); player.prepare(); player.play() }
-        else player.pause()
+    LaunchedEffect(f.id) {
+        player.setMediaItem(MediaItem.fromUri(playable.url)); player.prepare(); player.play()
     }
     val bits = listOfNotNull(
         when {
@@ -346,13 +347,20 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
         if (playable.id != f.id) "MP4 copy" else null,
     )
     val badSound = sound?.verdict in SOUND_PROBLEMS || liveAudio == false
-    if (!playing) {
-        Box(Modifier.fillMaxWidth().height(96.dp).background(Color.Black)
-            .clickable { playing = true }, contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("▶", color = C.text, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                Text(listOfNotNull("Tap to play", mins(f.durationSec), bits.joinToString(" · ").ifEmpty { null })
-                    .joinToString(" · "), color = if (badSound) C.warn else C.muted, fontSize = 12.sp)
+    if (!expanded) {
+        Column {
+            Box(Modifier.fillMaxWidth().height(96.dp).background(Color.Black), contentAlignment = Alignment.Center) {
+                AndroidView(factory = { PlayerView(it).apply { this.player = player; useController = false } },
+                    update = { it.player = player }, modifier = Modifier.fillMaxSize())
+                error?.let { Text(it, color = C.warn, fontSize = 13.sp, modifier = Modifier.align(Alignment.Center).padding(16.dp)) }
+            }
+            Row(Modifier.fillMaxWidth().background(C.panel).padding(horizontal = 8.dp, vertical = 3.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(listOfNotNull(mins(f.durationSec), bits.joinToString(" · ").ifEmpty { null }).joinToString(" · "),
+                    color = if (badSound) C.warn else C.muted, fontSize = 11.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                Text("Enlarge ▸", color = C.gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { expanded = true }
+                        .background(C.panel2).padding(horizontal = 9.dp, vertical = 4.dp))
             }
         }
         return
@@ -373,6 +381,9 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
                     .background(C.panel2).padding(horizontal = 9.dp, vertical = 4.dp))
             }
             Spacer(Modifier.weight(1f))
+            Text("Smaller ▾", color = C.gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { expanded = false }
+                    .background(C.panel2).padding(horizontal = 9.dp, vertical = 4.dp))
             Text(bits.joinToString(" · "), color = if (badSound) C.warn else C.muted, fontSize = 11.sp, maxLines = 1)
         }
     }
