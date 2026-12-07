@@ -74,7 +74,7 @@ jobs:
           for i in 1 2 3; do
             gh release view tv-screens >/dev/null 2>&1 || \
               gh release create tv-screens --prerelease \
-                --title "VHS FEVER TV screen pictures" --notes "Screens rendered by the TV app build." || true
+                --title "Video Fever TV screen pictures" --notes "Screens rendered by the TV app build." || true
             gh release upload tv-screens tv/app/build/screens/*.png --clobber && exit 0
             sleep 15
           done
@@ -99,4 +99,4 @@ jobs:
           echo "${{ github.run_number }}" > version.txt
           gh release delete tv-latest --cleanup-tag -y >/dev/null 2>&1 || true
           gh release create tv-latest vhs-fever-tv.apk version.txt --prerelease --target "${{ github.sha }}" \
-            --title "VHS FEVER TV (latest test build)" --notes "$notes"
+            --title "Video Fever TV (latest test build)" --notes "$notes"

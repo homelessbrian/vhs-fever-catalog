@@ -160,7 +160,7 @@ private fun VhsHub(size: Float, turn: () -> Float, modifier: Modifier = Modifier
 }
 
 /**
- * The VHS FEVER tape: a real VHS shell (wide, black, the dust flap along the top, the label above one wide
+ * The VIDEO FEVER tape: a real VHS shell (wide, black, the dust flap along the top, the label above one wide
  * window) with both hubs turning and the tape winding from one side to the other.
  * Drawn 600 wide in the mockup and scaled to [width].
  */
@@ -179,7 +179,7 @@ private fun Cassette(width: Int, anim: InfiniteTransition, modifier: Modifier = 
         Row(Modifier.offset(d(40f), d(44f)).size(d(520f), d(84f)).background(Ink.CoverCream, RoundedCornerShape(d(4f)))
             .padding(horizontal = d(24f)), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (k < .5f) Arrangement.Center else Arrangement.SpaceBetween) {
-            Text("VHS FEVER", style = TextStyle(fontFamily = Type.Bowlby, fontSize = (if (k < .5f) 13f * k / .267f else 42f * k).fs,
+            Text("VIDEO FEVER", style = TextStyle(fontFamily = Type.Bowlby, fontSize = (if (k < .5f) 13f * k / .267f else 42f * k).fs,
                 color = Ink.Pink, shadow = Shadow(Ink.Gold, Offset(3f * k * p, 3f * k * p), 0f)))
             if (k >= .5f) Column(horizontalAlignment = Alignment.End) {
                 Text("T-120", style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = (20f * k).fs, color = Ink.Dark))
@@ -264,7 +264,7 @@ private fun BoxScope.Deck(anim: InfiniteTransition, on: () -> Boolean) {
         Box(Modifier.align(Alignment.BottomStart).size(500.px, 150.px).graphicsLayer { translationY = feedAt(t) * p }
             .background(Shell, RoundedCornerShape(topStart = 12.px, topEnd = 12.px))) {
             Box(Modifier.offset(24.px, 18.px).size(452.px, 58.px).background(Ink.CoverCream, RoundedCornerShape(5.px)), contentAlignment = Alignment.Center) {
-                Text("VHS FEVER", style = TextStyle(fontFamily = Type.Bowlby, fontSize = 32.fs, color = Ink.Pink,
+                Text("VIDEO FEVER", style = TextStyle(fontFamily = Type.Bowlby, fontSize = 32.fs, color = Ink.Pink,
                     shadow = Shadow(Ink.Gold, Offset(2f * p, 2f * p), 0f)))
             }
             Canvas(Modifier.offset(24.px, 92.px).size(452.px, 10.px)) {
@@ -284,7 +284,7 @@ private fun BoxScope.Deck(anim: InfiniteTransition, on: () -> Boolean) {
             .background(Brush.verticalGradient(listOf(Color(0xFF4A4E5A), Color(0xFF2A2D36))), RoundedCornerShape(bottomStart = 4.px, bottomEnd = 4.px)))
 
         Column(Modifier.offset(40.px, 52.px)) {
-            Text("VHS FEVER", style = TextStyle(fontFamily = Type.Bowlby, fontSize = 26.fs, color = Ink.Cream))
+            Text("VIDEO FEVER", style = TextStyle(fontFamily = Type.Bowlby, fontSize = 26.fs, color = Ink.Cream))
             Text("HQ VIDEO CASSETTE RECORDER", modifier = Modifier.padding(top = 4.px), style = TextStyle(fontFamily = Type.Oswald,
                 fontWeight = FontWeight.Medium, fontSize = 12.fs, letterSpacing = 3f.fs, color = Color(0xFF9AA0AE)))
         }
@@ -373,7 +373,7 @@ fun ShelvesLoading() {
     val p = unitPx()
     Box(Modifier.fillMaxSize().storeGlow(.3f)) {
         Mockup {
-            Text("VHS FEVER", modifier = Modifier.fillMaxWidth().offset(y = 92.px).graphicsLayer { alpha = neonAt(sign) },
+            Text("VIDEO FEVER", modifier = Modifier.fillMaxWidth().offset(y = 92.px).graphicsLayer { alpha = neonAt(sign) },
                 style = TextStyle(fontFamily = Type.Bowlby, fontSize = 104.fs, color = Color(0xFFFFD3EC), textAlign = TextAlign.Center,
                     shadow = Shadow(Ink.Pink, Offset.Zero, 36f * p)))
             Box(Modifier.align(Alignment.TopCenter).offset(y = 226.px).graphicsLayer { alpha = openAt(t) }
@@ -420,7 +420,7 @@ private val DiscRainbow = listOf(Color(0xFFB9C3D6), Color(0xFFF2A9E0), Color(0xF
     Color(0xFFC6B6FF), Color(0xFFB9C3D6), Color(0xFFA6F2D2), Color(0xFFFFC2A0), Color(0xFFB9C3D6))
 
 /**
- * A VHS FEVER disc, label side up: a cream printed label with the store's name, the clear ring and the
+ * A VIDEO FEVER disc, label side up: a cream printed label with the store's name, the clear ring and the
  * hole in the middle, and a rainbow glint at the rim. [turn] spins it (degrees); the light on it stays put.
  */
 @Composable
@@ -446,7 +446,7 @@ private fun Disc(size: Float, turn: () -> Float, modifier: Modifier = Modifier) 
             }
             if (size >= 120f) Column(Modifier.align(Alignment.Center).padding(top = (size * 0.46f).px),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("VHS FEVER", style = TextStyle(fontFamily = Type.Bowlby, fontSize = (size * 0.085f).fs, color = Ink.Pink,
+                Text("VIDEO FEVER", style = TextStyle(fontFamily = Type.Bowlby, fontSize = (size * 0.085f).fs, color = Ink.Pink,
                     shadow = Shadow(Ink.Gold, Offset(2f * p * size / 380f, 2f * p * size / 380f), 0f)))
                 Text("DVD VIDEO", style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold,
                     fontSize = (size * 0.042f).fs, color = Ink.Dark))
@@ -536,7 +536,7 @@ private fun BoxScope.Tray(anim: InfiniteTransition, on: () -> Boolean) {
             while (y < size.height) { drawRect(Color(0xFF15161C), Offset(0f, y), Size(size.width, 5f * p)); y += 14f * p }
         }
         Column(Modifier.offset(340.px, 40.px)) {
-            Text("VHS FEVER", style = TextStyle(fontFamily = Type.Bowlby, fontSize = 26.fs, color = Ink.Cream))
+            Text("VIDEO FEVER", style = TextStyle(fontFamily = Type.Bowlby, fontSize = 26.fs, color = Ink.Cream))
             Text("DVD VIDEO PLAYER", modifier = Modifier.padding(top = 4.px), style = TextStyle(fontFamily = Type.Oswald,
                 fontWeight = FontWeight.Medium, fontSize = 12.fs, letterSpacing = 3f.fs, color = Color(0xFF9AA0AE)))
         }

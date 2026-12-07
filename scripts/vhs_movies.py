@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Keeps only full-length VHS movies, and builds the one movie list.
 
-Two steps, run by the "Find VHS movies" workflow:
+Two steps, run by the "Find Video Fever movies" workflow:
 
   keep-long   After the Archive pages are read: throws away every recording
               shorter than 40 minutes, split into pieces, taped off TV, a tape

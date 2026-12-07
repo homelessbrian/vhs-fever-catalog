@@ -11,7 +11,7 @@ name: Find DVD movies
 #   2. reads this slice's DVD pages and keeps only recordings 40 minutes
 #      or longer (a DVD's .vob chunks are one film split by the disc, not a
 #      split tape)
-#   3. matches those to TMDB (reusing the VHS run's matches, so a DVD of a
+#   3. matches those to TMDB (reusing the Video Fever run's matches, so a DVD of a
 #      film already in the catalog is the same film, not a second listing)
 #      and checks the sound and picture of up to 180 files (the check is
 #      slow — about 5 files a minute — so it is capped; files it does not
@@ -20,7 +20,7 @@ name: Find DVD movies
 #   4. folds the slice into the committed fragment under data/dvd/
 #      (dvd-feed.json, auto-sort.jsonl, audio-checks.jsonl, titles.jsonl),
 #      so earlier slices are never lost, and commits it to main
-#   5. starts the VHS run, which folds the fragment into the movie list
+#   5. starts the Video Fever run, which folds the fragment into the movie list
 # Nothing here goes on the shelves by itself: every DVD waits in the review
 # app for Brian's OK, even when the TMDB match is sure. DVD cover art is
 # the TMDB poster only — never videotapes.io.
@@ -131,7 +131,7 @@ jobs:
       - name: Check sound and picture
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          # Sound checks the VHS run did, plus what earlier DVD slices did,
+          # Sound checks the Video Fever run did, plus what earlier DVD slices did,
           # so a file is never checked twice.
           touch prev/bot/audio-checks.jsonl data/dvd/audio-checks.jsonl
           cat prev/bot/audio-checks.jsonl data/dvd/audio-checks.jsonl > dvd-audio-prev.jsonl
@@ -139,14 +139,14 @@ jobs:
           # 10-second sound samples per file), so 180 files is ~15 minutes.
           # Files past the cap are listed as "sound and picture not checked
           # yet" and still wait for review; they are not shelved. Workers
-          # stay at 12 (the VHS run's value): more workers made the probe
+          # stay at 12 (the Video Fever run's value): more workers made the probe
           # time out on multi-gigabyte files instead of checking them.
           python scripts/check_audio.py --recordings dvd-model/recordings.jsonl --previous dvd-audio-prev.jsonl \
             --output dvd-audio.jsonl --workers 12 --limit 180
 
       - name: Sort them and build the DVD fragment
         run: |
-          # TMDB/IMDb details the DVD run looked up before, plus the VHS run's, so nothing is looked up twice.
+          # TMDB/IMDb details the DVD run looked up before, plus the Video Fever run's, so nothing is looked up twice.
           python - <<'PY'
           import json
           from pathlib import Path
@@ -190,9 +190,9 @@ jobs:
           git commit -q -m "DVD bot: matched fragment ($COUNT titles)" || echo "Nothing new to commit."
           for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep 5; done
 
-      - name: Start the VHS run so the fragment is published
+      - name: Start the Video Fever run so the fragment is published
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh workflow run movies.yml --repo "${{ github.repository }}" --ref main
-          echo "Started the VHS run; it folds data/dvd/ into the movie list."
+          echo "Started the Video Fever run; it folds data/dvd/ into the movie list."

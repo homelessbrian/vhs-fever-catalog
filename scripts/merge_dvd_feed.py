@@ -4,7 +4,7 @@
 The DVD run (dvd-movies.yml) matches DVDs on TMDB and writes a fragment
 under data/dvd/: dvd-feed.json (a reviewer-feed.json shaped exactly like the
 VHS one), auto-sort.jsonl, audio-checks.jsonl. This script merges that
-fragment into the site/ the VHS run just built, so the next publish carries
+fragment into the site/ the Video Fever run just built, so the next publish carries
 both. It runs in the movies.yml publish job, after `finish` and before
 `tape_copies measure` (which names every file, DVDs included).
 
@@ -285,7 +285,7 @@ def check(dvd_dir: Path) -> dict[str, Any]:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--site", type=Path, help="site/ the VHS run just built")
+    ap.add_argument("--site", type=Path, help="site/ the Video Fever run just built")
     ap.add_argument("--model-audio", type=Path, help="model/audio-checks.jsonl to keep in step")
     ap.add_argument("--dvd-dir", type=Path, required=True, help="data/dvd/ fragment from the DVD run")
     ap.add_argument("--check", action="store_true", help="verify the fragment only; write nothing")

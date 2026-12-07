@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application
-        android:label="VHS FEVER Review"
+        android:label="VIDEO FEVER Review"
         android:icon="@android:drawable/ic_media_play"
         android:theme="@style/Theme.VhsFever"
         android:largeHeap="true"

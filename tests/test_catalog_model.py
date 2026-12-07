@@ -400,7 +400,7 @@ class DownloadBudget(unittest.TestCase):
 class FetchFlags(unittest.TestCase):
     def test_fetch_workers_and_delay_are_accepted(self):
         # The DVD run downloads more pages per run, so it tunes the fetch;
-        # the defaults must stay exactly as the VHS run uses them.
+        # the defaults must stay exactly as the Video Fever run uses them.
         import tempfile
         from unittest import mock
         import catalog_model

@@ -136,14 +136,14 @@ private val NAV = listOf(
     NavItem("Settings", Section.Settings, icon { moveTo(15f, 12f); arcTo(3f, 3f, 0f, true, true, 9f, 12f); arcTo(3f, 3f, 0f, true, true, 15f, 12f); moveTo(12f, 2f); verticalLineTo(5f); moveTo(12f, 19f); verticalLineTo(22f); moveTo(2f, 12f); horizontalLineTo(5f); moveTo(19f, 12f); horizontalLineTo(22f); moveTo(5f, 5f); lineTo(7f, 7f); moveTo(17f, 17f); lineTo(19f, 19f); moveTo(19f, 5f); lineTo(17f, 7f); moveTo(7f, 17f); lineTo(5f, 19f) }),
 )
 
-/** The tilted VHS FEVER sign in the top-left corner. */
+/** The tilted VIDEO FEVER sign in the top-left corner. */
 @Composable
 fun LogoBadge(modifier: Modifier = Modifier) {
     Column(modifier.width(196.px).rotate(-3f).shadow(9.px, RoundedCornerShape(10.px))
         .background(Brush.linearGradient(listOf(Ink.BadgeTop, Ink.BadgeBottom), Offset.Zero, Offset(200f, 400f)), RoundedCornerShape(10.px))
         .border(3.px, Ink.Gold, RoundedCornerShape(10.px))
         .padding(start = 10.px, end = 10.px, top = 9.px, bottom = 10.px)) {
-        FitText("VHS FEVER", style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = 35.fs, lineHeight = 35.fs,
+        FitText("VIDEO FEVER", style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = 35.fs, lineHeight = 35.fs,
             letterSpacing = 1f.fs, color = Ink.Gold, shadow = Shadow(Ink.BadgeShadow, Offset(3f, 3f), 0f)))
         FitText("THE VIDEO RENTAL STORE", modifier = Modifier.padding(top = 3.px), style = TextStyle(fontFamily = Type.Condensed,
             fontWeight = FontWeight.Bold, fontSize = 13.fs, letterSpacing = 1.8f.fs, color = Color.White))
@@ -903,7 +903,7 @@ private fun SettingsContent(catalog: Catalog, status: String, onRefresh: () -> U
     val tapes = catalog.titles.sumOf { it.tapes.size }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Column(Modifier.fillMaxSize()) {
-        SectionHeader("Settings", "VHS FEVER TV")
+        SectionHeader("Settings", "Video Fever TV")
         Column(Modifier.padding(start = (LocalStartPad.current + 20).px).width(700.px)) {
             for ((k, v) in listOf(
                 "In the store" to "${catalog.titles.size} titles · $tapes tapes",
@@ -993,8 +993,8 @@ fun UpdateDialog(build: Int, onInstall: () -> Boolean, onLater: () -> Unit) {
         Column(Modifier.width(620.px).background(Brush.verticalGradient(listOf(Ink.NavyTop, Ink.Navy)), RoundedCornerShape(12.px))
             .border(3.px, Ink.Gold, RoundedCornerShape(12.px)).padding(32.px)) {
             Text("New version ready", style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 18.fs, color = Ink.Muted))
-            Text("VHS FEVER build $build", style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = 36.fs, color = Color.White))
-            Text(if (needsPermission) "Your TV opened its setting for installing apps. Turn it on for VHS FEVER, press Back, then press Install again."
+            Text("VIDEO FEVER build $build", style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = 36.fs, color = Color.White))
+            Text(if (needsPermission) "Your TV opened its setting for installing apps. Turn it on for VIDEO FEVER, press Back, then press Install again."
                 else "It’s downloaded. Install it now? The app will restart on the new version.",
                 modifier = Modifier.padding(top = 10.px),
                 style = TextStyle(fontFamily = Type.Barlow, fontSize = 20.fs, lineHeight = 27.fs, color = Ink.Body))

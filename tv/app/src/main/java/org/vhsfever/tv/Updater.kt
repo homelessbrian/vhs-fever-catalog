@@ -72,7 +72,7 @@ object Updater {
 
     /**
      * Opens the TV's installer for the downloaded update. The first time, Android needs permission for
-     * VHS FEVER to install apps; then this opens that setting instead and returns false.
+     * VIDEO FEVER to install apps; then this opens that setting instead and returns false.
      */
     fun install(activity: Activity, file: File): Boolean {
         if (Build.VERSION.SDK_INT >= 26 && !activity.packageManager.canRequestPackageInstalls()) {

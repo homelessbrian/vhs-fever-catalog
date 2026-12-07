@@ -1,10 +1,10 @@
-# VHS FEVER
+# Video Fever
 
 Full-length VHS movies from the Internet Archive, sorted by genre.
 
 ## How it works
 
-One bot, **Find VHS movies** (`.github/workflows/movies.yml`), does everything:
+One bot, **Find Video Fever movies** (`.github/workflows/movies.yml`), does everything:
 
 1. Finds new uploads in the VHS Vault, plus tapes found elsewhere on the Archive.
 2. Picks pages it hasn't read yet (`data/batches/` lists every page it has read).

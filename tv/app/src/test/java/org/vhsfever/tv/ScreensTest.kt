@@ -44,7 +44,7 @@ abstract class ScreensBase(private val tag: String) {
     private val genres = listOf("Animation", "Family", "Kids", "Comedy", "Adventure", "Music", "Fantasy", "Horror", "Documentary")
     protected val catalog = Catalog.build(res("feed-sample.json"), res("decisions-sample.json")).let { c ->
         Catalog(c.titles.mapIndexed { i, t ->
-            t.copy(poster = null).withArt(Art(null, null, t.overview ?: "A tape from the VHS FEVER shelves.", t.year ?: "1990",
+            t.copy(poster = null).withArt(Art(null, null, t.overview ?: "A tape from the VIDEO FEVER shelves.", t.year ?: "1990",
                 listOf(genres[i % genres.size], genres[(i + 3) % genres.size])))
         })
     }

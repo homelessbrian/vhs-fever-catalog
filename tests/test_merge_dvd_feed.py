@@ -99,7 +99,7 @@ class VerifyFragment(unittest.TestCase):
 
     def test_row_for_a_title_less_recording_passes(self):
         # finish emits rows for recordings with no title suggestion (an
-        # unnamed file), which never land in a title; the VHS run publishes
+        # unnamed file), which never land in a title; the Video Fever run publishes
         # those rows too, so the check must not refuse the fragment for them.
         rows = dvd_rows() + [{"file_id": "f-orphan", "recording_id": "r-orphan",
                               "name": "__.mp4", "format": "DVD", "verdict": "review",

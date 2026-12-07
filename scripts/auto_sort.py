@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""VHS FEVER auto-sort: a best guess for every video file, with its reasons.
+"""VIDEO FEVER auto-sort: a best guess for every video file, with its reasons.
 
 For each file in the catalog model it works out:
 

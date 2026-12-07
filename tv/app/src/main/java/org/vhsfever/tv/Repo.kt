@@ -10,7 +10,7 @@ import java.net.URL
 /**
  * Downloads the movie list and Brian's review decisions from GitHub (cached on the TV).
  *
- * The movie list is published by the "Find VHS movies" bot on the movies-data branch.
+ * The movie list is published by the "Find Video Fever movies" bot on the movies-data branch.
  */
 class Repo(private val ctx: Context) {
     private val repo = BuildConfig.REPO

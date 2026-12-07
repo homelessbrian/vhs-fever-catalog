@@ -40,7 +40,7 @@ enum class QueueMode(val label: String) {
 class AppModel(private val ctx: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val prefs = ctx.getSharedPreferences("vhsfever", Context.MODE_PRIVATE)
-    /** The one movie list, published by the "Find VHS movies" bot. */
+    /** The one movie list, published by the "Find Video Fever movies" bot. */
     private val list = "https://raw.githubusercontent.com/${BuildConfig.REPO}/movies-data"
     private val feedRaw = "$list/reviewer-feed.json"
     private val audioRaw = "$list/audio-checks.jsonl"

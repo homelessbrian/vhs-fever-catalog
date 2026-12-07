@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Find DVD rips on the Internet Archive for the VHS FEVER catalog.
+"""Find DVD rips on the Internet Archive for the VIDEO FEVER catalog.
 
 There is no single "dvd vault" collection, so the sweep runs one search per
 source and keeps a separate known-list per source, so each source's yield

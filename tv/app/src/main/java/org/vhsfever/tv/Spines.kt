@@ -305,7 +305,7 @@ private fun SpRentalStickers(k: SpineKit) = Zones(k, Modifier.background(Brush.h
             Column(Modifier.weight(0.58f).padding(bottom = k.d(6f)).widthIn(max = (k.wu * 0.78f).px).rotate(1.5f)
                 .background(Color.White).padding(k.d(2f)), horizontalAlignment = Alignment.CenterHorizontally) {
                 Barcode(barcodeText(k.t), Modifier.weight(1f).fillMaxWidth(), vertical = true, paper = Color.White)
-                Text("VHS FEVER", maxLines = 1, softWrap = false, style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold,
+                Text("VIDEO FEVER", maxLines = 1, softWrap = false, style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold,
                     fontSize = minOf(5.5f * k.s, k.wu * 0.12f).fs, color = Color(0xFFB3151A)))
             }
         }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""VHS FEVER catalog model: Archive item -> file -> recording -> edition -> title.
+"""VIDEO FEVER catalog model: Archive item -> file -> recording -> edition -> title.
 
 This replaces the "one video file = one program" model. It:
 

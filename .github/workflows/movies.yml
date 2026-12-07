@@ -1,4 +1,4 @@
-name: Find VHS movies
+name: Find Video Fever movies
 
 # The one bot. Each run:
 #   1. finds new Archive uploads (VHS Vault, plus tapes found outside it)
@@ -242,9 +242,9 @@ jobs:
           json.dump(s, open("site/summary.json", "w"), indent=2, ensure_ascii=False)
           PY
           cat > site/README.md <<'MD'
-          # VHS FEVER movie list
+          # Video Fever movie list
 
-          Made by the "Find VHS movies" bot. Full-length VHS movies only.
+          Made by the "Find Video Fever movies" bot. Full-length VHS movies only.
 
           - `reviewer-feed.json`: the movie list the review app reads (movies, their tapes and files, genres)
           - `tv-feed.json`: a smaller copy with only what the TV app needs

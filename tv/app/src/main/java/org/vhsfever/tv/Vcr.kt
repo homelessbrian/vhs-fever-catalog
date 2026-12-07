@@ -190,7 +190,7 @@ private fun Deck(s: VcrState, act: VcrActions) {
                     drawRect(Color.Black, Offset(0f, size.height - 1f), Size(size.width, 1f))
                 }
                 .padding(horizontal = 22.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px)) {
-                Text("VHS FEVER", style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = 17.fs,
+                Text("VIDEO FEVER", style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = 17.fs,
                     letterSpacing = 3f.fs, color = Color(0xFF26272C), shadow = Shadow(Color.White.alpha(0.6f), Offset(0f, 1f), 0f)))
                 Text("VIDEO CASSETTE RECORDER · 4 HEAD HI-FI STEREO", style = TextStyle(fontFamily = Type.Mono, fontSize = 10.fs,
                     letterSpacing = 2f.fs, color = Color(0xFF2E3036)))
