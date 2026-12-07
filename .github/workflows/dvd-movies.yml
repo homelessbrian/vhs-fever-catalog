@@ -1,35 +1,58 @@
 name: Find DVD movies
 
-# The DVD bot. Each run:
+# The DVD bot, in hour-long slices. Each run:
 #   1. sweeps the Archive for DVD rips (one query per source, each with its
-#      own known list under data/dvd/known/)
-#   2. reads every DVD page found so far and keeps only recordings 40 minutes
+#      own known list under data/dvd/known/). A run reads at most
+#      --max-pages pages per source: first it catches up with anything new
+#      at the top of the list, then it walks on through history from where
+#      the last run stopped (data/dvd/slice-progress.json). Only the items
+#      a run found new go on to the next steps, so a slice never
+#      re-processes pages an earlier run did.
+#   2. reads this slice's DVD pages and keeps only recordings 40 minutes
 #      or longer (a DVD's .vob chunks are one film split by the disc, not a
 #      split tape)
 #   3. matches those to TMDB (reusing the VHS run's matches, so a DVD of a
 #      film already in the catalog is the same film, not a second listing)
-#      and checks their sound and picture
-#   4. writes the fragment under data/dvd/ (dvd-feed.json, auto-sort.jsonl,
-#      audio-checks.jsonl, titles.jsonl) and commits it to main
+#      and checks the sound and picture of up to 180 files (the check is
+#      slow — about 5 files a minute — so it is capped; files it does not
+#      reach are listed as "sound and picture not checked yet" and still
+#      wait for review, never shelved)
+#   4. folds the slice into the committed fragment under data/dvd/
+#      (dvd-feed.json, auto-sort.jsonl, audio-checks.jsonl, titles.jsonl),
+#      so earlier slices are never lost, and commits it to main
 #   5. starts the VHS run, which folds the fragment into the movie list
 # Nothing here goes on the shelves by itself: every DVD waits in the review
 # app for Brian's OK, even when the TMDB match is sure. DVD cover art is
 # the TMDB poster only — never videotapes.io.
-# First run: dispatch with full=true so the whole sweep is listed, not just
-# the newest pages.
+# The whole run must fit in 60 minutes, so the slice is sized to it:
+# at most 4 pages per source per run (catch-up + walk), about 4,800 items
+# at most. A run that fails or runs out of time commits nothing, so the
+# next run retries the same slice. The first full listing (full: true)
+# lists every source end to end and does not fit in an hour; use it only
+# when the limit is raised.
+# Source sizes, Dec 2026: opensource_movies ~2.70M items (13,507 pages),
+# title_dvd ~39k, feature_films ~31k, dvdtray ~12k, dvdrip_text ~11k,
+# dvd 30. The small sources finish in tens of runs; opensource_movies is
+# the long tail (about 3,400 runs at this slice size) and mostly is not
+# DVDs at all — park it with the sources input once the good sources
+# are done, if that is what Brian wants.
 
 on:
   workflow_dispatch:
     inputs:
       full:
-        description: "List every DVD source in full (first run: true)"
+        description: "List every DVD source in full (does not fit in 60 minutes)"
         required: false
         type: boolean
         default: false
       max-pages:
-        description: "Newest-first pages per source when not full"
+        description: "Pages per source per run (catch-up and walk each get this many)"
         required: false
-        default: "25"
+        default: "2"
+      sources:
+        description: "Which DVD sources to sweep (space-separated; omit one to park it)"
+        required: false
+        default: "feature_films opensource_movies dvd dvdtray title_dvd dvdrip_text"
 
 permissions:
   contents: write
@@ -45,7 +68,7 @@ env:
 jobs:
   dvd:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -72,14 +95,18 @@ jobs:
       - name: Find DVD rips
         run: |
           if [ "${{ inputs.full }}" = "true" ]; then FULL=--full; else FULL=; fi
-          python scripts/discover_dvd_items.py --output-dir data/dvd $FULL --max-pages ${{ inputs.max-pages }}
+          python scripts/discover_dvd_items.py --output-dir data/dvd --sources ${{ inputs.sources }} $FULL --max-pages ${{ inputs.max-pages }}
 
-      - name: Read every DVD page so far and keep recordings 40 minutes or longer
+      - name: Read this slice's DVD pages and keep recordings 40 minutes or longer
         run: |
-          python -c 'import json;print("\n".join(json.loads(l)["identifier"] for l in open("data/dvd/dvd-items.jsonl") if l.strip()))' | sort -u > dvd-pages.txt
-          echo "$(wc -l < dvd-pages.txt) DVD pages in all"
+          python -c 'import json;print("\n".join(json.loads(l)["identifier"] for l in open("data/dvd/dvd-new-items.jsonl") if l.strip()))' | sort -u > dvd-pages.txt
+          echo "$(wc -l < dvd-pages.txt) new DVD pages in this slice"
+          # No download time budget here on purpose: the slice is the bound,
+          # and a budget that ran out would silently skip pages the walk
+          # has already moved past. A run that runs out of time commits
+          # nothing, so the same slice is retried next run.
           python scripts/catalog_model.py --identifiers dvd-pages.txt --cache-dir work/archive-cache \
-            --max-age-days 120 --time-budget-minutes 75 --output-dir dvd-model
+            --max-age-days 120 --fetch-workers 12 --fetch-delay 0.1 --output-dir dvd-model
           python scripts/vhs_movies.py keep-long --model-dir dvd-model
           python -c "import json; s=json.load(open('dvd-model/catalog-model.summary.json')); print('Disc-image-only items dropped:', s['dropped_disc_image_only'], '(list: dvd-model/dropped.jsonl)')"
       - name: Save the Archive pages
@@ -96,14 +123,26 @@ jobs:
           TVDB_PIN: ${{ secrets.TVDB_PIN }}
         run: |
           touch prev/bot/titles.jsonl data/dvd/titles.jsonl
-          python scripts/match_titles_tmdb.py --model-dir dvd-model --reuse prev/bot/titles.jsonl data/dvd/titles.jsonl
+          # Lookups are capped so a title-dense slice cannot eat the hour;
+          # titles past the cap wait (their pages are done, so keep the cap
+          # well above what a slice needs: about 1,500 for a full slice).
+          python scripts/match_titles_tmdb.py --model-dir dvd-model --reuse prev/bot/titles.jsonl data/dvd/titles.jsonl --max-lookups 3000
 
       - name: Check sound and picture
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          touch prev/bot/audio-checks.jsonl
-          python scripts/check_audio.py --recordings dvd-model/recordings.jsonl --previous prev/bot/audio-checks.jsonl \
-            --output dvd-audio.jsonl --workers 12
+          # Sound checks the VHS run did, plus what earlier DVD slices did,
+          # so a file is never checked twice.
+          touch prev/bot/audio-checks.jsonl data/dvd/audio-checks.jsonl
+          cat prev/bot/audio-checks.jsonl data/dvd/audio-checks.jsonl > dvd-audio-prev.jsonl
+          # Capped: the check runs about 12 files a minute (a probe plus two
+          # 10-second sound samples per file), so 180 files is ~15 minutes.
+          # Files past the cap are listed as "sound and picture not checked
+          # yet" and still wait for review; they are not shelved. Workers
+          # stay at 12 (the VHS run's value): more workers made the probe
+          # time out on multi-gigabyte files instead of checking them.
+          python scripts/check_audio.py --recordings dvd-model/recordings.jsonl --previous dvd-audio-prev.jsonl \
+            --output dvd-audio.jsonl --workers 12 --limit 180
 
       - name: Sort them and build the DVD fragment
         run: |
@@ -124,18 +163,23 @@ jobs:
             --audio dvd-audio.jsonl --output-dir dvd-site --tmdb-cache dvd-tmdb-movies-cache.json \
             --imdb-cache dvd-imdb-genres-cache.json --pages-read "$(wc -l < dvd-pages.txt)"
 
-      - name: Save the fragment and check it
+      - name: Fold the slice into the committed fragment and check it
         run: |
-          cp dvd-site/reviewer-feed.json data/dvd/dvd-feed.json
-          cp dvd-site/auto-sort.jsonl data/dvd/auto-sort.jsonl
-          cp dvd-site/audio-checks.jsonl data/dvd/audio-checks.jsonl
-          cp dvd-model/titles.jsonl data/dvd/titles.jsonl
+          # The slice is folded into data/dvd/ (earlier slices stay), not
+          # copied over it: overwriting would drop every DVD an earlier
+          # slice found from the next publish.
+          mkdir -p dvd-slice
+          cp dvd-site/reviewer-feed.json dvd-slice/dvd-feed.json
+          cp dvd-site/auto-sort.jsonl dvd-slice/auto-sort.jsonl
+          cp dvd-site/audio-checks.jsonl dvd-slice/audio-checks.jsonl
+          cp dvd-model/titles.jsonl dvd-slice/titles.jsonl
+          cp dvd-model/dropped.jsonl dvd-slice/dropped.jsonl
+          python scripts/merge_dvd_feed.py --merge-slice dvd-slice --dvd-dir data/dvd
           cp dvd-site/tmdb-movies.json data/dvd/tmdb-movies.json
           cp dvd-site/imdb-genres.json data/dvd/imdb-genres.json
-          cp dvd-model/dropped.jsonl data/dvd/dropped.jsonl
           python scripts/merge_dvd_feed.py --dvd-dir data/dvd --check
           cat data/dvd/dvd-summary.json
-          python -c "import json; s=json.load(open('data/dvd/dvd-feed.json'))['summary']; print('Disc-image-only items dropped:', s['dropped_disc_image_only'])"
+          python -c "import json; s=json.load(open('data/dvd/dvd-feed.json'))['summary']; print('DVD titles so far:', s['vhs_movies'], '| Disc-image-only items dropped:', s['dropped_disc_image_only'])"
 
       - name: Commit the fragment to main
         run: |

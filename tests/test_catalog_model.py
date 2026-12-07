@@ -397,6 +397,27 @@ class DownloadBudget(unittest.TestCase):
             self.assertEqual(len(everything), len(ids))
 
 
+class FetchFlags(unittest.TestCase):
+    def test_fetch_workers_and_delay_are_accepted(self):
+        # The DVD run downloads more pages per run, so it tunes the fetch;
+        # the defaults must stay exactly as the VHS run uses them.
+        import tempfile
+        from unittest import mock
+        import catalog_model
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fixture = Path(tmp) / "in.json"
+            fixture.write_text(json.dumps(
+                {"items": [{"identifier": "x", "title": "Big (1988)", "files": []}]}))
+            out = Path(tmp) / "out"
+            argv = ["catalog_model.py", "--archive-json", str(fixture),
+                    "--fetch-workers", "12", "--fetch-delay", "0.1",
+                    "--output-dir", str(out)]
+            with mock.patch.object(sys, "argv", argv):
+                catalog_model.main()
+            self.assertTrue((out / "catalog-model.summary.json").is_file())
+
+
 if __name__ == "__main__":
     unittest.main()
 

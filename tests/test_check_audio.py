@@ -51,6 +51,32 @@ class SoundCheck(unittest.TestCase):
         r = c.check({"file_id": "a.mpg", "url": "u", "name": "a.mpg", "duration": 600}, silent)
         self.assertEqual(r["verdict"], "silent_audio")
 
+    def test_limit_checks_the_longest_files_first(self):
+        # A short clip listed first must not eat the capped budget while a
+        # full-length film listed after it goes unchecked.
+        import sys
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "recordings.jsonl"
+            rows = [
+                {"recording_id": "r-clip", "segments": [{"sources": [
+                    {"source_id": "clip.mp4", "playback_url": "https://archive.org/download/x/clip.mp4",
+                     "original_name": "clip.mp4", "role": "archive_derivative", "duration_seconds": 12}]}]},
+                {"recording_id": "r-film", "segments": [{"sources": [
+                    {"source_id": "film.mp4", "playback_url": "https://archive.org/download/x/film.mp4",
+                     "original_name": "film.mp4", "role": "archive_derivative", "duration_seconds": 5400}]}]},
+            ]
+            p.write_text("".join(json.dumps(r) + "\n" for r in rows))
+            out = Path(d) / "audio.jsonl"
+            argv = sys.argv
+            try:
+                sys.argv = ["check_audio.py", "--recordings", str(p), "--output", str(out),
+                            "--workers", "1", "--limit", "1"]
+                c.main()
+            finally:
+                sys.argv = argv
+            got = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines() if line.strip()]
+            self.assertEqual([r["file_id"] for r in got], ["film.mp4"])
+
 
 if __name__ == "__main__":
     unittest.main()

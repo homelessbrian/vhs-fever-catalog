@@ -27,8 +27,8 @@ Rules:
   (idempotent): titles are matched by id, recordings by id, files by id.
 
 --check only verifies the fragment (no writes): every title has an id and
-a name, every file in the auto-sort rows is in the feed, no file is marked
-"ok", and no art source mentions videotapes.io. Standard library only.
+a name, no file is marked "ok", no row is verdict good, and no art source
+mentions videotapes.io. Standard library only.
 """
 from __future__ import annotations
 
@@ -77,12 +77,10 @@ def title_recs(title: dict[str, Any]) -> list[dict[str, Any]]:
 def verify_fragment(dvd_feed: dict[str, Any], dvd_rows: list[dict[str, Any]]) -> list[str]:
     """Invariants a DVD fragment must hold before it goes anywhere near the list."""
     problems = []
-    seen_files: set[str] = set()
     for t in dvd_feed.get("titles") or []:
         if not t.get("id") or not t.get("t"):
             problems.append(f"DVD title without id or name: {t.get('id')}")
         for x in feed_files(t):
-            seen_files.add(x["id"])
             if x.get("ok"):
                 problems.append(f"DVD file {x['id']} is marked bot-sure (ok); DVDs always wait for review")
         for r in title_recs(t):
@@ -90,8 +88,11 @@ def verify_fragment(dvd_feed: dict[str, Any], dvd_rows: list[dict[str, Any]]) ->
                 if "videotapes" in str(a.get("source") or "") or "videotapes" in str(a.get("url") or ""):
                     problems.append(f"DVD art from videotapes.io on recording {r.get('id')}")
     for row in dvd_rows:
-        if row.get("file_id") not in seen_files:
-            problems.append(f"auto-sort row {row.get('file_id')} has no file in the DVD feed")
+        # No blanket "every row must be in the feed" rule: finish
+        # legitimately emits rows for recordings with no title suggestion
+        # (an unnamed file, e.g. "__.mp4"), which never land in a title.
+        # Those rows are published by the VHS run too; the checks that
+        # matter here are the ones that could shelve something.
         if row.get("verdict") == "good":
             problems.append(f"auto-sort row {row.get('file_id')} is verdict good; DVDs always wait for review")
     return problems
@@ -206,6 +207,75 @@ def merge(site: Path, model_audio: Path, dvd_dir: Path) -> dict[str, Any]:
     return stats
 
 
+def merge_fragment(existing_dir: Path, slice_dir: Path) -> dict[str, Any]:
+    """Fold one slice's fragment into the committed data/dvd/.
+
+    The slice fragment is what the DVD run just built from this slice's
+    pages (same file layout as data/dvd/); the existing dir is what earlier
+    slices committed. Everything merges by id, so a slice never wipes out
+    an earlier slice's DVDs:
+    * dvd-feed.json: titles merge by title id (a DVD of a film already
+      listed becomes a second copy, same as the VHS merge).
+    * auto-sort.jsonl / audio-checks.jsonl: rows merge by file_id, the
+      committed row wins on a clash (a file is only ever in one slice).
+    * titles.jsonl: rows merge by title_suggestion_id, the slice wins
+      (a re-match is fresher than the stored guess).
+    * dropped.jsonl: rows merge by identifier.
+    The slice is verified first with the same rules as any fragment (no
+    bot-sure files, no videotapes.io art): a bad slice is refused before
+    it touches the committed data.
+    """
+    from datetime import datetime, timezone  # noqa: PLC0415 - only needed when merging
+
+    from catalog_model import DISC_IMAGE_ONLY_REASON  # noqa: PLC0415 - same
+
+    slice_feed = read_json(slice_dir / "dvd-feed.json")
+    slice_rows = read_jsonl(slice_dir / "auto-sort.jsonl")
+    problems = verify_fragment(slice_feed, slice_rows)
+    if problems:
+        raise SystemExit("DVD slice refused:\n- " + "\n- ".join(problems))
+
+    stats: dict[str, Any] = {}
+    existing_feed = (read_json(existing_dir / "dvd-feed.json")
+                     if (existing_dir / "dvd-feed.json").is_file()
+                     else {"titles": [], "summary": {}})
+    stats.update(merge_feed(existing_feed, slice_feed))
+    for name in ("auto-sort.jsonl", "audio-checks.jsonl"):
+        rows, added, skipped = merge_rows(read_jsonl(existing_dir / name),
+                                          read_jsonl(slice_dir / name), "file_id")
+        write_jsonl(existing_dir / name, rows)
+        stats[name + "_added"] = added
+        stats[name + "_skipped"] = skipped
+    have = {r["title_suggestion_id"]: r for r in read_jsonl(existing_dir / "titles.jsonl")}
+    titles_added = titles_updated = 0
+    for r in read_jsonl(slice_dir / "titles.jsonl"):
+        tid = r.get("title_suggestion_id")
+        if tid in have:
+            have[tid] = r
+            titles_updated += 1
+        else:
+            have[tid] = r
+            titles_added += 1
+    write_jsonl(existing_dir / "titles.jsonl",
+                sorted(have.values(), key=lambda r: str(r.get("title_suggestion_id"))))
+    stats["titles_added"] = titles_added
+    stats["titles_updated"] = titles_updated
+    dropped, d_added, _d_skipped = merge_rows(read_jsonl(existing_dir / "dropped.jsonl"),
+                                              read_jsonl(slice_dir / "dropped.jsonl"),
+                                              "archive_identifier")
+    write_jsonl(existing_dir / "dropped.jsonl", dropped)
+    stats["dropped_added"] = d_added
+    summary = existing_feed.setdefault("summary", {})
+    summary["vhs_movies"] = len(existing_feed["titles"])
+    summary["dvd_titles"] = sum(1 for t in existing_feed["titles"] if t.get("fmt") == "DVD")
+    summary["dropped_disc_image_only"] = sum(
+        1 for d in dropped if d.get("reason") == DISC_IMAGE_ONLY_REASON)
+    summary["generated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds") + "Z"
+    write_json(existing_dir / "dvd-feed.json", existing_feed)
+    stats["merged_titles"] = len(existing_feed["titles"])
+    return stats
+
+
 def check(dvd_dir: Path) -> dict[str, Any]:
     """Verify the fragment without writing anything."""
     dvd_feed = read_json(dvd_dir / "dvd-feed.json")
@@ -226,7 +296,15 @@ def main() -> None:
     ap.add_argument("--model-audio", type=Path, help="model/audio-checks.jsonl to keep in step")
     ap.add_argument("--dvd-dir", type=Path, required=True, help="data/dvd/ fragment from the DVD run")
     ap.add_argument("--check", action="store_true", help="verify the fragment only; write nothing")
+    ap.add_argument("--merge-slice", type=Path,
+                    help="a slice fragment (data/dvd/ layout) to fold into --dvd-dir; "
+                         "the committed data keeps every earlier slice")
     a = ap.parse_args()
+    if a.merge_slice:
+        if not a.dvd_dir:
+            ap.error("--merge-slice needs --dvd-dir")
+        print(json.dumps(merge_fragment(a.dvd_dir, a.merge_slice), indent=2))
+        return
     if a.check:
         print(json.dumps(check(a.dvd_dir), indent=2))
         return

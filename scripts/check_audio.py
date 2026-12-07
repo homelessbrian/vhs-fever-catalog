@@ -158,6 +158,11 @@ def main() -> None:
     files = [f for f in files_from_recordings(Path(args.recordings))
              if shard_of(f["recording_id"], args.shards) == args.shard]
     todo = [f for f in files if f["file_id"] not in previous]
+    # Longest files first: with a --limit cap the budget lands on the
+    # full-length films (the ones the feed keeps) instead of short clips and
+    # extras, which the feed drops anyway. Nothing is skipped, only reordered;
+    # a run without --limit checks everything either way.
+    todo.sort(key=lambda f: -(f.get("duration") or 0))
     if args.limit:
         todo = todo[: args.limit]
     kept = [previous[f["file_id"]] for f in files if f["file_id"] in previous]

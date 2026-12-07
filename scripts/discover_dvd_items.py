@@ -9,6 +9,14 @@ checked against the Archive metadata API for the signs of a real DVD rip
 (VIDEO_TS folder, .vob/.iso files, "dvdrip" in a file name, a full-length
 runtime). Nothing is downloaded and nothing is added to the catalog: the
 lists are kept on their own so a person decides when to bring a batch in.
+
+The sweep works in slices: each run reads at most --max-pages pages per
+source, first catching up with anything new at the top of the list, then
+walking on through history from where the last run stopped
+(data/dvd/slice-progress.json). Only the items a run found new are written
+to dvd-new-items.jsonl, so the model, match and sound steps that follow
+work on the slice, not the whole history. A run that fails commits nothing,
+so the next run retries the same slice.
 """
 from __future__ import annotations
 
@@ -144,6 +152,32 @@ def load_known(path: Path) -> dict[str, dict[str, Any]]:
     return known
 
 
+PROGRESS_FILE = "slice-progress.json"
+# Where the history walk has got to, per source: the next newest-first page
+# to read, and whether the walk has reached the end of the source. A run
+# never re-lists pages it has already walked, and a run that fails or runs
+# out of time commits nothing, so the next run retries the same slice.
+# Once a source is walked to the end, later runs only check the top of the
+# list for things added since (catch-up mode).
+
+
+def load_progress(path: Path) -> dict[str, dict[str, Any]]:
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001 - a damaged progress file just restarts the walk
+        return {}
+    if not isinstance(data, dict) or not isinstance(data.get("sources"), dict):
+        return {}
+    return data["sources"]
+
+
+def save_progress(path: Path, progress: dict[str, dict[str, Any]]) -> None:
+    path.write_text(json.dumps({"version": 1, "sources": progress}, indent=2, sort_keys=True) + "\n",
+                    encoding="utf-8")
+
+
 def run(a: argparse.Namespace,
         fetch_page: Callable[[str, int, int], list[dict[str, Any]]] = dni.fetch_page,
         scrape_all: Callable[[str, list[str]], list[dict[str, Any]]] = dni.scrape_all,
@@ -151,15 +185,21 @@ def run(a: argparse.Namespace,
     out = Path(a.output_dir)
     known_dir = out / "known"
     known_dir.mkdir(parents=True, exist_ok=True)
+    progress = load_progress(out / PROGRESS_FILE)
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     chosen = [s for s in SOURCES if s[0] in a.sources]
     per_source: dict[str, dict[str, Any]] = {}
     combined: dict[str, dict[str, Any]] = {}
+    new_rows: list[dict[str, Any]] = []
 
     for key, query, _desc in chosen:
         known = load_known(known_dir / f"{key}.jsonl")
         first_run = not known
+        state = progress.get(key) or {}
+        next_page = int(state.get("next_page", 1) or 1)
+        done = bool(state.get("done", False))
         added, pages, stopped = 0, 0, "page limit reached"
+        added_idents: list[str] = []
 
         def take(docs: list[dict[str, Any]]) -> int:
             fresh = 0
@@ -174,6 +214,7 @@ def run(a: argparse.Namespace,
                     "size_bytes": d.get("item_size"), "files": d.get("num_files"),
                     "url": f"https://archive.org/details/{ident}", **dvd_first_guess(d),
                 }
+                added_idents.append(ident)
             return fresh
 
         if a.full:
@@ -181,19 +222,55 @@ def run(a: argparse.Namespace,
             added += take(docs)
             pages += 1
             stopped = "listed the whole source"
+            # A full listing covers the source end to end: the walk is done.
+            done = True
+            next_page = 1
         else:
+            # 1. Catch up with anything new at the top (newest first), so
+            #    fresh arrivals are never left waiting behind the walk.
+            # 2. Walk on through history from where the last run stopped.
+            # Each has its own page budget, so the catch-up check never eats
+            # the walk's slice.
+            catchup_pages = 0
+            catchup_stopped = "page limit reached"
             for page in range(1, a.max_pages + 1):
                 docs = fetch_page(query, page, a.rows)
+                catchup_pages += 1
                 pages += 1
                 if not docs:
-                    stopped = "no more results"
+                    catchup_stopped = "no more results"
                     break
                 fresh = take(docs)
                 added += fresh
                 if fresh == 0 and not first_run:
-                    stopped = "caught up with items seen before"
+                    catchup_stopped = "caught up with items seen before"
                     break
                 time.sleep(a.delay)
+            if catchup_pages:
+                # The walk resumes below the newest pages just read.
+                next_page = max(next_page, catchup_pages + 1)
+            walk_pages = 0
+            if not done:
+                page = next_page
+                while walk_pages < a.max_pages:
+                    docs = fetch_page(query, page, a.rows)
+                    walk_pages += 1
+                    pages += 1
+                    if not docs:
+                        stopped = "source fully listed"
+                        done = True
+                        next_page = 1
+                        break
+                    fresh = take(docs)
+                    added += fresh
+                    time.sleep(a.delay)
+                    page += 1
+                if not done:
+                    next_page = page
+                    stopped = "page limit reached"
+            else:
+                stopped = catchup_stopped
+        progress[key] = {"next_page": next_page, "done": done}
 
         rows = sorted(known.values(), key=lambda r: str(r.get("added_to_archive") or ""), reverse=True)
         with (known_dir / f"{key}.jsonl").open("w", encoding="utf-8") as fh:
@@ -223,6 +300,7 @@ def run(a: argparse.Namespace,
         per_source[key] = {
             "query": query, "pages_read": pages, "stopped_because": stopped,
             "new_this_run": added, "items_known": len(rows),
+            "next_page": next_page, "walk_done": done,
             "dvd_format_guesses": len(waiting),
             "waiting_by_format_guess": dict(Counter(r["format_guess"] for r in rows).most_common()),
             "waiting_by_kind_guess": dict(Counter(r["kind_guess"] for r in rows).most_common()),
@@ -230,11 +308,19 @@ def run(a: argparse.Namespace,
             "sample_looks_like_dvd": sum(1 for s in sampled if s.get("looks_like_dvd")),
             "sample": sampled,
         }
+        new_rows.extend(known[i] for i in added_idents if i in known)
 
     combined_rows = sorted(combined.values(), key=lambda r: str(r.get("added_to_archive") or ""), reverse=True)
     with (out / "dvd-items.jsonl").open("w", encoding="utf-8") as fh:
         for r in combined_rows:
             fh.write(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n")
+    # Only what this run found: the model, match and sound steps work from
+    # this file, so a slice never re-processes pages an earlier run did.
+    new_sorted = sorted(new_rows, key=lambda r: str(r.get("added_to_archive") or ""), reverse=True)
+    with (out / "dvd-new-items.jsonl").open("w", encoding="utf-8") as fh:
+        for r in new_sorted:
+            fh.write(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n")
+    save_progress(out / PROGRESS_FILE, progress)
     summary = {
         "checked_at": now, "sources": per_source,
         "total_items_known": len(combined_rows),

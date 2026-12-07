@@ -167,9 +167,85 @@ class RunTest(unittest.TestCase):
         self.assertEqual(summary["total_new_this_run"], 0)
         self.assertEqual(summary["sources"]["feature_films"]["stopped_because"],
                          "caught up with items seen before")
-        # One page per source, then stop: no page 2 fetched.
+        # One catch-up page per source, then stop: the walk already finished
+        # these one-page sources on the first run, so there is nothing to walk.
+        self.assertTrue(summary["sources"]["feature_films"]["walk_done"])
         self.assertEqual(calls, [("collection:feature_films AND mediatype:movies", 1),
                                  ("collection:dvd AND mediatype:movies", 1)])
+
+    def test_walk_advances_one_slice_per_run(self):
+        # Six pages of fresh items; two pages per run (catch-up + walk each
+        # have their own budget, so the catch-up check never eats the walk).
+        pages = {
+            "collection:feature_films AND mediatype:movies": [
+                [doc("f1", "Big (1988) DVDRip", "2021-01-06T00:00:00Z")],
+                [doc("f2", "Willow (1988) DVD", "2021-01-05T00:00:00Z")],
+                [doc("f3", "Alien (1979) DVD", "2021-01-04T00:00:00Z")],
+                [doc("f4", "Jaws (1975) DVD", "2021-01-03T00:00:00Z")],
+                [doc("f5", "Rocky (1976) DVD", "2021-01-02T00:00:00Z")],
+                [doc("f6", "Grease (1978) DVD", "2021-01-01T00:00:00Z")],
+            ],
+        }
+
+        def fetch(query, page, rows):
+            rows_ = pages.get(query, [])
+            return list(rows_[page - 1]) if 0 < page <= len(rows_) else []
+
+        args = self.args(sources=["feature_films"], max_pages=2, sample=0)
+        s1 = dd.run(args, fetch, lambda q, f: [], self.fake_meta)
+        self.assertEqual(s1["total_new_this_run"], 4)
+        self.assertEqual(s1["sources"]["feature_films"]["next_page"], 5)
+        new1 = [json.loads(x)["identifier"]
+                for x in (self.tmp / "out" / "dvd-new-items.jsonl").read_text().splitlines()]
+        self.assertEqual(sorted(new1), ["f1", "f2", "f3", "f4"])
+        s2 = dd.run(args, fetch, lambda q, f: [], self.fake_meta)
+        self.assertEqual(s2["total_new_this_run"], 2)
+        self.assertEqual(s2["sources"]["feature_films"]["next_page"], 7)
+        new2 = [json.loads(x)["identifier"]
+                for x in (self.tmp / "out" / "dvd-new-items.jsonl").read_text().splitlines()]
+        self.assertEqual(sorted(new2), ["f5", "f6"])
+        # Third run: nothing left; the source is marked done.
+        s3 = dd.run(args, fetch, lambda q, f: [], self.fake_meta)
+        self.assertEqual(s3["total_new_this_run"], 0)
+        self.assertTrue(s3["sources"]["feature_films"]["walk_done"])
+        progress = json.loads((self.tmp / "out" / "slice-progress.json").read_text())
+        self.assertEqual(progress["sources"]["feature_films"], {"next_page": 1, "done": True})
+
+    def test_catch_up_finds_new_arrivals_while_walking(self):
+        # A brand-new item lands on page 1 between runs; catch-up finds it
+        # and the walk still moves on.
+        pages = {
+            "collection:feature_films AND mediatype:movies": [
+                [doc("f0", "New (2024) DVD", "2024-01-01T00:00:00Z"),
+                 doc("f1", "Big (1988) DVDRip", "2021-01-01T00:00:00Z")],
+                [doc("f2", "Willow (1988) DVD", "2021-01-02T00:00:00Z")],
+                [doc("f3", "Alien (1979) DVD", "2021-01-03T00:00:00Z")],
+            ],
+        }
+        old_pages = {
+            "collection:feature_films AND mediatype:movies": [
+                [doc("f1", "Big (1988) DVDRip", "2021-01-01T00:00:00Z")],
+                [doc("f2", "Willow (1988) DVD", "2021-01-02T00:00:00Z")],
+                [doc("f3", "Alien (1979) DVD", "2021-01-03T00:00:00Z")],
+            ],
+        }
+
+        def fetch_from(table):
+            def fetch(query, page, rows):
+                rows_ = table.get(query, [])
+                return list(rows_[page - 1]) if 0 < page <= len(rows_) else []
+            return fetch
+
+        args = self.args(sources=["feature_films"], max_pages=2, sample=0)
+        s1 = dd.run(args, fetch_from(old_pages), lambda q, f: [], self.fake_meta)
+        self.assertEqual(s1["total_new_this_run"], 3)
+        # Second run: catch-up finds f0 on page 1; the walk reaches the end.
+        s2 = dd.run(args, fetch_from(pages), lambda q, f: [], self.fake_meta)
+        self.assertEqual(s2["total_new_this_run"], 1)
+        new2 = {json.loads(x)["identifier"]
+                for x in (self.tmp / "out" / "dvd-new-items.jsonl").read_text().splitlines()}
+        self.assertEqual(new2, {"f0"})
+        self.assertTrue(s2["sources"]["feature_films"]["walk_done"])
 
 
 if __name__ == "__main__":
