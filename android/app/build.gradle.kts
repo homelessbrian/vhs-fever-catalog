@@ -57,6 +57,9 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.5.1")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // Streaming JSON reader for the movie list (com.google.gson.stream.JsonReader):
+    // android.util.JsonReader is a stub that throws in unit tests, so the feed parse uses Gson's.
+    implementation("com.google.code.gson:gson:2.11.0")
 }
 
 dependencies {

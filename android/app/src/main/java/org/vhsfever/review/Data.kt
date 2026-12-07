@@ -252,13 +252,13 @@ fun parseFeed(text: String): List<FileItem> = parseFeedStream(java.io.StringRead
 fun parseFeedFile(f: java.io.File): List<FileItem> = f.bufferedReader().use { parseFeedStream(it) }
 
 fun parseFeedStream(reader: java.io.Reader): List<FileItem> {
-    val r = android.util.JsonReader(reader)
+    val r = com.google.gson.stream.JsonReader(reader)
     val out = ArrayList<FileItem>(2000)
     var sawTitles = false
     r.use {
         it.beginObject()
         while (it.hasNext()) {
-            if (it.nextName() == "titles" && it.peek() == android.util.JsonToken.BEGIN_ARRAY) {
+            if (it.nextName() == "titles" && it.peek() == com.google.gson.stream.JsonToken.BEGIN_ARRAY) {
                 sawTitles = true
                 it.beginArray()
                 while (it.hasNext()) parseTitle(it, out)
@@ -283,7 +283,7 @@ private class SegFiles(
     val editionNotes: List<String>, val files: List<ParsedFile>,
 )
 
-private fun parseTitle(r: android.util.JsonReader, out: MutableList<FileItem>) {
+private fun parseTitle(r: com.google.gson.stream.JsonReader, out: MutableList<FileItem>) {
     var titleId = ""
     var titleName = ""
     var rawName: String? = null
@@ -299,21 +299,21 @@ private fun parseTitle(r: android.util.JsonReader, out: MutableList<FileItem>) {
         when (r.nextName()) {
             "id" -> titleId = r.nextStringOrEmpty()
             "t" -> titleName = r.nextStringOrEmpty()
-            "raw" -> rawName = if (r.peek() == android.util.JsonToken.NULL) { r.nextNull(); null } else r.nextString()
+            "raw" -> rawName = if (r.peek() == com.google.gson.stream.JsonToken.NULL) { r.nextNull(); null } else r.nextString()
             "tmdb" -> { val tm = parseTmdb(r); ceiling = tm.first; suggestions = tm.second }
             "movie" -> botMovie = parseBotMovie(r)
             "guess" -> guess = parseBotMovie(r)
             "genres" -> genres = r.readStrings()
             "adult" -> adult = r.nextBooleanOrFalse()
             "eds" -> {
-                if (r.peek() == android.util.JsonToken.BEGIN_ARRAY) {
+                if (r.peek() == com.google.gson.stream.JsonToken.BEGIN_ARRAY) {
                     r.beginArray()
                     while (r.hasNext()) parseEdition(r, segments)
                     r.endArray()
                 } else r.skipValue()
             }
             "un" -> {
-                if (r.peek() == android.util.JsonToken.BEGIN_ARRAY) {
+                if (r.peek() == com.google.gson.stream.JsonToken.BEGIN_ARRAY) {
                     r.beginArray()
                     while (r.hasNext()) parseRecording(r, null, null, emptyList(), segments)
                     r.endArray()
@@ -345,8 +345,8 @@ private fun parseTitle(r: android.util.JsonReader, out: MutableList<FileItem>) {
     }
 }
 
-private fun parseTmdb(r: android.util.JsonReader): Pair<Int?, List<Movie>> {
-    if (r.peek() != android.util.JsonToken.BEGIN_OBJECT) { r.skipValue(); return null to emptyList() }
+private fun parseTmdb(r: com.google.gson.stream.JsonReader): Pair<Int?, List<Movie>> {
+    if (r.peek() != com.google.gson.stream.JsonToken.BEGIN_OBJECT) { r.skipValue(); return null to emptyList() }
     var ceiling: Int? = null
     var suggestions: List<Movie> = emptyList()
     r.beginObject()
@@ -361,8 +361,8 @@ private fun parseTmdb(r: android.util.JsonReader): Pair<Int?, List<Movie>> {
     return ceiling to suggestions
 }
 
-private fun parseCandidates(r: android.util.JsonReader): List<Movie> {
-    if (r.peek() != android.util.JsonToken.BEGIN_ARRAY) { r.skipValue(); return emptyList() }
+private fun parseCandidates(r: com.google.gson.stream.JsonReader): List<Movie> {
+    if (r.peek() != com.google.gson.stream.JsonToken.BEGIN_ARRAY) { r.skipValue(); return emptyList() }
     val out = ArrayList<Movie>()
     r.beginArray()
     while (r.hasNext()) {
@@ -374,12 +374,12 @@ private fun parseCandidates(r: android.util.JsonReader): List<Movie> {
         var overview: String? = null
         var yearConsistentSeen = false
         var yearConsistent: Boolean? = null
-        if (r.peek() == android.util.JsonToken.BEGIN_OBJECT) {
+        if (r.peek() == com.google.gson.stream.JsonToken.BEGIN_OBJECT) {
             r.beginObject()
             while (r.hasNext()) {
                 when (r.nextName()) {
                     "tmdb_id" -> tmdbId = r.nextIntOrZero()
-                    "media_type" -> mediaType = if (r.peek() == android.util.JsonToken.NULL) { r.nextNull(); "movie" } else r.nextString()
+                    "media_type" -> mediaType = if (r.peek() == com.google.gson.stream.JsonToken.NULL) { r.nextNull(); "movie" } else r.nextString()
                     "title" -> title = r.nextStringOrEmpty()
                     "release_date" -> releaseDate = r.nextStringOrNull()
                     "poster" -> poster = r.nextStringOrNull()
@@ -387,9 +387,9 @@ private fun parseCandidates(r: android.util.JsonReader): List<Movie> {
                     "year_consistent" -> {
                         yearConsistentSeen = true
                         yearConsistent = when (r.peek()) {
-                            android.util.JsonToken.NULL -> { r.nextNull(); null }
-                            android.util.JsonToken.BOOLEAN -> r.nextBoolean()
-                            android.util.JsonToken.STRING -> r.nextString().equals("true", ignoreCase = true)
+                            com.google.gson.stream.JsonToken.NULL -> { r.nextNull(); null }
+                            com.google.gson.stream.JsonToken.BOOLEAN -> r.nextBoolean()
+                            com.google.gson.stream.JsonToken.STRING -> r.nextString().equals("true", ignoreCase = true)
                             else -> { r.skipValue(); null }
                         }
                     }
@@ -408,8 +408,8 @@ private fun parseCandidates(r: android.util.JsonReader): List<Movie> {
 }
 
 /** The bot's movie (or its best guess): same shape as Movie.fromBot, null unless TMDB matched. */
-private fun parseBotMovie(r: android.util.JsonReader): Movie? {
-    if (r.peek() != android.util.JsonToken.BEGIN_OBJECT) { r.skipValue(); return null }
+private fun parseBotMovie(r: com.google.gson.stream.JsonReader): Movie? {
+    if (r.peek() != com.google.gson.stream.JsonToken.BEGIN_OBJECT) { r.skipValue(); return null }
     var tmdbId = 0
     var title = ""
     var year: String? = null
@@ -433,8 +433,8 @@ private fun parseBotMovie(r: android.util.JsonReader): Movie? {
     return Movie(tmdbId, "movie", title, year, poster, overview, genres = genres)
 }
 
-private fun parseEdition(r: android.util.JsonReader, segments: MutableList<SegFiles>) {
-    if (r.peek() != android.util.JsonToken.BEGIN_OBJECT) { r.skipValue(); return }
+private fun parseEdition(r: com.google.gson.stream.JsonReader, segments: MutableList<SegFiles>) {
+    if (r.peek() != com.google.gson.stream.JsonToken.BEGIN_OBJECT) { r.skipValue(); return }
     var edId = ""
     var year: String? = null
     var notes: List<String> = emptyList()
@@ -445,7 +445,7 @@ private fun parseEdition(r: android.util.JsonReader, segments: MutableList<SegFi
             "year" -> year = r.nextStringOrNull()
             "notes" -> notes = r.readStrings()
             "recs" -> {
-                if (r.peek() == android.util.JsonToken.BEGIN_ARRAY) {
+                if (r.peek() == com.google.gson.stream.JsonToken.BEGIN_ARRAY) {
                     r.beginArray()
                     while (r.hasNext()) parseRecording(r, edId, year, notes, segments)
                     r.endArray()
@@ -457,8 +457,8 @@ private fun parseEdition(r: android.util.JsonReader, segments: MutableList<SegFi
     r.endObject()
 }
 
-private fun parseRecording(r: android.util.JsonReader, edId: String?, year: String?, notes: List<String>, segments: MutableList<SegFiles>) {
-    if (r.peek() != android.util.JsonToken.BEGIN_OBJECT) { r.skipValue(); return }
+private fun parseRecording(r: com.google.gson.stream.JsonReader, edId: String?, year: String?, notes: List<String>, segments: MutableList<SegFiles>) {
+    if (r.peek() != com.google.gson.stream.JsonToken.BEGIN_OBJECT) { r.skipValue(); return }
     var recId = ""
     var ver: String? = null
     val segLists = ArrayList<List<ParsedFile>>()
@@ -468,7 +468,7 @@ private fun parseRecording(r: android.util.JsonReader, edId: String?, year: Stri
             "id" -> recId = r.nextStringOrEmpty()
             "ver" -> ver = r.nextStringOrNull()
             "segs" -> {
-                if (r.peek() == android.util.JsonToken.BEGIN_ARRAY) {
+                if (r.peek() == com.google.gson.stream.JsonToken.BEGIN_ARRAY) {
                     r.beginArray()
                     while (r.hasNext()) parseSegment(r)?.let { segLists += it }
                     r.endArray()
@@ -481,8 +481,8 @@ private fun parseRecording(r: android.util.JsonReader, edId: String?, year: Stri
     for (files in segLists) segments += SegFiles(recId, ver, edId, year, notes, files)
 }
 
-private fun parseSegment(r: android.util.JsonReader): List<ParsedFile>? {
-    if (r.peek() != android.util.JsonToken.BEGIN_OBJECT) { r.skipValue(); return null }
+private fun parseSegment(r: com.google.gson.stream.JsonReader): List<ParsedFile>? {
+    if (r.peek() != com.google.gson.stream.JsonToken.BEGIN_OBJECT) { r.skipValue(); return null }
     var files: List<ParsedFile> = emptyList()
     r.beginObject()
     while (r.hasNext()) {
@@ -495,8 +495,8 @@ private fun parseSegment(r: android.util.JsonReader): List<ParsedFile>? {
     return files
 }
 
-private fun parseFiles(r: android.util.JsonReader): List<ParsedFile> {
-    if (r.peek() != android.util.JsonToken.BEGIN_ARRAY) { r.skipValue(); return emptyList() }
+private fun parseFiles(r: com.google.gson.stream.JsonReader): List<ParsedFile> {
+    if (r.peek() != com.google.gson.stream.JsonToken.BEGIN_ARRAY) { r.skipValue(); return emptyList() }
     val out = ArrayList<ParsedFile>()
     r.beginArray()
     while (r.hasNext()) parseFile(r)?.let { out += it }
@@ -504,8 +504,8 @@ private fun parseFiles(r: android.util.JsonReader): List<ParsedFile> {
     return out
 }
 
-private fun parseFile(r: android.util.JsonReader): ParsedFile? {
-    if (r.peek() != android.util.JsonToken.BEGIN_OBJECT) { r.skipValue(); return null }
+private fun parseFile(r: com.google.gson.stream.JsonReader): ParsedFile? {
+    if (r.peek() != com.google.gson.stream.JsonToken.BEGIN_OBJECT) { r.skipValue(); return null }
     var id = ""
     var name = ""
     var item = ""
@@ -538,37 +538,37 @@ private fun parseFile(r: android.util.JsonReader): ParsedFile? {
 
 // ---- JsonReader helpers: org.json's opt* leniency (missing/null -> default, "" -> null for optStringOrNull)
 
-private fun android.util.JsonReader.nextStringOrEmpty(): String =
-    if (peek() == android.util.JsonToken.NULL) { nextNull(); "" } else nextString()
+private fun com.google.gson.stream.JsonReader.nextStringOrEmpty(): String =
+    if (peek() == com.google.gson.stream.JsonToken.NULL) { nextNull(); "" } else nextString()
 
-private fun android.util.JsonReader.nextStringOrNull(): String? =
-    if (peek() == android.util.JsonToken.NULL) { nextNull(); null } else nextString().ifEmpty { null }
+private fun com.google.gson.stream.JsonReader.nextStringOrNull(): String? =
+    if (peek() == com.google.gson.stream.JsonToken.NULL) { nextNull(); null } else nextString().ifEmpty { null }
 
-private fun android.util.JsonReader.nextIntOrNull(): Int? = when (peek()) {
-    android.util.JsonToken.NULL -> { nextNull(); null }
-    android.util.JsonToken.NUMBER -> nextInt()
-    android.util.JsonToken.STRING -> nextString().toIntOrNull() ?: 0
+private fun com.google.gson.stream.JsonReader.nextIntOrNull(): Int? = when (peek()) {
+    com.google.gson.stream.JsonToken.NULL -> { nextNull(); null }
+    com.google.gson.stream.JsonToken.NUMBER -> nextInt()
+    com.google.gson.stream.JsonToken.STRING -> nextString().toIntOrNull() ?: 0
     else -> { skipValue(); null }
 }
 
-private fun android.util.JsonReader.nextIntOrZero(): Int = nextIntOrNull() ?: 0
+private fun com.google.gson.stream.JsonReader.nextIntOrZero(): Int = nextIntOrNull() ?: 0
 
-private fun android.util.JsonReader.nextDoubleOrNull(): Double? = when (peek()) {
-    android.util.JsonToken.NULL -> { nextNull(); null }
-    android.util.JsonToken.NUMBER -> nextDouble()
-    android.util.JsonToken.STRING -> nextString().toDoubleOrNull() ?: Double.NaN
+private fun com.google.gson.stream.JsonReader.nextDoubleOrNull(): Double? = when (peek()) {
+    com.google.gson.stream.JsonToken.NULL -> { nextNull(); null }
+    com.google.gson.stream.JsonToken.NUMBER -> nextDouble()
+    com.google.gson.stream.JsonToken.STRING -> nextString().toDoubleOrNull() ?: Double.NaN
     else -> { skipValue(); null }
 }
 
-private fun android.util.JsonReader.nextBooleanOrFalse(): Boolean = when (peek()) {
-    android.util.JsonToken.NULL -> { nextNull(); false }
-    android.util.JsonToken.BOOLEAN -> nextBoolean()
-    android.util.JsonToken.STRING -> nextString().equals("true", ignoreCase = true)
+private fun com.google.gson.stream.JsonReader.nextBooleanOrFalse(): Boolean = when (peek()) {
+    com.google.gson.stream.JsonToken.NULL -> { nextNull(); false }
+    com.google.gson.stream.JsonToken.BOOLEAN -> nextBoolean()
+    com.google.gson.stream.JsonToken.STRING -> nextString().equals("true", ignoreCase = true)
     else -> { skipValue(); false }
 }
 
-private fun android.util.JsonReader.readStrings(): List<String> {
-    if (peek() != android.util.JsonToken.BEGIN_ARRAY) { skipValue(); return emptyList() }
+private fun com.google.gson.stream.JsonReader.readStrings(): List<String> {
+    if (peek() != com.google.gson.stream.JsonToken.BEGIN_ARRAY) { skipValue(); return emptyList() }
     val out = ArrayList<String>()
     beginArray()
     while (hasNext()) out += nextStringOrEmpty()
