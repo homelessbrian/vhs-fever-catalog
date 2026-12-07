@@ -1,0 +1,9 @@
+# Batch 166: 7 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+spongebob-sponge-4-hire-homemade-vhs-v-1
+spongebob-sponge-4-hire-vhs-homemade-v-2
+blue-s-clues-blue-s-wish-day-2004-vhs
+ringing-bell-1978-english-dub-vhs-by-rca-columbia-pictures-hv
+OakleyTapes_20010203_SATURDAYNIGHT
+OakleyTapes_20010120_SATURDAYNIGHT
+OakleyTapes_20001216_SATURDAYNIGHT
