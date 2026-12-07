@@ -157,7 +157,13 @@ data class RobotGuess(
     val formatConfidence: String,
     val formatClues: List<String>,
 ) {
-    val label get() = when (verdict) { "good" -> "Sure it's good"; "bad" -> "Bad" + (reason?.let { ": $it" } ?: ""); else -> "Not sure" }
+    val label get() = when (verdict) {
+        "good" -> "Sure it's good"
+        "bad" -> "Bad" + (reason?.let { ": $it" } ?: "")
+        // Held-sure: the bot matched it, it just waits for Brian's check —
+        // same discriminator as the list chip in QueueScreen.kt.
+        else -> if (why.any { it.contains("the bot is sure about this one") }) "Sure — waiting" else "Not sure"
+    }
 }
 
 fun parseRobot(text: String): Map<String, RobotGuess> = parseRobotLines(text.lineSequence())

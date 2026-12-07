@@ -30,8 +30,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -108,7 +108,6 @@ fun QueueScreen(m: AppModel) {
                     m.listInfo?.let { Text(it, color = C.muted, fontSize = 12.sp) }
                 }
                 IconButton(onClick = { m.open(Screen.BoxArt) }) { Icon(Icons.Filled.PhotoLibrary, "Box art", tint = C.text) }
-                TextButton(onClick = { m.open(Screen.VidRockTest) }) { Text("VidRock test", color = C.gold, fontSize = 12.sp) }
                 IconButton(onClick = { m.open(Screen.Settings) }) { Icon(Icons.Filled.Settings, "Settings", tint = C.text) }
             }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.panel).padding(12.dp),
@@ -165,7 +164,26 @@ fun QueueScreen(m: AppModel) {
                 Text("Loading your saved reviews…", color = C.muted, fontSize = 14.sp)
             }
         } else {
-        LazyColumn(Modifier.weight(1f)) {
+        // Coming back from a card: land on the file just opened. If it was decided
+        // and left the list, land on the nearest file still there below where it sat.
+        val restoreId = m.restoreQueueFileId
+        LaunchedEffect(restoreId, rows) {
+            val id = restoreId ?: return@LaunchedEffect
+            try {
+                val idx = rows.indexOfFirst { it is FileItem && it.id == id }
+                when {
+                    idx >= 0 -> m.queueListState.scrollToItem(idx)
+                    else -> m.byId[id]?.let { f ->
+                        val after = m.indexOfFirstRowAfter(f, rows)
+                        if (after >= 0) m.queueListState.scrollToItem(after)
+                        else if (rows.isNotEmpty()) m.queueListState.scrollToItem(rows.lastIndex)
+                    }
+                }
+            } finally {
+                m.clearQueueRestore()
+            }
+        }
+        LazyColumn(Modifier.weight(1f), state = m.queueListState) {
             items(rows, key = { r -> if (r is FileItem) r.id else "h:" + (r as Header).id }) { r ->
                 if (r is FileItem) FileRow(m, r) else {
                     val h = r as Header
@@ -195,7 +213,10 @@ private fun FileRow(m: AppModel, f: FileItem) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(f.name, color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                f.releaseYear?.let { Tag("$it VHS", C.blueBg, C.blue) }
+                // The tape label carries the real format ("2000 DVD · Full screen"),
+                // so use its head instead of always writing VHS.
+                val tapeTag = f.tapeName?.substringBefore(" · ") ?: f.releaseYear?.let { "$it VHS" }
+                tapeTag?.let { Tag(it, C.blueBg, C.blue) }
                 m.genresFor(f).firstOrNull()?.let { Tag(it) }
                 soundLabel(sound?.verdict)?.takeIf { sound?.verdict in SOUND_PROBLEMS }?.let { Tag(it, C.warnBg, C.warn) }
                 when (d?.status) {
@@ -207,7 +228,10 @@ private fun FileRow(m: AppModel, f: FileItem) {
                     when (g.verdict) {
                         "good" -> Tag("Bot sure", C.panel2, C.good)
                         "bad" -> Tag("Bot: " + (g.reason ?: "bad"), C.panel2, C.bad)
-                        else -> Tag("Bot not sure", C.panel2, C.warn)
+                        // Held-sure files (the bot matched them, they just wait for
+                        // Brian's check) say so instead of looking unsure.
+                        else -> if (g.why.any { it.contains("the bot is sure about this one") }) Tag("Bot sure — waiting", C.panel2, C.good)
+                        else Tag("Bot not sure", C.panel2, C.warn)
                     }
                 }
             }

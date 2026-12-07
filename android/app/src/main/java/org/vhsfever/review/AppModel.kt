@@ -1,6 +1,7 @@
 package org.vhsfever.review
 
 import android.content.Context
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -20,7 +21,6 @@ import java.time.Instant
 
 sealed interface Screen {
     data object Queue : Screen
-    data object VidRockTest : Screen
     data class Review(val fileId: String) : Screen
     data class MovieEdit(val fileId: String) : Screen
     data object Settings : Screen
@@ -78,6 +78,19 @@ class AppModel(private val ctx: Context) {
 
     // ---- navigation & queue
     val stack = mutableStateListOf<Screen>(Screen.Queue)
+    /** The queue list's scroll position, kept here so leaving the list for a card doesn't lose it. */
+    val queueListState = LazyListState()
+    /**
+     * File the queue should scroll back to when returning from a card, or null.
+     * Set by back(); QueueScreen scrolls to it once, then clears it. Only ever set
+     * on back-navigation, never when the list itself changes, so a refresh can't
+     * yank the list to the top.
+     */
+    var restoreQueueFileId by mutableStateOf<String?>(null)
+        private set
+
+    fun clearQueueRestore() { restoreQueueFileId = null }
+
     var mode by mutableStateOf(QueueMode.REVIEW)
     var search by mutableStateOf("")
     /** Hide files that look non-English (on by default). */
@@ -488,6 +501,10 @@ class AppModel(private val ctx: Context) {
 
     fun count(mode: QueueMode): Int = files.count { visibleInQueue(it, mode) && inMode(it, mode) }
 
+    /** Index in [rows] of the first file that sorts after [file] in queue order, or -1. */
+    fun indexOfFirstRowAfter(file: FileItem, rows: List<Any>): Int =
+        rows.indexOfFirst { it is FileItem && order.compare(it, file) > 0 }
+
     fun progress(): Triple<Int, Int, Int> {
         val visible = files.filter { visibleInQueue(it) }
         val good = visible.count { decisionFor(it)?.status == "good" }
@@ -538,7 +555,22 @@ class AppModel(private val ctx: Context) {
 
     // ------------------------------------------------------------------ navigation
     fun open(s: Screen) { stack.add(s) }
-    fun back(): Boolean { if (stack.size <= 1) return false; stack.removeAt(stack.lastIndex); return true }
+    fun back(): Boolean {
+        if (stack.size <= 1) return false
+        val popped = stack.removeAt(stack.lastIndex)
+        if (stack.last() == Screen.Queue) {
+            // Coming back to the list from a card: remember which file to land on.
+            // A file just decided may have left the list; QueueScreen falls back
+            // to the nearest file still there, below where it sat.
+            val id = when (popped) {
+                is Screen.Review -> popped.fileId
+                is Screen.MovieEdit -> popped.fileId
+                else -> null
+            }
+            if (id != null) restoreQueueFileId = id
+        }
+        return true
+    }
     fun replaceTop(s: Screen) { stack[stack.lastIndex] = s }
 
     /** Next file in the current list after [fileId], skipping ones already decided. */

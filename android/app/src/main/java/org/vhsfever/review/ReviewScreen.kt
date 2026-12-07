@@ -321,9 +321,10 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
     var error by remember(f.id) { mutableStateOf<String?>(null) }
     var liveAudio by remember(f.id) { mutableStateOf<Boolean?>(null) }
     // Autoplay: Brian checks the video on every card, so it starts on its own.
-    // It plays in a short strip so the card still fits on one page; tap
-    // Enlarge for the big view with the seek chips.
-    var expanded by remember(f.id) { mutableStateOf(false) }
+    // It opens big, with the player controls and seek chips, so there's no
+    // extra tap to scrub; Smaller shrinks it back to the strip. The Good/Bad
+    // buttons sit in the pinned bottom bar, so they stay on screen either way.
+    var expanded by remember(f.id) { mutableStateOf(true) }
     val player = remember(f.id) { ExoPlayer.Builder(ctx).build() }
     DisposableEffect(player) {
         val l = object : Player.Listener {
