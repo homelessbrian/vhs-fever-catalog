@@ -233,6 +233,11 @@ data/*
 # Files picked by hand are kept in Git
 !data/hand-added.json
 
+# The DVD fragment is kept in Git — each slice run folds into it and commits
+# it, so the next run picks up where the last one stopped
+!data/dvd/
+!data/dvd/**
+
 # Signing material — never commit (CI secrets supply these at build time)
 *.keystore
 *.jks
