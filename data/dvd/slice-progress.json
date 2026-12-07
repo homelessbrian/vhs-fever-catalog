@@ -1,0 +1,29 @@
+{
+  "sources": {
+    "dvd": {
+      "done": true,
+      "next_page": 1
+    },
+    "dvdrip_text": {
+      "done": false,
+      "next_page": 5
+    },
+    "dvdtray": {
+      "done": false,
+      "next_page": 5
+    },
+    "feature_films": {
+      "done": false,
+      "next_page": 5
+    },
+    "opensource_movies": {
+      "done": false,
+      "next_page": 5
+    },
+    "title_dvd": {
+      "done": false,
+      "next_page": 5
+    }
+  },
+  "version": 1
+}

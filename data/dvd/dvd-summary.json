@@ -1,0 +1,551 @@
+{
+  "checked_at": "2026-12-07T17:41:44+00:00",
+  "sources": {
+    "feature_films": {
+      "query": "collection:feature_films AND mediatype:movies",
+      "pages_read": 4,
+      "stopped_because": "page limit reached",
+      "new_this_run": 800,
+      "items_known": 800,
+      "next_page": 5,
+      "walk_done": false,
+      "dvd_format_guesses": 9,
+      "waiting_by_format_guess": {
+        "unknown": 790,
+        "DVD": 9,
+        "VHS": 1
+      },
+      "waiting_by_kind_guess": {
+        "movie_or_unknown": 788,
+        "trailers": 9,
+        "tv_recording": 2,
+        "music": 1
+      },
+      "sample_checked": 5,
+      "sample_looks_like_dvd": 0,
+      "sample": [
+        {
+          "identifier": "marido-de-ocasion-1952",
+          "title": "Marido De Ocasion (1952) by C.R.F.A",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": false,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": false,
+          "file_count": 90
+        },
+        {
+          "identifier": "sacachispas-1950",
+          "title": "Sacachispas (1950) by C.R.F.A",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": false,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": false,
+          "file_count": 93
+        },
+        {
+          "identifier": "la-mentirosa-1942_202612",
+          "title": "La Mentirosa (1942)",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": false,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": false,
+          "file_count": 89
+        },
+        {
+          "identifier": "the-master-killer-collection-san-te",
+          "title": "The Master Killer Collection",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": false,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": false,
+          "file_count": 326
+        },
+        {
+          "identifier": "en-el-viejo-buenos-aires-1942",
+          "title": "En El Viejo Buenos Aires (1942)",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": false,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": false,
+          "file_count": 84
+        }
+      ]
+    },
+    "opensource_movies": {
+      "query": "collection:opensource_movies AND mediatype:movies",
+      "pages_read": 4,
+      "stopped_because": "page limit reached",
+      "new_this_run": 798,
+      "items_known": 798,
+      "next_page": 5,
+      "walk_done": false,
+      "dvd_format_guesses": 10,
+      "waiting_by_format_guess": {
+        "unknown": 743,
+        "VHS": 34,
+        "DVD": 10,
+        "BLU-RAY": 4,
+        "VCD": 3,
+        "WEB": 2,
+        "LASERDISC": 1,
+        "TV": 1
+      },
+      "waiting_by_kind_guess": {
+        "movie_or_unknown": 746,
+        "commercials": 19,
+        "music": 15,
+        "trailers": 11,
+        "tv_recording": 7
+      },
+      "sample_checked": 5,
+      "sample_looks_like_dvd": 0,
+      "sample": [
+        {
+          "identifier": "hechoensecreto-s03-short43",
+          "title": "Hecho en Secreto short 43",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": false,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": false,
+          "file_count": 12
+        },
+        {
+          "identifier": "youtube-BQHxoD_cIqk",
+          "title": "Playing Mappy be like...",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": false,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": false,
+          "file_count": 17
+        },
+        {
+          "identifier": "a-prac-a-e-nossa-trecho-sbt-1999",
+          "title": "A PRAÇA É NOSSA - TRECHO - SBT [1999]",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": false,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": false,
+          "file_count": 28
+        },
+        {
+          "identifier": "banned-anime-episode-10",
+          "title": "[ BANNED ANIME] EPISODE 10",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": false,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": false,
+          "file_count": 3
+        },
+        {
+          "identifier": "screen-recording-12-02-2026-10-19-33-1",
+          "title": "Screen Recording 12 02 2026 10 19 33 1",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": false,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": false,
+          "file_count": 5
+        }
+      ]
+    },
+    "dvd": {
+      "query": "collection:dvd AND mediatype:movies",
+      "pages_read": 3,
+      "stopped_because": "source fully listed",
+      "new_this_run": 30,
+      "items_known": 30,
+      "next_page": 1,
+      "walk_done": true,
+      "dvd_format_guesses": 2,
+      "waiting_by_format_guess": {
+        "unknown": 28,
+        "DVD": 2
+      },
+      "waiting_by_kind_guess": {
+        "movie_or_unknown": 30
+      },
+      "sample_checked": 5,
+      "sample_looks_like_dvd": 5,
+      "sample": [
+        {
+          "identifier": "dvd_london-in-the-raw_arnold-l-miller-norman-cohen-david-gel",
+          "title": "London in the Raw",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": true,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": true,
+          "file_count": 261
+        },
+        {
+          "identifier": "dvd_love-anarchy_lisa-langseth-ida-engvoll-bjorn-mosten",
+          "title": "Love & Anarchy",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": true,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": true,
+          "file_count": 203
+        },
+        {
+          "identifier": "dvd_primitive-london_arnold-l-miller-derek-ford-donald-ford",
+          "title": "Primitive London",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": true,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": true,
+          "file_count": 240
+        },
+        {
+          "identifier": "dvd_the-saphead_herbert-blache-winchell-smith-bronson",
+          "title": "The Saphead",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": true,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": true,
+          "file_count": 263
+        },
+        {
+          "identifier": "dvd_the-glass-tomb_montgomery-tully-richard-h-landau-ae-m",
+          "title": "The Glass Tomb",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": true,
+          "has_dvd_zip": true,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": true,
+          "file_count": 107
+        }
+      ]
+    },
+    "dvdtray": {
+      "query": "collection:dvdtray AND mediatype:movies",
+      "pages_read": 4,
+      "stopped_because": "page limit reached",
+      "new_this_run": 800,
+      "items_known": 800,
+      "next_page": 5,
+      "walk_done": false,
+      "dvd_format_guesses": 629,
+      "waiting_by_format_guess": {
+        "DVD": 629,
+        "unknown": 168,
+        "VHS": 3
+      },
+      "waiting_by_kind_guess": {
+        "movie_or_unknown": 757,
+        "music": 29,
+        "tv_recording": 11,
+        "commercials": 2,
+        "trailers": 1
+      },
+      "sample_checked": 5,
+      "sample_looks_like_dvd": 5,
+      "sample": [
+        {
+          "identifier": "the-actress-reg-4-iso",
+          "title": "The Actress - Accent Film Ent. [DVD 1:1 ISO + Physical Documentation] PAL Region 0 (All-Region) AUS, English",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": true,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": true,
+          "file_count": 31
+        },
+        {
+          "identifier": "welcome_stranger_reg4_iso",
+          "title": "Welcome Stranger - Accent Film Ent. (2007)[DVD 1:1 ISO + Physical Documentation] PAL Region 0 (All-Region) AUS, English",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": true,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": true,
+          "file_count": 37
+        },
+        {
+          "identifier": "dumplings_Reg4_iso",
+          "title": "Dumplings - Accent Film Ent. (2006)[DVD 1:1 ISO + Physical Documentation] PAL Region 0 (All-Region) AUS, Original Cantonese Audio, English Subtitles",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": true,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": true,
+          "file_count": 19
+        },
+        {
+          "identifier": "Squidbillies_REG4ISO",
+          "title": "Squidbillies: Homeschooled Edition - Madman Ent. [DVD 1:1 ISOs + Physical Documentation] Volumes 1 to 3, Region 4 PAL AUS, English",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": true,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": true,
+          "file_count": 51
+        },
+        {
+          "identifier": "kill_la_kill_reg2iso",
+          "title": "Kill la Kill - Anime Limited (2015–2016) [DVD 1:1 ISOs + Physical Documentation] Part 1 to 3, Complete Series, Region 2 PAL UK, English",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": true,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": true,
+          "file_count": 109
+        }
+      ]
+    },
+    "title_dvd": {
+      "query": "mediatype:movies AND title:dvd",
+      "pages_read": 4,
+      "stopped_because": "page limit reached",
+      "new_this_run": 800,
+      "items_known": 800,
+      "next_page": 5,
+      "walk_done": false,
+      "dvd_format_guesses": 800,
+      "waiting_by_format_guess": {
+        "DVD": 800
+      },
+      "waiting_by_kind_guess": {
+        "movie_or_unknown": 722,
+        "trailers": 50,
+        "music": 24,
+        "commercials": 2,
+        "tv_recording": 2
+      },
+      "sample_checked": 5,
+      "sample_looks_like_dvd": 1,
+      "sample": [
+        {
+          "identifier": "nitta_eri_first_concert_e-area",
+          "title": "Nitta Eri First Concert E-AREA 1986 480i DVD REMUX",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": false,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": false,
+          "file_count": 94
+        },
+        {
+          "identifier": "ogre-slayer-1994",
+          "title": "Ogre Slayer (1994) - Japanese & English - DVD Rip",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": false,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": false,
+          "file_count": 121
+        },
+        {
+          "identifier": "paulas-perilous-adventure-2005-dvd-remaster",
+          "title": "[Remaster] Paula's Perilous Adventure (2005) - Wayne R. Anderson - DVD Remaster",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": false,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": false,
+          "file_count": 6
+        },
+        {
+          "identifier": "o-mundo-magico-do-pooh-vol.-8-crescendo-com-o-pooh-2004",
+          "title": "O Mundo Mágico do Pooh - Crescendo com o Pooh • DVD Completo em 60 FPS (2004)",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": false,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": false,
+          "file_count": 55
+        },
+        {
+          "identifier": "cornerstone-player-052-dvd",
+          "title": "Cornerstone Player 052 DVD",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": true,
+          "has_dvd_zip": false,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": true,
+          "file_count": 91
+        }
+      ]
+    },
+    "dvdrip_text": {
+      "query": "mediatype:movies AND \"dvdrip\"",
+      "pages_read": 4,
+      "stopped_because": "page limit reached",
+      "new_this_run": 800,
+      "items_known": 800,
+      "next_page": 5,
+      "walk_done": false,
+      "dvd_format_guesses": 719,
+      "waiting_by_format_guess": {
+        "DVD": 719,
+        "unknown": 76,
+        "BLU-RAY": 4,
+        "VHS": 1
+      },
+      "waiting_by_kind_guess": {
+        "movie_or_unknown": 635,
+        "commercials": 158,
+        "music": 6,
+        "trailers": 1
+      },
+      "sample_checked": 5,
+      "sample_looks_like_dvd": 0,
+      "sample": [
+        {
+          "identifier": "wetlands-ms-dos-pal-gameplay-full-game-longplay-recorded-by-archive",
+          "title": "Wetlands MS-DOS PAL Gameplay",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": false,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": false,
+          "file_count": 98
+        },
+        {
+          "identifier": "shinigami-no-ballad-01-dvd-x-264-1024x-576-flac-km_202612",
+          "title": "[RAW] Momo, the Girl God of Death: The Ballad of a Shinigami / Shinigami no Ballad (2006) [DVDRip 1024x576 AVC FLAC] [km]",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": false,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": false,
+          "file_count": 209
+        },
+        {
+          "identifier": "blosc-complete-HQFHD",
+          "title": "Buzz Lightyear of Star Command - Complete Series (FHD)",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": false,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": false,
+          "file_count": 600
+        },
+        {
+          "identifier": "simoun-01-dvd-x-264-1024x-576-flac-km",
+          "title": "[RAW] Simoun (2006) [DVDRip 1024x576 AVC FLAC] [km]",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": false,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": false,
+          "file_count": 395
+        },
+        {
+          "identifier": "track-attack-ms-dos-pal-gameplay-full-game-longplay-recorded-by-you-tube-in-game",
+          "title": "Track Attack MS-DOS PAL Gameplay",
+          "has_video_ts": false,
+          "has_vob": false,
+          "has_iso": false,
+          "has_dvd_zip": false,
+          "dvdrip_in_filename": false,
+          "runtime_minutes": null,
+          "full_length": false,
+          "looks_like_dvd": false,
+          "file_count": 30
+        }
+      ]
+    }
+  },
+  "total_items_known": 4000,
+  "total_new_this_run": 4028,
+  "total_dvd_format_guesses": 2169
+}
