@@ -1,0 +1,29 @@
+# Batch 168: 27 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+blue-s-clues-rhyme-with-blue-1999-vhs
+betamax-intervalo-rtp-2-1989
+australia-new-zea
+teletubbies-and-the-snow-1999-uk-vhs
+beatles-ready-steady-rediffusion
+2026-12-05-09-48-42
+sci-fi-channel-vhs-tape-1996
+2026-12-05-09-17-40
+shrek-2-2004-vhs_202612
+shrek-2001-vhs_202612
+video-grin-n-bear-it-special
+shark-tale-2005-vhs
+sunar-hauserman-corporate-image-1987.08.11-beta
+youtube-dHZOkkZvhJE
+betamax-rtp-2-1989_202610
+tape-b-56-besuto-ten-3
+tape-b-55-oretachi-hyokin-zoku
+tape-b-55-naruhodo
+tape-b-53-big-laughs-new-years-east-west-comedy-showcase
+rubgy-game
+naruhodo-the-world
+oretachi-hyokin-zoku
+gundam_202610
+ramenman
+qtaro_202610
+lets-go-young
+little-lord-fauntelroy
