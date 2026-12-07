@@ -85,6 +85,14 @@ object Holidays {
         (today.year - 1..today.year + 1).map { h.date(it) }.minBy { Math.abs(ChronoUnit.DAYS.between(today, it)) }
 
     /** Holidays whose display is up on [today], the nearest one first (an upcoming one wins a tie). */
+    /** The last day [h]'s display stays up, counted from [today]. */
+    fun closes(h: Holiday, today: LocalDate): LocalDate = nearest(h, today).plusDays(h.after)
+
+    /** "Up until Jan 1" for each holiday display that's up now, by its name: the badge on its sign. */
+    fun badges(today: LocalDate = LocalDate.now()): Map<String, String> = active(today).associate { h ->
+        h.name to "Up until " + closes(h, today).format(java.time.format.DateTimeFormatter.ofPattern("MMM d", java.util.Locale.US))
+    }
+
     fun active(today: LocalDate): List<Holiday> = ALL.mapNotNull { h ->
         val d = nearest(h, today)
         val until = ChronoUnit.DAYS.between(today, d)  // days to go; negative once it's passed

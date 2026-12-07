@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -117,10 +118,10 @@ private fun Blinking(text: String, blink: String, style: TextStyle, on: () -> Bo
 @Composable
 private fun Caption(top: Int, headline: String, line: String, on: () -> Boolean) {
     Column(Modifier.fillMaxWidth().offset(y = top.px), horizontalAlignment = Alignment.CenterHorizontally) {
-        Blinking(headline, "…", TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = 34.fs,
-            letterSpacing = 6f.fs, color = Ink.Gold), on)
+        Blinking(headline, "…", TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = 38.fs,
+            color = Ink.Gold), on)
         Text(line, modifier = Modifier.padding(top = 10.px),
-            style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 18.fs, color = Ink.Muted))
+            style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 20.fs, color = Ink.Muted))
     }
 }
 
@@ -140,8 +141,27 @@ private fun Reel(size: Float, turn: () -> Float, hub: Color = Hub, modifier: Mod
     }
 }
 
+/** A VHS hub: a white toothed wheel the tape winds onto, turned by [turn] (degrees). */
+@Composable
+private fun VhsHub(size: Float, turn: () -> Float, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(size.px).graphicsLayer { rotationZ = turn() }) {
+        val r = this.size.minDimension / 2; val c = center
+        drawCircle(Color(0xFFE9E5DA), r)
+        drawCircle(Hub, r * 0.56f)
+        // six teeth inside the hole, the part the VCR's spindle grips
+        for (i in 0 until 6) {
+            val rad = Math.toRadians(i * 60.0)
+            drawLine(Color(0xFFE9E5DA), Offset(c.x + (cos(rad) * r * 0.56f).toFloat(), c.y + (sin(rad) * r * 0.56f).toFloat()),
+                Offset(c.x + (cos(rad) * r * 0.34f).toFloat(), c.y + (sin(rad) * r * 0.34f).toFloat()),
+                strokeWidth = r * 0.16f, cap = StrokeCap.Butt)
+        }
+        drawCircle(Color(0x33000000), r, style = androidx.compose.ui.graphics.drawscope.Stroke(r * 0.06f))
+    }
+}
+
 /**
- * The VHS FEVER cassette with its reels turning and the tape winding from one side to the other.
+ * The VHS FEVER tape: a real VHS shell (wide, black, the dust flap along the top, the label above one wide
+ * window) with both hubs turning and the tape winding from one side to the other.
  * Drawn 600 wide in the mockup and scaled to [width].
  */
 @Composable
@@ -150,35 +170,40 @@ private fun Cassette(width: Int, anim: InfiniteTransition, modifier: Modifier = 
     val p = unitPx()
     fun d(n: Float) = (n * k).px
     val spin by anim.loop(1100, "spin")
-    val wind by anim.animateFloat(.52f, 1f, infiniteRepeatable(tween(4000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "wind")
-    Box(modifier.size(d(600f), d(360f)).shadow(d(30f), RoundedCornerShape(d(18f))).background(Shell, RoundedCornerShape(d(18f)))) {
+    val wind by anim.animateFloat(.45f, 1f, infiniteRepeatable(tween(4000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "wind")
+    Box(modifier.size(d(600f), d(330f)).shadow(d(30f), RoundedCornerShape(d(12f))).background(Shell, RoundedCornerShape(d(12f)))) {
+        // the dust flap along the top edge
+        Box(Modifier.fillMaxWidth().height(d(26f)).background(Color(0xFF0D0E13), RoundedCornerShape(topStart = d(12f), topEnd = d(12f))))
+        Box(Modifier.offset(y = d(26f)).fillMaxWidth().height((1f * k).coerceAtLeast(1f).px).background(Color(0x22FFFFFF)))
         // label
-        Row(Modifier.offset(d(36f), d(26f)).size(d(528f), d(96f)).background(Ink.CoverCream, RoundedCornerShape(d(6f)))
-            .padding(horizontal = d(26f)), verticalAlignment = Alignment.CenterVertically,
+        Row(Modifier.offset(d(40f), d(44f)).size(d(520f), d(84f)).background(Ink.CoverCream, RoundedCornerShape(d(4f)))
+            .padding(horizontal = d(24f)), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (k < .5f) Arrangement.Center else Arrangement.SpaceBetween) {
-            Text("VHS FEVER", style = TextStyle(fontFamily = Type.Bowlby, fontSize = (if (k < .5f) 13f * k / .267f else 44f * k).fs,
+            Text("VHS FEVER", style = TextStyle(fontFamily = Type.Bowlby, fontSize = (if (k < .5f) 13f * k / .267f else 42f * k).fs,
                 color = Ink.Pink, shadow = Shadow(Ink.Gold, Offset(3f * k * p, 3f * k * p), 0f)))
             if (k >= .5f) Column(horizontalAlignment = Alignment.End) {
-                Text("T-120", style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = (18f * k).fs,
-                    letterSpacing = (3f * k).fs, color = Ink.Dark))
-                Text("BE KIND · REWIND", style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Medium,
-                    fontSize = (13f * k).fs, letterSpacing = (2f * k).fs, color = Color(0xFF4A4E5A)))
+                Text("T-120", style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = (20f * k).fs, color = Ink.Dark))
+                Text("Be kind, please rewind", style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium,
+                    fontSize = (14f * k).fs, color = Color(0xFF4A4E5A)))
             }
         }
-        // window onto the tape
-        val window = RoundedCornerShape(d(65f))
-        Box(Modifier.offset(d(110f), d(150f)).size(d(380f), d(130f)).clip(window).background(Hub)
-            .border((3f * k).coerceAtLeast(1f).px, Color(0xFF3A3E4A), window)) {
+        // one wide window onto both tape packs
+        val window = RoundedCornerShape(d(8f))
+        Box(Modifier.offset(d(76f), d(146f)).size(d(448f), d(132f)).clip(window).background(Color(0xFF15161D))
+            .border((3f * k).coerceAtLeast(1f).px, Color(0xFF34363F), window)) {
             val pack = Brush.radialGradient(listOf(TapeDark, TapeBrown, TapeDark))
-            Box(Modifier.offset(d(8f), d(-20f)).size(d(170f)).graphicsLayer { scaleX = wind; scaleY = wind }.background(pack, CircleShape))
-            Box(Modifier.offset(d(202f), d(-20f)).size(d(170f)).graphicsLayer { val s = 1.52f - wind; scaleX = s; scaleY = s }.background(pack, CircleShape))
-            Reel(76f * k, { -360f * spin }, modifier = Modifier.offset(d(55f), d(27f)))
-            Reel(76f * k, { -360f * spin }, modifier = Modifier.offset(d(249f), d(27f)))
-            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0x1AFFFFFF), Color.Transparent))))
+            // the tape moves from the right pack onto the left one, and back
+            Box(Modifier.offset(d(2f), d(-60f)).size(d(250f)).graphicsLayer { scaleX = wind; scaleY = wind }.background(pack, CircleShape))
+            Box(Modifier.offset(d(196f), d(-60f)).size(d(250f)).graphicsLayer { val s = 1.45f - wind; scaleX = s; scaleY = s }.background(pack, CircleShape))
+            VhsHub(70f * k, { -360f * spin }, modifier = Modifier.offset(d(92f), d(31f)))
+            VhsHub(70f * k, { -360f * spin }, modifier = Modifier.offset(d(286f), d(31f)))
+            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0x1FFFFFFF), Color.Transparent))))
         }
-        Box(Modifier.offset(d(150f), d(316f)).size(d(300f), d(44f)).background(Color(0xFF0E0F16), RoundedCornerShape(topStart = d(10f), topEnd = d(10f))))
-        Box(Modifier.offset(d(30f), d(322f)).size(d(14f)).background(Hub, CircleShape))
-        Box(Modifier.offset(d(556f), d(322f)).size(d(14f)).background(Hub, CircleShape))
+        // screws, and the VHS mark pressed into the plastic
+        Box(Modifier.offset(d(22f), d(296f)).size(d(14f)).background(Hub, CircleShape))
+        Box(Modifier.offset(d(564f), d(296f)).size(d(14f)).background(Hub, CircleShape))
+        if (k >= .5f) Text("VHS", modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = d(12f)),
+            style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = (18f * k).fs, color = Color(0xFF3A3C46)))
     }
 }
 
@@ -205,8 +230,8 @@ private fun BoxScope.Rewind(anim: InfiniteTransition, on: () -> Boolean) {
     val p = unitPx()
     val wob by anim.loop(180, "wobble")
     Blinking("REW ", "◀◀", vt(44f), on, Modifier.padding(start = 44.px, top = 34.px))
-    Cassette(600, anim, Modifier.offset(340.px, 150.px).graphicsLayer { translationX = if (wob < .5f) 0f else 2f * p })
-    Caption(548, "REWINDING YOUR TAPE", "Hang tight, it’ll be ready in a second", on)
+    Cassette(600, anim, Modifier.offset(340.px, 170.px).graphicsLayer { translationX = if (wob < .5f) 0f else 2f * p })
+    Caption(548, "Rewinding your tape", "Hang tight, it’ll be ready in a second", on)
 }
 
 /** Where the tape is (mockup px, 0 = resting above the slot) at [t] 0..1 of the loop. */
@@ -296,7 +321,7 @@ private fun BoxScope.Deck(anim: InfiniteTransition, on: () -> Boolean) {
             }
         }
     }
-    Caption(604, "LOADING TAPE", "Popping it in the deck", on)
+    Caption(604, "Loading your tape", "Popping it in the deck", on)
 }
 
 /** Small, over the movie, while it stops to load more. The VCR's "TRACKING…" stays in the corner as before. */
@@ -377,7 +402,7 @@ fun ShelvesLoading() {
             Box(Modifier.offset(340.px, 556.px).size(600.px, 18.px).shadow(10.px, RoundedCornerShape(2.px))
                 .background(Brush.verticalGradient(listOf(Color(0xFFA06A3B), Color(0xFF7B4E2A), Color(0xFF3E2412))), RoundedCornerShape(2.px)))
 
-            Caption(608, "STOCKING THE SHELVES", "Unlocking the store, one sec", { blink < .5f })
+            Caption(608, "Stocking the shelves", "Unlocking the store, one sec", { blink < .5f })
         }
         Scanlines(anim)
     }

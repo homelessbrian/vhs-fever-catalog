@@ -27,6 +27,10 @@ val Float.px: Dp get() = (this * Ui.unit).dp
 val Int.fs: TextUnit get() = (this * Ui.unit).sp
 val Float.fs: TextUnit get() = (this * Ui.unit).sp
 
+/*
+ * The interface's colours: navy ground, warm cream text, neutral greys, and gold as the one accent
+ * (focus, the main button, where you are). Pink stays on the box art and the logo only.
+ */
 object Ink {
     val Navy = Color(0xFF080B22)
     val NavyTop = Color(0xFF0C1340)
@@ -34,17 +38,21 @@ object Ink {
     val Pink = Color(0xFFFF3FA4)
     val Cream = Color(0xFFF1EAD8)
     val CoverCream = Color(0xFFFFF6DF)
-    val RailText = Color(0xFFF1F2FF)
-    val Lavender = Color(0xFFD5D9FF)
-    val Muted = Color(0xFFAEB4EE)
-    val Soft = Color(0xFFC9CDF5)
-    val Body = Color(0xFFEEF0FF)
+    val RailText = Color(0xFFF3F1EA)
+    val Lavender = Color(0xFFC9C9D1)
+    val Muted = Color(0xFFA9ABBE)
+    val Soft = Color(0xFFBDBECB)
+    val Body = Color(0xFFECEAE3)
     val BadgeTop = Color(0xFF2A4FE0)
     val BadgeBottom = Color(0xFF13287E)
     val BadgeShadow = Color(0xFF0A1450)
     val Dark = Color(0xFF14120A)
 }
 
+/*
+ * The interface uses three fonts: Oswald for titles, Barlow for everything you read, VT323 for the VCR's
+ * on-screen text. The rest are for the box art, genre signs and the VCR's printed labels only.
+ */
 object Type {
     val Oswald = FontFamily(Font(R.font.oswald_bold, FontWeight.Bold), Font(R.font.oswald_medium, FontWeight.Medium))
     val Barlow = FontFamily(

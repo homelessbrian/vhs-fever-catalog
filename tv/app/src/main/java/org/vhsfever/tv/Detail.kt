@@ -139,12 +139,10 @@ fun DetailScreen(
         // the photo's own bezel over the picture's edges (the glass is cut out of this crop)
         TvOverlay(DETAIL_PHOTO_SCALE, DETAIL_PHOTO_X, DETAIL_PHOTO_Y)
 
-        // top bar
-        Row(Modifier.offset(48.px, 24.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.px)) {
-            StoreButton("← BACK TO STORE", Modifier, Ink.Gold, Ink.Gold, onBack, size = 18)
-            val genre = catalog.sectionOf(t).takeIf { it != Catalog.OTHER && !t.adult } ?: t.shelf
-            Text("${genre.uppercase()} SHELF", style = TextStyle(fontFamily = Type.Mono, fontSize = 13.fs, letterSpacing = 1.6f.fs, color = Ink.Soft))
-        }
+        // where this tape sits; the remote's Back button goes back to the store
+        val genre = catalog.sectionOf(t).takeIf { it != Catalog.OTHER && !t.adult } ?: t.shelf
+        Text("$genre shelf", modifier = Modifier.offset(48.px, 34.px),
+            style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 19.fs, color = Ink.Muted))
 
         // left: the box, and a button to turn it
         Column(Modifier.offset(36.px, 92.px).width(232.px), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -159,22 +157,23 @@ fun DetailScreen(
                     Box3D(t, angle, tapeText = tapeRelease(tape)?.let { "$it release" } ?: "Edition unresolved", dvd = dvd)
                 }
             }
-            val view = when (angle) { 0f -> "FRONT"; 90f -> "SPINE"; 180f -> "BACK"; else -> "3/4" }
-            StoreButton("↻ TURN BOX · $view", Modifier.padding(top = 12.px), Color.White.alpha(0.45f), Ink.RailText, {
+            val view = when (angle) { 0f -> "front"; 90f -> "spine"; 180f -> "back"; else -> "angle" }
+            StoreButton("↻  Turn box · $view", Modifier.padding(top = 12.px), Color.White.alpha(0.3f), Ink.RailText, {
                 angle = BOX_VIEWS[(BOX_VIEWS.indexOf(angle) + 1) % BOX_VIEWS.size]
-            }, size = 15)
+            }, size = 16)
         }
 
         // middle: the writing. Everything shrinks to fit rather than being cut off.
         Column(Modifier.offset(282.px, 92.px).width(376.px).height(414.px)) {
-            FitText(t.name.uppercase(), modifier = Modifier.fillMaxWidth(), maxLines = 3, minScale = 0.45f,
-                style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = 60.fs, lineHeight = 62.fs,
-                    letterSpacing = 1f.fs, color = Color.White, shadow = Shadow(Color.Black, Offset(0f, 3f), 10f)))
+            // two lines at most: a long title steps down in size instead of pushing everything below it down
+            FitText(t.name.uppercase(), modifier = Modifier.fillMaxWidth(), maxLines = 2, minScale = 0.5f,
+                style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = 58.fs, lineHeight = 60.fs,
+                    color = Color.White, shadow = Shadow(Color.Black, Offset(0f, 3f), 10f)))
             val art = t.art
             val minutes = art?.runtime ?: tape?.minutes
-            val meta = listOfNotNull(t.year, art?.rating, minutes?.let { "$it MIN" }, art?.director?.uppercase()).joinToString(" · ")
-            if (meta.isNotBlank()) Text(meta, modifier = Modifier.padding(top = 8.px), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = Type.Mono, fontSize = 14.fs, color = Ink.Lavender))
+            val meta = listOfNotNull(t.year, art?.rating, minutes?.let { "$it min" }, art?.director?.let { "Dir. $it" }).joinToString("  ·  ")
+            if (meta.isNotBlank()) Text(meta, modifier = Modifier.padding(top = 10.px), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 18.fs, color = Ink.Muted))
             FitText(t.overview ?: "No summary yet.", modifier = Modifier.padding(top = 12.px).fillMaxWidth().weight(1f, fill = false),
                 maxLines = 9, minScale = 0.62f,
                 style = TextStyle(fontFamily = Type.Barlow, fontSize = 19.fs, lineHeight = 27.fs, color = Ink.Body))
@@ -195,31 +194,31 @@ fun DetailScreen(
                 scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
                 colors = ClickableSurfaceDefaults.colors(containerColor = Color.White.alpha(0.05f), focusedContainerColor = Ink.Gold,
                     contentColor = Color.White, focusedContentColor = Ink.Dark),
-                border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(1.px, Color(0x4DCFD4FF)), shape = shape)),
+                border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(1.px, Color(0x40F3F1EA)), shape = shape)),
             ) {
                 Row(Modifier.padding(horizontal = 14.px, vertical = 10.px), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.px)) {
-                    Text(if (dvd) "DISC" else "TAPE", style = TextStyle(fontFamily = Type.Mono, fontSize = 12.fs, letterSpacing = 1.4f.fs,
+                    Text(if (dvd) "Disc" else "Tape", style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 16.fs,
                         color = if (tf) Ink.Dark else Ink.Muted))
                     Text(tapeText, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 17.fs))
-                    Text(if (many) "${tapeIndex + 1} OF ${t.tapes.size} ›" else "1 OF 1",
-                        style = TextStyle(fontFamily = Type.Mono, fontSize = 12.fs, color = if (tf) Ink.Dark else Ink.Gold))
+                    Text(if (many) "${tapeIndex + 1} of ${t.tapes.size}  ›" else "Only copy",
+                        style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 16.fs, color = if (tf) Ink.Dark else Ink.Muted))
                 }
             }
             Row(Modifier.padding(top = 16.px), horizontalArrangement = Arrangement.spacedBy(12.px)) {
-                GoldButton("▶ PLAY TAPE", Modifier.focusRequester(play)) {
+                GoldButton("▶  Play tape", Modifier.focusRequester(play)) {
                     if (tape != null) ctx.startActivity(PlayerActivity.intent(ctx, t.name, tape))
                 }
-                StoreButton(if (onWatchlist) "✓ ON WATCHLIST" else "+ WATCHLIST", Modifier, Color.White.alpha(0.6f), Color.White,
+                StoreButton(if (onWatchlist) "✓  On watchlist" else "+  Watchlist", Modifier, Color.White.alpha(0.35f), Ink.RailText,
                     onToggleWatchlist, chosen = onWatchlist)
             }
         }
 
         // bottom: spines of similar movies, standing on the shelf
-        if (related.isNotEmpty()) Column(Modifier.offset(48.px, 512.px)) {
-            Text("ALSO ON THE SHELF", style = TextStyle(fontFamily = Type.Mono, fontSize = 12.fs, letterSpacing = 1.7f.fs, color = Ink.Soft))
-            Row(Modifier.padding(top = 10.px), horizontalArrangement = Arrangement.spacedBy(12.px)) {
+        if (related.isNotEmpty()) Column(Modifier.offset(48.px, 500.px)) {
+            Text("More like this", style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Medium, fontSize = 23.fs, color = Color.White))
+            Row(Modifier.padding(top = 8.px), horizontalArrangement = Arrangement.spacedBy(12.px)) {
                 for (r in related) {
                     var f by remember(r.key) { mutableStateOf(false) }
                     Box(Modifier.lift(if (f) (-6).px else 0.px)) {
@@ -247,7 +246,7 @@ private fun TapeChooser(t: Title, current: Int, onPick: (Int) -> Unit) {
         Column(Modifier.width(760.px).fillMaxHeight(0.86f)
             .background(Brush.verticalGradient(listOf(Color(0xFF0C1340), Ink.Navy)), RoundedCornerShape(12.px))
             .border(3.px, Ink.Gold, RoundedCornerShape(12.px)).padding(28.px)) {
-            Text("PICK A TAPE", style = TextStyle(fontFamily = Type.Mono, fontSize = 13.fs, letterSpacing = 1.6f.fs, color = Ink.Gold))
+            Text("Pick a tape", style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 18.fs, color = Ink.Muted))
             Text(t.name.uppercase(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = 34.fs, color = Color.White))
             Spacer(Modifier.height(14.px))
@@ -263,8 +262,8 @@ private fun TapeChooser(t: Title, current: Int, onPick: (Int) -> Unit) {
                         Row(Modifier.padding(horizontal = 18.px, vertical = 10.px), verticalAlignment = Alignment.CenterVertically) {
                             Text(tapeName(t, i), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Bold, fontSize = 21.fs))
-                            Text(listOfNotNull(tp.minutes?.let { "$it min" }, if (sel) "SELECTED" else null).joinToString(" · "),
-                                style = TextStyle(fontFamily = Type.Mono, fontSize = 13.fs))
+                            Text(listOfNotNull(tp.minutes?.let { "$it min" }, if (sel) "Chosen" else null).joinToString("  ·  "),
+                                style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 17.fs))
                         }
                     }
                 }

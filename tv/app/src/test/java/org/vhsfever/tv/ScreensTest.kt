@@ -108,7 +108,10 @@ abstract class ScreensBase(private val tag: String) {
         // a move to the next shelf: a different box, and either the same column or the next
         // shelf sliding up (rows fold up and the new shelf may slide to the steady spot)
         assertTrue("Down didn't move", b1 != b0)
-        assertTrue("Down moved sideways, from $before to $after",
+        // the genre signs sit between the first and second shelves: Down from the first shelf lands on a sign
+        // (wider and shorter than a box), anywhere along its row
+        val onSign = after.height < before.height * 0.8f && after.width > before.width
+        assertTrue("Down moved sideways, from $before to $after", onSign ||
             kotlin.math.abs(after.left - before.left) < before.width / 2 ||
                 kotlin.math.abs(after.top - before.top) > before.height / 4)
         rule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
@@ -116,7 +119,7 @@ abstract class ScreensBase(private val tag: String) {
         shot("1-home-down2")
         val (b2, third) = focused()
         assertTrue("second Down didn't move", b2 != b1 && b2 != b0)
-        assertTrue("second Down moved sideways, from $after to $third",
+        assertTrue("second Down moved sideways, from $after to $third", onSign ||
             kotlin.math.abs(third.left - after.left) < after.width / 2 ||
                 kotlin.math.abs(third.top - after.top) > after.height / 4)
     }

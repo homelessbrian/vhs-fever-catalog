@@ -305,8 +305,8 @@ fun Box3D(t: Title, angle: Float, tapeText: String, dvd: Boolean, modifier: Modi
     }
 }
 
-fun miniSpineWidth(t: Title) = if (isDvd(t)) 30 else 48
-const val MINI_SPINE_HEIGHT = 156
+fun miniSpineWidth(t: Title) = if (isDvd(t)) 36 else 58
+const val MINI_SPINE_HEIGHT = 168
 
 /** The little upright spine used in "Similar movies" (DVDs thinner, like the real thing). */
 @Composable
@@ -316,7 +316,7 @@ fun MiniSpine(t: Title, modifier: Modifier = Modifier) {
     val style = sleeveStyle(t)
     if (style.kids && !dvd) {
         Box(modifier.size(miniSpineWidth(t).px, MINI_SPINE_HEIGHT.px).clip(RoundedCornerShape(2.px)).boxWear(t, WearFace.Spine)) {
-            KidsSpineBody(t, kidsTheme(style, c), miniSpineWidth(t).px, mini = true, titleSize = 13); SpineSheen()
+            KidsSpineBody(t, kidsTheme(style, c), miniSpineWidth(t).px, mini = true, titleSize = 16); SpineSheen()
         }
         return
     }
@@ -325,7 +325,7 @@ fun MiniSpine(t: Title, modifier: Modifier = Modifier) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             SpineCap(dvd, 16.px, big = false)
             Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.px), contentAlignment = Alignment.Center) {
-                SpineTitle(t, 0.84f, titleSize = if (dvd) 10 else 13, maxLines = 2)
+                SpineTitle(t, 0.84f, titleSize = if (dvd) 12 else 17, maxLines = 2)
             }
             Text(yearText(t), style = TextStyle(fontFamily = Type.Mono, fontSize = 8.fs, color = Ink.CoverCream))
             Barcode(barcodeText(t), Modifier.padding(top = 5.px, bottom = 7.px).size(if (dvd) 12.px else 18.px, 22.px), vertical = true)
