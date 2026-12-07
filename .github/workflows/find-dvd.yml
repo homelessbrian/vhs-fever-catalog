@@ -1,0 +1,31 @@
+name: Find DVD items
+
+# Manual only: run it from the Actions tab when a DVD sweep is wanted.
+# A small survey each run; listing a whole source (--full) is a deliberate
+# choice for a local run, not something this workflow does.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  find-dvd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tests
+        run: python3 -m unittest discover -s tests
+      - name: DVD discovery survey
+        run: |
+          mkdir -p dvd-survey
+          python3 scripts/discover_dvd_items.py --output-dir dvd-survey --max-pages 3 --sample 5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dvd-survey
+          path: dvd-survey
+          retention-days: 30
