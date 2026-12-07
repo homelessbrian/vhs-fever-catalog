@@ -7,8 +7,8 @@
     <application
         android:label="VIDEO FEVER"
         android:largeHeap="true"
-        android:icon="@drawable/banner"
-        android:banner="@drawable/banner"
+        android:icon="@drawable/video_fever_banner"
+        android:banner="@drawable/video_fever_banner"
         android:theme="@style/Theme.VhsFeverTv"
         android:usesCleartextTraffic="false">
         <activity
