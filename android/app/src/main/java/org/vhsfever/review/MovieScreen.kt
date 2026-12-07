@@ -231,6 +231,21 @@ fun MovieScreen(m: AppModel, fileId: String) {
             OutlinedTextField(notes, { notes = it }, label = { Text("Tape notes") }, placeholder = { Text("e.g. Canadian copy, clamshell, rental") },
                 singleLine = true, colors = fieldColors(), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
 
+            SectionLabel("On the TV", C.gold)
+            val d = m.decisionFor(f)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { m.togglePlayFirst(f) }, shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f).height(46.dp)) {
+                    Text(if (d?.playFirst == true) "★ Plays first" else "☆ Play first", color = C.text)
+                }
+                OutlinedButton(onClick = { m.toggleManagerPick(f) }, shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f).height(46.dp)) {
+                    Text(if (m.isManagerPick(f)) "♛ Manager's pick" else "♔ Manager's pick", color = C.text)
+                }
+            }
+            Text("Play first chooses which copy the TV plays. Manager's pick puts this movie on the Manager's Picks shelf. " +
+                "Either one also marks this copy good.", color = C.muted, fontSize = 12.sp)
+
             if (f.editionId != null) {
                 SectionLabel("Apply to")
                 ScopeOption("This file" + if (f.copyIds.isNotEmpty()) " and its Archive copy" else "", !allInRelease) { allInRelease = false }

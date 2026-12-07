@@ -19,9 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
@@ -36,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,7 +63,8 @@ import coil.compose.AsyncImage
 
 /**
  * One file, everything on one screen, no scrolling:
- * video · file line · bot line · the movie (poster, genres, story) · Bad / Good.
+ * a still picture to tap and play · file line · one line saying who thinks what ·
+ * the movie (poster, genres, story) · Bad / Good.
  * Bad swaps the movie card for the reasons; one tap on a reason saves and moves on.
  */
 @Composable
@@ -93,11 +93,10 @@ fun ReviewScreen(m: AppModel, fileId: String) {
         ListStatusBar(m)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             FileLine(m, f)
-            // While a newer list is coming in, the robot's call here may be out of date: don't offer it.
-            if (m.updating == null) m.robotFor(f)?.let { g -> RobotLine(g, d?.status, d?.robot) { m.agreeWithRobot(f.id); goNext() } }
-            if (m.updating == null) m.claudeFor(f)?.let { pick -> ClaudeLine(pick, d?.status) { m.agreeWithClaude(f.id); goNext() } }
-            // The card takes what's left; on a very small phone it can scroll on its own.
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // While a newer list is coming in, the calls here may be out of date: don't show them.
+            if (m.updating == null) VerdictLine(m, f)
+            // The card takes what's left.
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (picking) BadReasons(m, f, onPick = { saveBad(listOf(it), "") }, onOther = { otherReason = "" },
                     onCancel = { picking = false })
                 else MovieCard(m, f) { m.open(Screen.MovieEdit(f.id)) }
@@ -113,7 +112,7 @@ fun ReviewScreen(m: AppModel, fileId: String) {
                     modifier = Modifier.weight(1f).height(52.dp)) {
                     Text(if (picking) "Pick a reason ↑" else "✕  Bad", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
-                Button(onClick = { m.markGood(f, notes); goNext() }, shape = RoundedCornerShape(14.dp),
+                Button(onClick = { m.markGoodShown(f, notes); goNext() }, shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = C.good, contentColor = Color(0xFF0D2416)),
                     modifier = Modifier.weight(1f).height(52.dp)) {
                     Text("✓  Good", fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -125,9 +124,6 @@ fun ReviewScreen(m: AppModel, fileId: String) {
                 Text(if (n > 1) "$i of $n" else "", color = C.muted, fontSize = 12.sp)
                 Spacer(Modifier.weight(1f))
                 SmallLink(if (notes.isNotBlank()) "Notes (1)" else "Notes", C.gold) { editNotes = true }
-                // Which copy the TV plays first for this movie
-                if (d?.status != "bad") SmallLink(if (d?.playFirst == true) "★ Plays first" else "☆ Play first",
-                    if (d?.playFirst == true) C.good else C.gold) { m.togglePlayFirst(f) }
                 if (m.lastUndoLabel != null) SmallLink("Undo", C.gold) { m.undoLast()?.let { id -> m.replaceTop(Screen.Review(id)) } }
                 Spacer(Modifier.weight(1f))
                 // In "To review", Skip goes to the next file that still needs a decision.
@@ -189,41 +185,49 @@ private fun FileLine(m: AppModel, f: FileItem) {
     }
 }
 
-/** What the bot thinks, in one line, with one-tap Agree when it's sure. */
+/** One line saying who thinks what about this file: the bot, Muse, or both. No button here — the Good button below takes whichever match is shown. */
 @Composable
-fun RobotLine(g: RobotGuess, myStatus: String?, myRobot: String?, onAgree: () -> Unit) {
-    val color = when (g.verdict) { "good" -> C.good; "bad" -> C.bad; else -> C.warn }
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.panel).border(1.dp, color, RoundedCornerShape(12.dp))
-        .padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text("Bot: " + g.label, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val why = if (g.verdict == "good") g.formatClues.firstOrNull() else g.why.firstOrNull()
-            why?.let { Text(it, color = C.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        }
-        if (myStatus == null && g.verdict in setOf("good", "bad")) Button(onClick = onAgree, shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color(0xFF111111)),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp),
-            modifier = Modifier.height(36.dp)) { Text("Agree", fontWeight = FontWeight.Bold) }
-        else if (myStatus != null) Text(if (myStatus == g.verdict) "Agreed" + (if (myRobot == "agreed_all") " (all)" else "") else "You disagreed",
-            color = if (myStatus == g.verdict) C.good else C.warn, fontSize = 12.sp)
+private fun VerdictLine(m: AppModel, f: FileItem) {
+    val d = m.decisionFor(f)
+    val g = m.robotFor(f)
+    val pick = m.claudeFor(f)
+    if (g == null && pick == null) return
+    val (movie, _) = m.movieFor(f)
+    // Do the bot and Muse agree on the same movie?
+    val sameMovie = pick != null && g != null &&
+        pick.movie.tmdbId == (f.botMovie?.tmdbId ?: movie?.tmdbId)
+    val color = when {
+        pick != null -> C.good
+        g?.verdict == "good" -> C.good
+        g?.verdict == "bad" -> C.bad
+        else -> C.warn
     }
-}
-
-/** Muse's confident match, in one line, with one-tap Agree. Brian still makes the final call. */
-@Composable
-fun ClaudeLine(pick: ClaudePick, myStatus: String?, onAgree: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.panel).border(1.dp, C.good, RoundedCornerShape(12.dp))
-        .padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text("Muse: " + pick.movie.heading, color = C.good, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (pick.why.isNotBlank()) Text(pick.why, color = C.muted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val main = when {
+        d?.status == "bad" -> "You marked it bad"
+        d?.robot == "claude" -> "✓ You agreed with Muse"
+        d?.robot == "agreed" || d?.robot == "agreed_all" -> "✓ You agreed with the bot" + (if (d?.robot == "agreed_all") " (all)" else "")
+        d?.status == "good" -> "✓ You marked it good"
+        g != null && pick != null && sameMovie -> "Bot is sure · Muse agrees"
+        g != null -> "Bot: " + g.label
+        else -> "Muse: " + (pick?.movie?.heading ?: "")
+    }
+    val sub = when {
+        d != null -> when {
+            g != null && pick != null && sameMovie -> "Bot is sure · Muse agrees"
+            g != null -> "Bot: " + g.label
+            else -> "Muse: " + (pick?.movie?.heading ?: "")
         }
-        if (myStatus == null) Button(onClick = onAgree, shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = C.good, contentColor = Color(0xFF111111)),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp),
-            modifier = Modifier.height(36.dp)) { Text("Agree", fontWeight = FontWeight.Bold) }
-        else Text(if (myStatus == "good") "Agreed" else "You disagreed",
-            color = if (myStatus == "good") C.good else C.warn, fontSize = 12.sp)
+        g != null && pick != null && !sameMovie -> "Muse: " + pick.movie.heading
+        g != null -> (if (g.verdict == "good") g.formatClues.firstOrNull() else g.why.firstOrNull())
+            ?: pick?.why?.takeIf { it.isNotBlank() }
+        else -> pick?.why?.takeIf { it.isNotBlank() }
+    }
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.panel).border(1.dp, color, RoundedCornerShape(12.dp))
+        .padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(main, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            sub?.let { Text(it, color = C.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
     }
 }
 
@@ -232,6 +236,7 @@ fun ClaudeLine(pick: ClaudePick, myStatus: String?, onAgree: () -> Unit) {
 private fun MovieCard(m: AppModel, f: FileItem, onFix: () -> Unit) {
     val (movie, confirmed) = m.movieFor(f)
     val genres = m.genresFor(f)
+    var storyFull by remember(f.id) { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.panel).clickable(onClick = onFix).padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(84.dp, 126.dp).clip(RoundedCornerShape(6.dp)).background(C.panel2)) {
@@ -251,21 +256,11 @@ private fun MovieCard(m: AppModel, f: FileItem, onFix: () -> Unit) {
             }, color = if (confirmed || (f.botMovie != null && movie?.tmdbId == f.botMovie.tmdbId)) C.good else C.warn, fontSize = 12.sp)
             if (genres.isNotEmpty()) Text(genres.joinToString(" · "), color = C.gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             (movie?.overview ?: f.botMovie?.overview ?: f.guess?.overview)?.let {
-                Text(it, color = C.muted, fontSize = 12.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                Text(it, color = C.muted, fontSize = 12.sp, maxLines = if (storyFull) 8 else 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clickable { storyFull = !storyFull })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Change movie ›", color = C.gold, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                Spacer(Modifier.weight(1f))
-                // Hand-picked for the Manager's Picks shelf on the TV
-                if (m.decisionFor(f)?.status != "bad") {
-                    val pick = m.isManagerPick(f)
-                    Text(if (pick) "♛ Manager's pick" else "♔ Manager's pick", color = if (pick) Color(0xFF0D2416) else C.gold,
-                        fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                            .background(if (pick) C.good else Color.Transparent)
-                            .border(1.dp, if (pick) C.good else C.gold, RoundedCornerShape(10.dp))
-                            .clickable { m.toggleManagerPick(f) }.padding(horizontal = 8.dp, vertical = 4.dp))
-                }
             }
         }
     }
@@ -325,11 +320,9 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
     val sound = m.soundFor(f)
     var error by remember(f.id) { mutableStateOf<String?>(null) }
     var liveAudio by remember(f.id) { mutableStateOf<Boolean?>(null) }
-    val player = remember(f.id) {
-        ExoPlayer.Builder(ctx).build().apply {
-            setMediaItem(MediaItem.fromUri(playable.url)); prepare(); playWhenReady = true
-        }
-    }
+    // A still picture until Brian taps play: no autoplay, no player spinning up on every card.
+    var playing by remember(f.id) { mutableStateOf(false) }
+    val player = remember(f.id) { ExoPlayer.Builder(ctx).build() }
     DisposableEffect(player) {
         val l = object : Player.Listener {
             override fun onPlayerError(e: PlaybackException) { error = "Can’t play this file on the phone (${e.errorCodeName})" }
@@ -337,6 +330,32 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
         }
         player.addListener(l)
         onDispose { player.removeListener(l); player.release() }
+    }
+    LaunchedEffect(playing) {
+        if (playing) { player.setMediaItem(MediaItem.fromUri(playable.url)); player.prepare(); player.play() }
+        else player.pause()
+    }
+    val bits = listOfNotNull(
+        when {
+            sound == null -> null
+            sound.verdict in SOUND_PROBLEMS -> soundLabel(sound.verdict)
+            liveAudio == false -> "No sound track"
+            else -> "♪ OK"
+        },
+        sound?.width?.let { "${it}×${sound.height}" },
+        if (playable.id != f.id) "MP4 copy" else null,
+    )
+    val badSound = sound?.verdict in SOUND_PROBLEMS || liveAudio == false
+    if (!playing) {
+        Box(Modifier.fillMaxWidth().height(96.dp).background(Color.Black)
+            .clickable { playing = true }, contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("▶", color = C.text, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                Text(listOfNotNull("Tap to play", mins(f.durationSec), bits.joinToString(" · ").ifEmpty { null })
+                    .joinToString(" · "), color = if (badSound) C.warn else C.muted, fontSize = 12.sp)
+            }
+        }
+        return
     }
     Column {
         Box(Modifier.fillMaxWidth().background(Color.Black), contentAlignment = Alignment.Center) {
@@ -354,18 +373,7 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
                     .background(C.panel2).padding(horizontal = 9.dp, vertical = 4.dp))
             }
             Spacer(Modifier.weight(1f))
-            val bits = listOfNotNull(
-                when {
-                    sound == null -> null
-                    sound.verdict in SOUND_PROBLEMS -> soundLabel(sound.verdict)
-                    liveAudio == false -> "No sound track"
-                    else -> "♪ OK"
-                },
-                sound?.width?.let { "${it}×${sound.height}" },
-                if (playable.id != f.id) "MP4 copy" else null,
-            )
-            val bad = sound?.verdict in SOUND_PROBLEMS || liveAudio == false
-            Text(bits.joinToString(" · "), color = if (bad) C.warn else C.muted, fontSize = 11.sp, maxLines = 1)
+            Text(bits.joinToString(" · "), color = if (badSound) C.warn else C.muted, fontSize = 11.sp, maxLines = 1)
         }
     }
 }

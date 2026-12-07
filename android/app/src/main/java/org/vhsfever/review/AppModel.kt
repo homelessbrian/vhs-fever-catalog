@@ -313,7 +313,7 @@ class AppModel(private val ctx: Context) {
     fun robotFor(f: FileItem): RobotGuess? = robot[f.id] ?: f.originalId?.let { robot[it] }
 
     /** Take the bot's call for one file. Files it isn't sure about have nothing to agree with. */
-    fun agreeWithRobot(fileId: String): Boolean {
+    fun agreeWithRobot(fileId: String, notes: String = ""): Boolean {
         val f = byId[fileId] ?: return false
         val g = robotFor(f) ?: return false
         if (g.verdict != "good" && g.verdict != "bad") return false
@@ -321,7 +321,7 @@ class AppModel(private val ctx: Context) {
         update(fileId, "Agreed with the bot") {
             it.copy(status = g.verdict, movie = it.movie ?: shown, reasons = if (g.verdict == "bad") listOfNotNull(g.reason) else emptyList(),
                 otherReason = if (g.verdict == "bad" && g.reason == null) "bot: " + g.why.firstOrNull().orEmpty() else "",
-                robot = "agreed")
+                notes = notes.ifBlank { it.notes }, robot = "agreed")
         }
         return true
     }
@@ -329,14 +329,29 @@ class AppModel(private val ctx: Context) {
     fun claudeFor(f: FileItem): ClaudePick? = claudePicks[f.id] ?: f.originalId?.let { claudePicks[it] }
 
     /** Take Muse's match for one file: marked good with Muse's movie, noted as Muse's call. */
-    fun agreeWithClaude(fileId: String): Boolean {
+    fun agreeWithClaude(fileId: String, notes: String = ""): Boolean {
         val f = byId[fileId] ?: return false
         val pick = claudeFor(f) ?: return false
         update(fileId, "Agreed with Muse") {
             it.copy(status = "good", movie = it.movie ?: pick.movie, robot = "claude",
-                notes = listOf(it.notes, "Muse check: " + pick.why).filter { n -> n.isNotBlank() }.joinToString(" · "))
+                notes = listOf(notes.ifBlank { it.notes }, "Muse check: " + pick.why).filter { n -> n.isNotBlank() }.joinToString(" · "))
         }
         return true
+    }
+
+    /**
+     * The one Good button: takes whichever match is on screen and records whose call it was —
+     * Muse's pick, the bot's sure movie, or just the movie shown with no one vouching for it.
+     */
+    fun markGoodShown(f: FileItem, notes: String) {
+        val (mv, _) = movieFor(f)
+        val pick = claudeFor(f)
+        val g = robotFor(f)
+        when {
+            pick != null && mv?.tmdbId == pick.movie.tmdbId -> agreeWithClaude(f.id, notes)
+            g?.verdict == "good" && mv?.tmdbId == f.botMovie?.tmdbId -> agreeWithRobot(f.id, notes)
+            else -> markGood(f, notes)
+        }
     }
 
     // ------------------------------------------------------------------ effective values
