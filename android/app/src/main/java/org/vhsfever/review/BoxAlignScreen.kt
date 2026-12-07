@@ -56,7 +56,9 @@ import coil.imageLoader
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /** The lines that can be dragged: the two spine lines (wraps only) and the four edges. */
 private enum class Line(val label: String, val vertical: Boolean) {
@@ -93,12 +95,13 @@ fun BoxAlignScreen(m: AppModel, key: String, spineFrom: String? = null) {
         else (b.adjustFor(key, c) ?: Adjust(c.sleeve, if (c.kind == "wrap") c.folds ?: DEFAULT_FOLDS else null))
             .let { if (it.flip == null && b.isFlipped(key, c)) it.copy(flip = true) else it }
     }
-    var a by remember(key, c.id) { mutableStateOf(start) }
-    var selected by remember { mutableStateOf<Line?>(null) }
+    var a by remember(key, c.id, spineMode) { mutableStateOf(start) }
+    var selected by remember(key, c.id) { mutableStateOf<Line?>(null) }
     var original by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
     val ctx = LocalContext.current
     LaunchedEffect(c.url) {
+        original = null; loadError = null
         val r = ctx.imageLoader.execute(ImageRequest.Builder(ctx).data(c.url).allowHardware(false).size(2400).build())
         val bitmap = ((r as? SuccessResult)?.drawable as? BitmapDrawable)?.bitmap
         if (bitmap != null) original = bitmap else loadError = "Couldn't load the picture."
@@ -148,8 +151,10 @@ fun BoxAlignScreen(m: AppModel, key: String, spineFrom: String? = null) {
             else {
                 val state = rememberUpdatedState(a)
                 // zoom: 1 = whole picture; pan offset in pixels of the view
-                var zoom by remember(c.id, a.rotate) { mutableStateOf(1f) }
-                var pan by remember(c.id, a.rotate) { mutableStateOf(Offset.Zero) }
+                // Keyed on the picture only, not the rotation, so zooming in
+                // to line up a box survives a 1-degree straightening tap.
+                var zoom by remember(c.id) { mutableStateOf(1f) }
+                var pan by remember(c.id) { mutableStateOf(Offset.Zero) }
                 var viewSize by remember { mutableStateOf(IntSize.Zero) }
                 fun clampPan(p: Offset, z: Float): Offset {
                     val w = viewSize.width.toFloat(); val h = viewSize.height.toFloat()
@@ -240,15 +245,10 @@ fun BoxAlignScreen(m: AppModel, key: String, spineFrom: String? = null) {
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // a sideways or upside-down scan: turn it a quarter at a time (the lines start over)
-                    Chip("Rotate ⟳", false, {
-                        val turned = Math.floorMod(a.rotate + 90, 360)
-                        val o = original
-                        val wide = o != null && (if (turned % 180 == 0) o.width > o.height * 1.15f else o.height > o.width * 1.15f)
-                        a = if (spineMode) spineDefault(turned)
-                            else Adjust(c.sleeve, if (wide) c.folds?.takeIf { turned == 0 } ?: DEFAULT_FOLDS else null, rotate = turned, flip = a.flip)
-                        selected = null
-                    })
+                    // Straighten a slightly crooked scan: one degree per tap, either way.
+                    // The trim turns with the picture, so a lined-up box stays lined up.
+                    Chip("⟲ 1°", false, { a = rotateAdjust(a, -1); selected = null })
+                    Chip("1° ⟳", false, { a = rotateAdjust(a, 1); selected = null })
                     if (!spineMode) Chip(if (a.folds != null) "Whole wrap: back, spine, front" else "Front only", a.folds != null, {
                         a = if (a.folds != null) a.copy(folds = null) else a.copy(folds = c.folds ?: DEFAULT_FOLDS)
                         selected = null
@@ -291,6 +291,43 @@ fun BoxAlignScreen(m: AppModel, key: String, spineFrom: String? = null) {
 private fun valueOfLine(a: Adjust, l: Line): Float = when (l) {
     Line.LEFT -> a.left; Line.RIGHT -> a.right; Line.TOP -> a.top; Line.BOTTOM -> a.bottom
     Line.FOLD_L -> a.folds?.first ?: 0f; Line.FOLD_R -> a.folds?.second ?: 0f
+}
+
+/**
+ * Turn a line-up by a few degrees, so a lined-up box stays lined up after a straightening tap.
+ * The picture is the original turned by [Adjust.rotate] degrees, and the trim is fractions of
+ * that turned picture — so turning the picture by [degrees] means turning the trim by the
+ * same amount: each corner of the trim is spun about the centre of the picture and the new
+ * trim is the bounding box of the spun corners. A spine line is a vertical line, so it is
+ * spun by its middle and read back as a vertical line. For a degree or two this is exact
+ * enough to notice nothing: the bounding box only grows by a hair (a degree of a nearly
+ * full-frame trim stays inside the frame).
+ * A wrap stays a wrap and a front-only scan stays front-only: turning by a degree never
+ * adds or removes folds, and never flips anything.
+ */
+private fun rotateAdjust(a: Adjust, degrees: Int): Adjust {
+    val turned = Math.floorMod(a.rotate + degrees, 360)
+    val rad = Math.toRadians(degrees.toDouble())
+    val c = cos(rad); val s = sin(rad)
+    // Spin a point clockwise (screen space, y down) about the centre of the picture,
+    // the same way the picture itself is turned.
+    fun spin(x: Float, y: Float): Pair<Float, Float> {
+        val dx = x - 0.5f; val dy = y - 0.5f
+        return (0.5f + (dx * c - dy * s).toFloat()) to (0.5f + (dx * s + dy * c).toFloat())
+    }
+    val corners = listOf(spin(a.left, a.top), spin(a.right, a.top), spin(a.right, a.bottom), spin(a.left, a.bottom))
+    val gap = 0.01f
+    val left = corners.minOf { it.first }.coerceIn(0f, 1f)
+    val right = corners.maxOf { it.first }.coerceIn(0f, 1f)
+    val top = corners.minOf { it.second }.coerceIn(0f, 1f)
+    val bottom = corners.maxOf { it.second }.coerceIn(0f, 1f)
+    val folds = a.folds?.let { f ->
+        val midY = (a.top + a.bottom) / 2f
+        val first = spin(f.first, midY).first.coerceIn(left + gap, right - gap)
+        val second = spin(f.second, midY).first.coerceIn(first + gap, right - gap)
+        first to second
+    }
+    return a.copy(left = left, right = right, top = top, bottom = bottom, folds = folds, rotate = turned)
 }
 
 /** One cut piece of the picture, drawn at its own shape and full height. */

@@ -17,7 +17,7 @@ data class Adjust(
     val sleeve: String,
     val folds: Pair<Float, Float>?,
     val left: Float = 0f, val right: Float = 1f, val top: Float = 0f, val bottom: Float = 1f,
-    /** Quarter turns clockwise (0, 90, 180, 270); the lines are on the turned picture. */
+    /** Degrees clockwise (0–359), one degree per tap of the rotate buttons; the lines are on the turned picture. */
     val rotate: Int = 0,
     /** A wrap scanned front | spine | back: true swaps them, false keeps them. Null lets the bot decide. */
     val flip: Boolean? = null,
@@ -96,14 +96,26 @@ object ArchiveArt {
     fun search(query: String): List<ArtCandidate> {
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
-        val item = ITEM_LINK.find(q)?.groupValues?.get(1)
-            ?: q.takeIf { !it.contains(' ') && it.length > 3 && it.any { c -> c == '-' || c == '_' } }
-        val items: List<Pair<String, String>> = if (item != null) listOf(item to item) else {
-            val url = "https://archive.org/advancedsearch.php?q=" + enc("title:($q) AND (mediatype:image OR collection:vhsvault OR collection:vhs-cover-art)") +
-                "&fl[]=identifier&fl[]=title&rows=12&output=json"
-            JSONObject(Http.request(url)).optJSONObject("response")?.optJSONArray("docs").objects()
-                .map { it.optString("identifier") to (it.optStringOrNull("title") ?: it.optString("identifier")) }
-        }
+        val linkItem = ITEM_LINK.find(q)?.groupValues?.get(1)
+        // one word with a dash in it looks like an Archive item id — but it might just be a title
+        val guessedItem = linkItem ?: q.takeIf { !it.contains(' ') && it.length > 3 && it.any { c -> c == '-' || c == '_' } }
+        val items: List<Pair<String, String>> = if (guessedItem != null) listOf(guessedItem to guessedItem) else byTitle(q)
+        val out = picturesOf(items)
+        // a guessed id that matches nothing was probably a title after all: search by words instead
+        if (out.isEmpty() && guessedItem != null && linkItem == null) return picturesOf(byTitle(q))
+        return out
+    }
+
+    /** Archive items whose title matches these words. */
+    private fun byTitle(q: String): List<Pair<String, String>> {
+        val url = "https://archive.org/advancedsearch.php?q=" + enc("title:($q) AND (mediatype:image OR collection:vhsvault OR collection:vhs-cover-art)") +
+            "&fl[]=identifier&fl[]=title&rows=12&output=json"
+        return JSONObject(Http.request(url)).optJSONObject("response")?.optJSONArray("docs").objects()
+            .map { it.optString("identifier") to (it.optStringOrNull("title") ?: it.optString("identifier")) }
+    }
+
+    /** The pictures on these Archive pages (the Archive's own thumbnails and video frames left out). */
+    private fun picturesOf(items: List<Pair<String, String>>): List<ArtCandidate> {
         val out = mutableListOf<ArtCandidate>()
         for ((ident, title) in items.take(8)) {
             val meta = runCatching { JSONObject(Http.request("https://archive.org/metadata/${enc(ident)}")) }.getOrNull() ?: continue
@@ -196,8 +208,14 @@ class BoxArtRepo(private val token: String) {
             val titles = now.optJSONObject("titles") ?: JSONObject().also { now.put("titles", it) }
             val poster = titles.optJSONObject(key)?.optJSONObject("poster")
             if (pick == null) {
-                // back to the bot's box; a poster Brian picked stays picked
-                if (poster != null) titles.put(key, JSONObject().put("poster", poster).put("at", Instant.now().toString()))
+                // back to the bot's box; a poster Brian picked stays picked, and so do
+                // the separate back and spine — they belong to other pictures, not the pick
+                val before = titles.optJSONObject(key)
+                val keep = JSONObject()
+                before?.optJSONObject("back")?.let { keep.put("back", it) }
+                before?.optJSONObject("spine")?.let { keep.put("spine", it) }
+                if (poster != null) keep.put("poster", poster)
+                if (keep.length() > 0) { keep.put("at", Instant.now().toString()); titles.put(key, keep) }
                 else titles.remove(key)
             }
             else titles.put(key, JSONObject().put("pick", pick).put("at", Instant.now().toString())
@@ -270,6 +288,9 @@ class BoxArtModel(private val scope: CoroutineScope, private val token: () -> St
     var backs by mutableStateOf<Map<String, ArtCandidate>>(emptyMap()); private set
 
     fun setBack(key: String, c: ArtCandidate?) {
+        // The front can't be its own back.
+        val frontId = picks[key]?.takeIf { it != "none" } ?: onTv[key]
+        if (c != null && c.id == frontId) { status = "That's already the front — pick another picture for the back."; return }
         val before = backs
         backs = if (c == null) backs - key else backs + (key to c)
         status = "Saving…"
@@ -419,10 +440,11 @@ class BoxArtModel(private val scope: CoroutineScope, private val token: () -> St
     }
 
     /** Search the Archive for a movie's box with Brian's own words, or an Archive link. */
-    fun searchArchive(query: String) {
+    fun searchArchive(query: String, key: String) {
         if (query.isBlank()) return
         searching = true
         searchNote = "Searching the Archive…"
+        searchKey = key
         scope.launch {
             val r = withContext(Dispatchers.IO) { runCatching { ArchiveArt.search(query) } }
             searching = false
@@ -431,7 +453,13 @@ class BoxArtModel(private val scope: CoroutineScope, private val token: () -> St
         }
     }
 
-    fun clearSearch() { searchResults = emptyList(); searchNote = "" }
+    /** The movie the search on screen belongs to; a search stays while Brian lines up that movie's box. */
+    var searchKey by mutableStateOf<String?>(null); private set
+
+    fun clearSearch() { searchResults = emptyList(); searchNote = ""; searchKey = null }
+
+    /** Clear a search from another movie; keep this movie's search when coming back from lining up its box. */
+    fun clearSearchFor(key: String) { if (searchKey != null && searchKey != key) clearSearch() }
 
     /** The boxes listed for a movie: the bot's finds, plus one Brian found himself. */
     fun candidatesOf(t: ArtTitle): List<ArtCandidate> {

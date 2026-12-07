@@ -134,7 +134,7 @@ fun BoxArtPickScreen(m: AppModel, key: String) {
     var big by remember { mutableStateOf<ArtCandidate?>(null) }
     var bigPoster by remember { mutableStateOf<Tmdb.Poster?>(null) }
     var query by remember(key) { mutableStateOf(t.name) }
-    LaunchedEffect(key) { b.clearSearch(); b.loadInfo(t); b.loadPosters(t) }
+    LaunchedEffect(key) { b.clearSearchFor(key); b.loadInfo(t); b.loadPosters(t) }
     val listed = b.candidatesOf(t)
     val uri = LocalUriHandler.current
     Column(Modifier.fillMaxSize()) {
@@ -146,14 +146,14 @@ fun BoxArtPickScreen(m: AppModel, key: String) {
             item(span = { GridItemSpan(2) }) { MovieContext(m, t) }
             item(span = { GridItemSpan(2) }) { Column {
                 Text(when {
-                    picked == "none" -> "You picked the TMDB poster for this one."
-                    picked != null -> "You picked this movie's box. Tap another to change it."
-                    onTv != null -> "The box marked ON TV is showing now. Tap another to use it instead, or search below for a better one."
+                    picked == "none" -> "Showing the TMDB poster. Tap a box to use it instead."
+                    picked != null -> "Showing your pick. Tap another box to change it."
+                    onTv != null -> "Showing the box on the TV now. Tap another to change it."
                     t.sure -> "The bot picked the box marked BOT. Tap any box to use it instead."
-                    listed.isEmpty() -> "No boxes found yet; the TV shows the TMDB poster. Try searching below."
-                    else -> "The bot isn't sure. Tap the right box (a full wrap gives the TV a real back and spine too)."
-                } + if (listed.any { it.kind != "wrap" }) " Front and back scanned as two pictures? Tap the front, then \"Use as the back\" on the other. " +
-                    "Spine attached to the front or back? Tap that picture and pick \"Use as spine\"." else "", color = C.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp))
+                    listed.isEmpty() -> "No boxes found yet — the TV shows the TMDB poster. Try searching below."
+                    else -> "The bot isn't sure. Tap the right box — a full wrap gives the TV a real back and spine too."
+                } + if (listed.any { it.kind != "wrap" }) " Two pictures? Tap the front, then “Use as the back” on the other. " +
+                    "Spine on the front or back? Tap that picture, then “Use as spine”." else "", color = C.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp))
                 // straighten up the box that's showing: spine lines and trimmed edges
                 if (b.shown(t) != null && picked != "none") TextButton(onClick = { m.open(Screen.BoxAlign(key)) }) {
                     Text("Line up this box (spine and edges)", color = C.gold)
@@ -193,10 +193,10 @@ fun BoxArtPickScreen(m: AppModel, key: String) {
                     SectionLabel("Search the Archive yourself")
                     OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true,
                         placeholder = { Text("Words, or paste an Archive link") },
-                        trailingIcon = { IconButton(onClick = { b.searchArchive(query) }, enabled = !b.searching) {
+                        trailingIcon = { IconButton(onClick = { b.searchArchive(query, key) }, enabled = !b.searching) {
                             Icon(Icons.Filled.Search, "Search", tint = C.gold) } },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { b.searchArchive(query) }),
+                        keyboardActions = KeyboardActions(onSearch = { b.searchArchive(query, key) }),
                         colors = fieldColors(), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
                     if (b.searchNote.isNotEmpty()) Text(b.searchNote, color = C.muted, fontSize = 12.sp)
                     if (b.searchResults.isNotEmpty()) Text("Tap a picture to use it. A tall picture becomes the front; " +
@@ -228,6 +228,8 @@ fun BoxArtPickScreen(m: AppModel, key: String) {
         }
     }
     big?.let { c ->
+        // the front can't be its own back
+        val isFront = picked == c.id || (picked == null && onTv == c.id)
         Dialog(onDismissRequest = { big = null }) {
             Column(Modifier.clip(RoundedCornerShape(12.dp)).background(C.panel).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -237,7 +239,7 @@ fun BoxArtPickScreen(m: AppModel, key: String) {
                 Text(c.why.joinToString(" · "), color = C.muted, fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { b.pick(key, c.id, c.takeIf { it.source == "manual" }); big = null }) { Text("Use as front", color = C.gold) }
-                    if (c.kind != "wrap") TextButton(onClick = { b.setBack(key, c); big = null }) { Text("Use as back", color = C.gold) }
+                    if (c.kind != "wrap" && !isFront) TextButton(onClick = { b.setBack(key, c); big = null }) { Text("Use as back", color = C.gold) }
                     // mark the spine on this picture (a spine scanned attached to the front or the back)
                     if (c.kind != "wrap") TextButton(onClick = { big = null; m.open(Screen.BoxSpine(key, c.id)) }) { Text("Use as spine", color = C.gold) }
                 }
