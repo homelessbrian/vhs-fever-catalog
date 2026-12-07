@@ -190,7 +190,7 @@ class AppModel(private val ctx: Context) {
         lastCheck = System.currentTimeMillis()
         // 1. Show what's saved on the phone right away.
         if (files.isEmpty()) withContext(Dispatchers.IO) {
-            if (feedCache.exists()) runCatching { publish(parseFeed(feedCache.readText())) }
+            if (feedCache.exists()) runCatching { publish(parseFeedFile(feedCache)) }
             if (audioCache.exists()) runCatching { val a = parseAudioFile(audioCache); withContext(Dispatchers.Main) { audio = a } }
             if (robotCache.exists()) runCatching { val r = parseRobotFile(robotCache); withContext(Dispatchers.Main) { robot = r } }
         }
@@ -219,7 +219,7 @@ class AppModel(private val ctx: Context) {
                     }
                 }
                 val (feedPart, robotPart, audioPart) = jobs.map { it.await() }
-                val newFiles = parseFeed(feedPart.getOrThrow().readText())
+                val newFiles = parseFeedFile(feedPart.getOrThrow())
                 val newRobot = parseRobotFile(robotPart.getOrThrow())
                 val newAudio = audioPart.map { parseAudioFile(it) }.getOrNull()
                 feedPart.getOrNull()?.renameTo(feedCache); robotPart.getOrNull()?.renameTo(robotCache); audioPart.getOrNull()?.renameTo(audioCache)

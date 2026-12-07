@@ -235,55 +235,344 @@ fun JSONObject.optIntOrNull(k: String): Int? = if (isNull(k) || !has(k)) null el
 fun JSONArray?.strings(): List<String> = if (this == null) emptyList() else (0 until length()).map { optString(it) }
 fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
 
-/** Flatten the movie list (Movie -> Tape release -> Recording -> File) into reviewable files. */
-fun parseFeed(text: String): List<FileItem> {
-    val root = JSONObject(text)
+/**
+ * Flatten the movie list (Movie -> Tape release -> Recording -> File) into reviewable files.
+ *
+ * Streaming parse: reads one title at a time with JsonReader, so the whole list never sits in
+ * memory as one JSON document. The old parse built a JSONObject tree for the entire feed on top
+ * of a String holding all of it, which is what ran the phone out of memory on a 21 MB list.
+ * Only one title's worth of JSON is in memory at once now, so the feed can keep growing without
+ * the list failing to load. The files produced are the same as the old whole-document parse:
+ * title-level fields can come in any order, so each title's recordings are buffered until the
+ * title object ends, then turned into files.
+ */
+fun parseFeed(text: String): List<FileItem> = parseFeedStream(java.io.StringReader(text))
+
+/** Reads the feed straight from a file, title by title — the whole list is never one big String. */
+fun parseFeedFile(f: java.io.File): List<FileItem> = f.bufferedReader().use { parseFeedStream(it) }
+
+fun parseFeedStream(reader: java.io.Reader): List<FileItem> {
+    val r = android.util.JsonReader(reader)
     val out = ArrayList<FileItem>(2000)
-    for (t in root.getJSONArray("titles").objects()) {
-        val tm = t.optJSONObject("tmdb") ?: JSONObject()
-        val ceiling = if (tm.isNull("ceiling")) null else tm.optInt("ceiling")
-        val suggestions = tm.optJSONArray("c").objects()
-            .filter { it.optString("media_type", "movie") == "movie" && it.optInt("tmdb_id") > 0 }
-            .map { c ->
-                Movie(c.optInt("tmdb_id"), "movie", c.optString("title"),
-                    c.optStringOrNull("release_date")?.take(4), c.optStringOrNull("poster"), c.optStringOrNull("overview"),
-                    null, c.has("year_consistent") && !c.isNull("year_consistent") && !c.optBoolean("year_consistent"))
-            }
-        val botMovie = Movie.fromBot(t.optJSONObject("movie"))
-        val guess = Movie.fromBot(t.optJSONObject("guess"))
-        val genres = t.optJSONArray("genres").strings()
-        val adult = t.optBoolean("adult")
-        fun addRec(r: JSONObject, edId: String?, year: String?, notes: List<String>) {
-            for (s in r.optJSONArray("segs").objects()) {
-                val files = s.optJSONArray("src").objects().map { x ->
-                    FileItem(
-                        id = x.optString("id").ifEmpty { x.optString("item") + "/" + x.optString("n") },
-                        name = x.optString("n"), archiveItem = x.optString("item"), role = x.optString("role"),
-                        format = x.optStringOrNull("fmt"), url = x.optString("url"),
-                        durationSec = if (x.isNull("dur")) null else x.optDouble("dur"),
-                        recordingId = r.optString("id"), versionLabel = r.optStringOrNull("ver"),
-                        titleId = t.optString("id"), titleName = t.optString("t"), rawName = t.optString("raw", t.optString("t")),
-                        editionId = edId, releaseYear = year, editionNotes = notes,
-                        tmdbCeiling = ceiling, suggestions = suggestions, botMovie = botMovie, guess = guess,
-                        genres = genres, botSure = x.optBoolean("ok"), adult = adult,
-                        tapeName = x.optStringOrNull("lab"), tapeRank = x.optIntOrNull("pk"),
-                    )
-                }
-                val originals = files.filter { !it.isCopy }
-                val copies = files.filter { it.isCopy }
-                originals.firstOrNull()?.let { o ->
-                    o.copyIds = copies.map { it.id }
-                    copies.forEach { it.originalId = o.id }
-                }
-                out.addAll(files)
-            }
+    var sawTitles = false
+    r.use {
+        it.beginObject()
+        while (it.hasNext()) {
+            if (it.nextName() == "titles" && it.peek() == android.util.JsonToken.BEGIN_ARRAY) {
+                sawTitles = true
+                it.beginArray()
+                while (it.hasNext()) parseTitle(it, out)
+                it.endArray()
+            } else it.skipValue()
         }
-        for (e in t.optJSONArray("eds").objects()) {
-            for (r in e.optJSONArray("recs").objects())
-                addRec(r, e.optString("id"), e.optStringOrNull("year"), e.optJSONArray("notes").strings())
-        }
-        for (r in t.optJSONArray("un").objects()) addRec(r, null, null, emptyList())
+        it.endObject()
     }
+    if (!sawTitles) throw IllegalStateException("review feed has no titles")
+    return out
+}
+
+/** One file of one segment, as read from the feed, before the title-level fields are known. */
+private class ParsedFile(
+    val id: String, val name: String, val archiveItem: String, val role: String, val format: String?,
+    val url: String, val durationSec: Double?, val tapeName: String?, val tapeRank: Int?, val botSure: Boolean,
+)
+
+/** One segment's files, with the recording/edition they belong to. */
+private class SegFiles(
+    val recordingId: String, val versionLabel: String?, val editionId: String?, val releaseYear: String?,
+    val editionNotes: List<String>, val files: List<ParsedFile>,
+)
+
+private fun parseTitle(r: android.util.JsonReader, out: MutableList<FileItem>) {
+    var titleId = ""
+    var titleName = ""
+    var rawName: String? = null
+    var ceiling: Int? = null
+    var suggestions: List<Movie> = emptyList()
+    var botMovie: Movie? = null
+    var guess: Movie? = null
+    var genres: List<String> = emptyList()
+    var adult = false
+    val segments = ArrayList<SegFiles>()
+    r.beginObject()
+    while (r.hasNext()) {
+        when (r.nextName()) {
+            "id" -> titleId = r.nextStringOrEmpty()
+            "t" -> titleName = r.nextStringOrEmpty()
+            "raw" -> rawName = if (r.peek() == android.util.JsonToken.NULL) { r.nextNull(); null } else r.nextString()
+            "tmdb" -> { val tm = parseTmdb(r); ceiling = tm.first; suggestions = tm.second }
+            "movie" -> botMovie = parseBotMovie(r)
+            "guess" -> guess = parseBotMovie(r)
+            "genres" -> genres = r.readStrings()
+            "adult" -> adult = r.nextBooleanOrFalse()
+            "eds" -> {
+                if (r.peek() == android.util.JsonToken.BEGIN_ARRAY) {
+                    r.beginArray()
+                    while (r.hasNext()) parseEdition(r, segments)
+                    r.endArray()
+                } else r.skipValue()
+            }
+            "un" -> {
+                if (r.peek() == android.util.JsonToken.BEGIN_ARRAY) {
+                    r.beginArray()
+                    while (r.hasNext()) parseRecording(r, null, null, emptyList(), segments)
+                    r.endArray()
+                } else r.skipValue()
+            }
+            else -> r.skipValue()
+        }
+    }
+    r.endObject()
+    val raw = rawName ?: titleName
+    for (seg in segments) {
+        val built = seg.files.map { pf ->
+            FileItem(
+                id = pf.id, name = pf.name, archiveItem = pf.archiveItem, role = pf.role, format = pf.format,
+                url = pf.url, durationSec = pf.durationSec, recordingId = seg.recordingId,
+                versionLabel = seg.versionLabel, titleId = titleId, titleName = titleName, rawName = raw,
+                editionId = seg.editionId, releaseYear = seg.releaseYear, editionNotes = seg.editionNotes,
+                tmdbCeiling = ceiling, suggestions = suggestions, botMovie = botMovie, guess = guess,
+                genres = genres, botSure = pf.botSure, adult = adult, tapeName = pf.tapeName, tapeRank = pf.tapeRank,
+            )
+        }
+        val originals = built.filter { !it.isCopy }
+        val copies = built.filter { it.isCopy }
+        originals.firstOrNull()?.let { o ->
+            o.copyIds = copies.map { it.id }
+            copies.forEach { it.originalId = o.id }
+        }
+        out.addAll(built)
+    }
+}
+
+private fun parseTmdb(r: android.util.JsonReader): Pair<Int?, List<Movie>> {
+    if (r.peek() != android.util.JsonToken.BEGIN_OBJECT) { r.skipValue(); return null to emptyList() }
+    var ceiling: Int? = null
+    var suggestions: List<Movie> = emptyList()
+    r.beginObject()
+    while (r.hasNext()) {
+        when (r.nextName()) {
+            "ceiling" -> ceiling = r.nextIntOrNull()
+            "c" -> suggestions = parseCandidates(r)
+            else -> r.skipValue()
+        }
+    }
+    r.endObject()
+    return ceiling to suggestions
+}
+
+private fun parseCandidates(r: android.util.JsonReader): List<Movie> {
+    if (r.peek() != android.util.JsonToken.BEGIN_ARRAY) { r.skipValue(); return emptyList() }
+    val out = ArrayList<Movie>()
+    r.beginArray()
+    while (r.hasNext()) {
+        var tmdbId = 0
+        var mediaType = "movie"
+        var title = ""
+        var releaseDate: String? = null
+        var poster: String? = null
+        var overview: String? = null
+        var yearConsistentSeen = false
+        var yearConsistent: Boolean? = null
+        if (r.peek() == android.util.JsonToken.BEGIN_OBJECT) {
+            r.beginObject()
+            while (r.hasNext()) {
+                when (r.nextName()) {
+                    "tmdb_id" -> tmdbId = r.nextIntOrZero()
+                    "media_type" -> mediaType = if (r.peek() == android.util.JsonToken.NULL) { r.nextNull(); "movie" } else r.nextString()
+                    "title" -> title = r.nextStringOrEmpty()
+                    "release_date" -> releaseDate = r.nextStringOrNull()
+                    "poster" -> poster = r.nextStringOrNull()
+                    "overview" -> overview = r.nextStringOrNull()
+                    "year_consistent" -> {
+                        yearConsistentSeen = true
+                        yearConsistent = when (r.peek()) {
+                            android.util.JsonToken.NULL -> { r.nextNull(); null }
+                            android.util.JsonToken.BOOLEAN -> r.nextBoolean()
+                            android.util.JsonToken.STRING -> r.nextString().equals("true", ignoreCase = true)
+                            else -> { r.skipValue(); null }
+                        }
+                    }
+                    else -> r.skipValue()
+                }
+            }
+            r.endObject()
+        } else r.skipValue()
+        if (mediaType == "movie" && tmdbId > 0) {
+            out += Movie(tmdbId, "movie", title, releaseDate?.take(4), poster, overview, null,
+                yearConsistentSeen && yearConsistent != null && yearConsistent == false)
+        }
+    }
+    r.endArray()
+    return out
+}
+
+/** The bot's movie (or its best guess): same shape as Movie.fromBot, null unless TMDB matched. */
+private fun parseBotMovie(r: android.util.JsonReader): Movie? {
+    if (r.peek() != android.util.JsonToken.BEGIN_OBJECT) { r.skipValue(); return null }
+    var tmdbId = 0
+    var title = ""
+    var year: String? = null
+    var poster: String? = null
+    var overview: String? = null
+    var genres: List<String> = emptyList()
+    r.beginObject()
+    while (r.hasNext()) {
+        when (r.nextName()) {
+            "tmdb_id" -> tmdbId = r.nextIntOrZero()
+            "title" -> title = r.nextStringOrEmpty()
+            "year" -> year = r.nextStringOrNull()
+            "poster" -> poster = r.nextStringOrNull()
+            "overview" -> overview = r.nextStringOrNull()
+            "genres" -> genres = r.readStrings()
+            else -> r.skipValue()
+        }
+    }
+    r.endObject()
+    if (tmdbId <= 0) return null
+    return Movie(tmdbId, "movie", title, year, poster, overview, genres = genres)
+}
+
+private fun parseEdition(r: android.util.JsonReader, segments: MutableList<SegFiles>) {
+    if (r.peek() != android.util.JsonToken.BEGIN_OBJECT) { r.skipValue(); return }
+    var edId = ""
+    var year: String? = null
+    var notes: List<String> = emptyList()
+    r.beginObject()
+    while (r.hasNext()) {
+        when (r.nextName()) {
+            "id" -> edId = r.nextStringOrEmpty()
+            "year" -> year = r.nextStringOrNull()
+            "notes" -> notes = r.readStrings()
+            "recs" -> {
+                if (r.peek() == android.util.JsonToken.BEGIN_ARRAY) {
+                    r.beginArray()
+                    while (r.hasNext()) parseRecording(r, edId, year, notes, segments)
+                    r.endArray()
+                } else r.skipValue()
+            }
+            else -> r.skipValue()
+        }
+    }
+    r.endObject()
+}
+
+private fun parseRecording(r: android.util.JsonReader, edId: String?, year: String?, notes: List<String>, segments: MutableList<SegFiles>) {
+    if (r.peek() != android.util.JsonToken.BEGIN_OBJECT) { r.skipValue(); return }
+    var recId = ""
+    var ver: String? = null
+    val segLists = ArrayList<List<ParsedFile>>()
+    r.beginObject()
+    while (r.hasNext()) {
+        when (r.nextName()) {
+            "id" -> recId = r.nextStringOrEmpty()
+            "ver" -> ver = r.nextStringOrNull()
+            "segs" -> {
+                if (r.peek() == android.util.JsonToken.BEGIN_ARRAY) {
+                    r.beginArray()
+                    while (r.hasNext()) parseSegment(r)?.let { segLists += it }
+                    r.endArray()
+                } else r.skipValue()
+            }
+            else -> r.skipValue()
+        }
+    }
+    r.endObject()
+    for (files in segLists) segments += SegFiles(recId, ver, edId, year, notes, files)
+}
+
+private fun parseSegment(r: android.util.JsonReader): List<ParsedFile>? {
+    if (r.peek() != android.util.JsonToken.BEGIN_OBJECT) { r.skipValue(); return null }
+    var files: List<ParsedFile> = emptyList()
+    r.beginObject()
+    while (r.hasNext()) {
+        when (r.nextName()) {
+            "src" -> files = parseFiles(r)
+            else -> r.skipValue()
+        }
+    }
+    r.endObject()
+    return files
+}
+
+private fun parseFiles(r: android.util.JsonReader): List<ParsedFile> {
+    if (r.peek() != android.util.JsonToken.BEGIN_ARRAY) { r.skipValue(); return emptyList() }
+    val out = ArrayList<ParsedFile>()
+    r.beginArray()
+    while (r.hasNext()) parseFile(r)?.let { out += it }
+    r.endArray()
+    return out
+}
+
+private fun parseFile(r: android.util.JsonReader): ParsedFile? {
+    if (r.peek() != android.util.JsonToken.BEGIN_OBJECT) { r.skipValue(); return null }
+    var id = ""
+    var name = ""
+    var item = ""
+    var role = ""
+    var format: String? = null
+    var url = ""
+    var dur: Double? = null
+    var lab: String? = null
+    var pk: Int? = null
+    var ok = false
+    r.beginObject()
+    while (r.hasNext()) {
+        when (r.nextName()) {
+            "id" -> id = r.nextStringOrEmpty()
+            "n" -> name = r.nextStringOrEmpty()
+            "item" -> item = r.nextStringOrEmpty()
+            "role" -> role = r.nextStringOrEmpty()
+            "fmt" -> format = r.nextStringOrNull()
+            "url" -> url = r.nextStringOrEmpty()
+            "dur" -> dur = r.nextDoubleOrNull()
+            "lab" -> lab = r.nextStringOrNull()
+            "pk" -> pk = r.nextIntOrNull()
+            "ok" -> ok = r.nextBooleanOrFalse()
+            else -> r.skipValue()
+        }
+    }
+    r.endObject()
+    return ParsedFile(id.ifEmpty { "$item/$name" }, name, item, role, format, url, dur, lab, pk, ok)
+}
+
+// ---- JsonReader helpers: org.json's opt* leniency (missing/null -> default, "" -> null for optStringOrNull)
+
+private fun android.util.JsonReader.nextStringOrEmpty(): String =
+    if (peek() == android.util.JsonToken.NULL) { nextNull(); "" } else nextString()
+
+private fun android.util.JsonReader.nextStringOrNull(): String? =
+    if (peek() == android.util.JsonToken.NULL) { nextNull(); null } else nextString().ifEmpty { null }
+
+private fun android.util.JsonReader.nextIntOrNull(): Int? = when (peek()) {
+    android.util.JsonToken.NULL -> { nextNull(); null }
+    android.util.JsonToken.NUMBER -> nextInt()
+    android.util.JsonToken.STRING -> nextString().toIntOrNull() ?: 0
+    else -> { skipValue(); null }
+}
+
+private fun android.util.JsonReader.nextIntOrZero(): Int = nextIntOrNull() ?: 0
+
+private fun android.util.JsonReader.nextDoubleOrNull(): Double? = when (peek()) {
+    android.util.JsonToken.NULL -> { nextNull(); null }
+    android.util.JsonToken.NUMBER -> nextDouble()
+    android.util.JsonToken.STRING -> nextString().toDoubleOrNull() ?: Double.NaN
+    else -> { skipValue(); null }
+}
+
+private fun android.util.JsonReader.nextBooleanOrFalse(): Boolean = when (peek()) {
+    android.util.JsonToken.NULL -> { nextNull(); false }
+    android.util.JsonToken.BOOLEAN -> nextBoolean()
+    android.util.JsonToken.STRING -> nextString().equals("true", ignoreCase = true)
+    else -> { skipValue(); false }
+}
+
+private fun android.util.JsonReader.readStrings(): List<String> {
+    if (peek() != android.util.JsonToken.BEGIN_ARRAY) { skipValue(); return emptyList() }
+    val out = ArrayList<String>()
+    beginArray()
+    while (hasNext()) out += nextStringOrEmpty()
+    endArray()
     return out
 }
 

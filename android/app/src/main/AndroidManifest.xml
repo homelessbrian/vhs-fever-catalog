@@ -6,6 +6,7 @@
         android:label="VHS FEVER Review"
         android:icon="@android:drawable/ic_media_play"
         android:theme="@style/Theme.VhsFever"
+        android:largeHeap="true"
         android:usesCleartextTraffic="false">
         <activity
             android:name=".MainActivity"
