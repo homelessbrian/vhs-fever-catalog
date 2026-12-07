@@ -298,7 +298,8 @@ internal fun countText(n: Int) = "$n ${if (n == 1) "movie" else "movies"}"
 private const val HERO_H = 352f
 private const val PHOTO_SCALE = HERO_H / 1024f * 1.3f
 private const val HERO_W = 2448 * PHOTO_SCALE
-private const val HERO_X = 1280 - HERO_W
+// pushed right past the screen edge, so the TV sits further right and the writing gets plain navy to sit on
+private const val HERO_X = 1280 - HERO_W + 120
 private const val PHOTO_X = 0f
 private const val PHOTO_Y = -10f
 private const val TV_X = PHOTO_X + 1559 * PHOTO_SCALE
@@ -409,8 +410,8 @@ private fun HeroPhoto(playing: Title?, posters: List<Title> = emptyList()) {
         // the navy washed the TV and counter blue and hazed the OPEN sign.
         // solid navy under the writing (no busy shelves behind the words), then a long fade into the store
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-            0f to Ink.NavyTop, 0.36f to Ink.NavyTop, 0.43f to Color(0xD90C1340), 0.5f to Color(0x8C0C1340),
-            0.56f to Color(0x400C1340), 0.62f to Color(0x000C1340))))
+            0f to Ink.NavyTop, 0.34f to Ink.NavyTop, 0.42f to Color(0xD90C1340), 0.5f to Color(0x8C0C1340),
+            0.58f to Color(0x400C1340), 0.66f to Color(0x000C1340))))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
             0.35f to Color(0x00080B22), 0.55f to Color(0x26080B22), 0.72f to Color(0x59080B22),
             0.86f to Color(0x99080B22), 0.95f to Color(0xCC080B22), 1f to Ink.Navy)))
@@ -502,7 +503,7 @@ private fun around(list: List<Title>, t: Title, n: Int = 3): List<Title> {
 @Composable
 private fun HeroInfo(t: Title?, label: String?, section: String? = null) {
     val wide = LocalStartPad.current < RAIL_SLIM
-    Column(Modifier.offset((LocalStartPad.current + 24).px, 50.px).width(if (wide) 560.px else 450.px).height(296.px)) {
+    Column(Modifier.offset((LocalStartPad.current + 24).px, 50.px).width(if (wide) 620.px else 500.px).height(296.px)) {
         if (label != null) Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 19.fs, color = Ink.Muted))
         if (t == null) return@Column
@@ -573,8 +574,7 @@ private fun HomeContent(catalog: Catalog, restoreKey: String?, onOpen: (Title) -
             rows.forEachIndexed { ri, (name, list) ->
                 item(key = "row-$name") {
                     Column(Modifier.padding(bottom = 4.px)) {
-                        // room under the shelf's name for the highlighted box to lift and grow without covering it
-                        Box(Modifier.padding(start = (LocalStartPad.current + 24).px, bottom = 16.px)) { RowHeader(name, list.size.takeIf { name != Catalog.CONTINUE_WATCHING }) }
+                        Box(Modifier.padding(start = (LocalStartPad.current + 24).px)) { RowHeader(name, list.size.takeIf { name != Catalog.CONTINUE_WATCHING }) }
                         // a real shelf: the wall behind the boxes, the boxes standing on the plank, the plank's front edge.
                         // Shelves stop at the menu's edge instead of sliding under it.
                         Box(Modifier.padding(start = LocalStartPad.current.px).fillMaxWidth().shelfWall()) {
@@ -653,6 +653,31 @@ private fun SectionHeader(title: String, sub: String) {
 }
 
 /**
+ * The movie the remote is on, in words: title, year, genres and a short story line.
+ * Browse All and the other grid pages have no store photo to show it beside (unlike
+ * Home and the genre pages, whose HeroInfo sits beside the TV), so this bar at the top
+ * of the screen is how you tell what video you're looking at. It sits above the grid
+ * and follows the highlight as it moves; the grid starts below it.
+ */
+@Composable
+private fun FocusedInfo(t: Title?) {
+    if (t == null) return
+    Column(Modifier.padding(start = (LocalStartPad.current + 20).px, end = 40.px, top = 2.px, bottom = 10.px)) {
+        FitText(t.name.uppercase(), modifier = Modifier.fillMaxWidth(), maxLines = 1, minScale = 0.55f,
+            style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = 36.fs, lineHeight = 40.fs,
+                color = Color.White))
+        val a = t.art
+        val minutes = a?.runtime ?: t.tapes.firstOrNull()?.minutes
+        val meta = listOfNotNull(t.year, t.genres.take(3).joinToString(", ").takeIf { it.isNotBlank() },
+            minutes?.let { "$it min" }, a?.rating).joinToString("  ·  ")
+        if (meta.isNotBlank()) Text(meta, modifier = Modifier.padding(top = 4.px), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 18.fs, color = Ink.Muted))
+        Text(t.overview ?: a?.tagline ?: "No summary yet.", modifier = Modifier.padding(top = 6.px), maxLines = 2, overflow = TextOverflow.Ellipsis,
+            style = TextStyle(fontFamily = Type.Barlow, fontSize = 19.fs, lineHeight = 26.fs, color = Ink.Body))
+    }
+}
+
+/**
  * A grid of boxes on shelves. Each cell fits a DVD and is a piece of shelf, so a row of cells makes one long shelf;
  * empty pieces finish off the last shelf.
  */
@@ -711,11 +736,14 @@ private fun GridShelf(height: Int = 262, content: @Composable () -> Unit) {
 private fun GridContent(title: String, sub: String, titles: List<Title>, restoreKey: String?, onOpen: (Title) -> Unit, empty: String = "No tapes here yet.") {
     val first = remember { FocusRequester() }
     LaunchedEffect(title) { if (restoreKey == null || titles.none { it.key == restoreKey }) runCatching { first.requestFocus() } }
+    // the movie the remote is on, so the top of the screen says what you're looking at
+    var focused by remember(titles) { mutableStateOf(titles.firstOrNull { it.key == restoreKey } ?: titles.firstOrNull()) }
     Column(Modifier.fillMaxSize()) {
         SectionHeader(title, "$sub · ${countText(titles.size)}")
+        FocusedInfo(focused)
         if (titles.isEmpty()) Text(empty, modifier = Modifier.padding(start = (LocalStartPad.current + 20).px),
             style = TextStyle(fontFamily = Type.Barlow, fontSize = 22.fs, color = Ink.Body))
-        BoxGrid(titles, restoreKey, onOpen, first, 14)
+        BoxGrid(titles, restoreKey, onOpen, first, 14, onFocused = { focused = it })
     }
 }
 
@@ -747,6 +775,8 @@ private fun BrowseContent(catalog: Catalog, restoreKey: String?, onOpen: (Title)
     LaunchedEffect(Unit) { if (restoreKey == null || titles.none { it.key == restoreKey }) repeat(10) { if (runCatching { first.requestFocus() }.isSuccess) return@LaunchedEffect; delay(100) } }
     var jump by remember { mutableStateOf<Pair<Int, String>?>(null) }
     val letters = remember(titles, sort) { if (sort == BrowseSort.AZ) titles.groupBy(::letterOf).mapValues { it.value.first().key } else emptyMap() }
+    // the movie the remote is on, so the top of the screen says what you're looking at
+    var focused by remember(titles) { mutableStateOf(titles.firstOrNull { it.key == restoreKey } ?: titles.firstOrNull()) }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(end = if (letters.isEmpty()) 0.px else 48.px)) {
             SectionHeader("Every tape", countText(catalog.titles.size))
@@ -758,7 +788,8 @@ private fun BrowseContent(catalog: Catalog, restoreKey: String?, onOpen: (Title)
                         { sort = o; jump = null }, size = 17, chosen = sort == o)
                 }
             }
-            BoxGrid(titles, restoreKey, onOpen, first, 8, cell = 134, boxW = 92, boxH = 162, cellH = 214, jump = jump)
+            FocusedInfo(focused)
+            BoxGrid(titles, restoreKey, onOpen, first, 8, cell = 134, boxW = 92, boxH = 162, cellH = 214, jump = jump, onFocused = { focused = it })
         }
         if (letters.isNotEmpty()) Column(Modifier.align(Alignment.TopEnd).padding(top = 112.px, end = 10.px).focusGroup(),
             horizontalAlignment = Alignment.CenterHorizontally) {
