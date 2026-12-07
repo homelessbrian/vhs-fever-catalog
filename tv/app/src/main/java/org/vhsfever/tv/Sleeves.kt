@@ -194,8 +194,11 @@ private fun RowScope.Info(k: Sleeve, color: Color = Cream, text: String = k.info
 @Composable
 private fun RowScope.Studio(k: Sleeve, color: Color, style: TextStyle = k.mono(color), logoHeight: Float = 0.62f,
                             logoWidth: Float = 0.6f, modifier: Modifier = Modifier) {
-    val logo = k.art?.studioLogo
-    if (logo != null && LocalPosterStandIn.current == null) AsyncImage(model = logo, contentDescription = k.art?.studio,
+    val logo = k.art?.studioLogo?.takeIf { LocalPosterStandIn.current == null }
+    // a logo of several colours turns into a solid blob printed in one, so those get the name instead
+    val look = logo?.let { rememberLogoLook(it) }
+    if (look is LogoLook.Pending) return
+    if (logo != null && look!!.printsInOneColour) AsyncImage(model = logo, contentDescription = k.art?.studio,
         colorFilter = ColorFilter.tint(color), contentScale = ContentScale.Fit,
         modifier = modifier.fillMaxHeight(logoHeight).fillMaxWidth(logoWidth))
     else FitText(k.studio, style, modifier.weight(1f, fill = false), minScale = 0.5f, align = Alignment.Center)

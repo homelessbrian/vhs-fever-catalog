@@ -138,7 +138,10 @@ private fun BackRating(b: BackText, color: Color) {
 @Composable
 private fun BackStudio(b: BackText, color: Color, modifier: Modifier = Modifier) {
     val art = b.art
-    if (art?.studioLogo != null) AsyncImage(model = art.studioLogo, contentDescription = art.studio,
+    // a logo of several colours turns into a solid blob printed in one, so those get the name instead
+    val look = art?.studioLogo?.let { rememberLogoLook(it) }
+    if (look is LogoLook.Pending) return
+    if (art?.studioLogo != null && look!!.printsInOneColour) AsyncImage(model = art.studioLogo, contentDescription = art.studio,
         colorFilter = ColorFilter.tint(color), contentScale = ContentScale.Fit, alignment = Alignment.CenterStart,
         modifier = modifier.size(52.px, 16.px))
     else art?.studio?.let {

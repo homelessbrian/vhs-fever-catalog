@@ -105,8 +105,11 @@ private fun StudioMark(k: SpineKit, color: Color, modifier: Modifier = Modifier,
                        italic: Boolean = false, big: Boolean = false) {
     if (k.tiny) return
     Box(modifier.fillMaxSize().padding(horizontal = (k.wu * 0.1f).px, vertical = k.d(4f)), contentAlignment = Alignment.Center) {
-        val logo = k.studioLogo
-        if (logo != null && LocalPosterStandIn.current == null) AsyncImage(model = logo, contentDescription = k.art?.studio,
+        val logo = k.studioLogo?.takeIf { LocalPosterStandIn.current == null }
+        // a logo of several colours turns into a solid blob printed in one, so those get the name instead
+        val look = logo?.let { rememberLogoLook(it) }
+        if (look is LogoLook.Pending) return@Box
+        if (logo != null && look!!.printsInOneColour) AsyncImage(model = logo, contentDescription = k.art?.studio,
             colorFilter = ColorFilter.tint(color), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
         else if (k.studio != null) FitText(k.studio, TextStyle(fontFamily = family,
             fontWeight = if (family == Type.Oswald) FontWeight.Medium else FontWeight.Black,
@@ -149,8 +152,7 @@ private fun TitleDown(k: SpineKit, color: Color, modifier: Modifier = Modifier, 
     // never print the title in a colour that disappears into the spine (cream on a pale spine, say)
     val ink = if (contrast(color, bg) < 2.2f) inkFor(bg) else color
     Box(modifier.fillMaxSize().padding(vertical = k.d(10f)), contentAlignment = Alignment.Center) {
-        if (k.art?.titleLogo != null && !k.tiny) SpineTitle(k.t, across, k.titleSize, maxLines = 2, bg = bg, ink = ink)
-        else {
+        val text = @Composable {
             val size = k.titleSize.toFloat()
             FitText(coverText(k.t).uppercase(), modifier = Modifier.sideways(), maxLines = if (k.tiny) 1 else 2, minScale = 0.35f,
                 textAlign = TextAlign.Center, align = Alignment.Center, wordsWhole = true,
@@ -158,6 +160,8 @@ private fun TitleDown(k: SpineKit, color: Color, modifier: Modifier = Modifier, 
                     fontSize = size.fs, lineHeight = (size * 1.06f).fs, letterSpacing = (size * 0.04f).fs, color = ink,
                     shadow = glow?.let { Shadow(it, Offset.Zero, 10f) } ?: Shadow(Color(0x99000000), Offset(0f, 2f), 3f)))
         }
+        if (k.art?.titleLogo != null && !k.tiny) SpineTitle(k.t, across, k.titleSize, maxLines = 2, bg = bg, ink = ink, text = text)
+        else text()
     }
 }
 

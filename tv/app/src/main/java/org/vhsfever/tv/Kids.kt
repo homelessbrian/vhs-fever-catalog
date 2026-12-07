@@ -428,8 +428,11 @@ private fun SpineTrim(th: KidsTheme, unit: Float, m: Float, top: Boolean) {
 /** The studio at the top of a kids' spine: its logo in one colour, or its name in the look's lettering. */
 @Composable
 private fun KidsStudio(t: Title, th: KidsTheme, color: Color, size: Float) {
-    val logo = t.art?.studioLogo
-    if (logo != null && LocalPosterStandIn.current == null) coil.compose.AsyncImage(model = logo, contentDescription = t.art?.studio,
+    val logo = t.art?.studioLogo?.takeIf { LocalPosterStandIn.current == null }
+    // a logo of several colours turns into a solid blob printed in one, so those get the name instead
+    val look = logo?.let { rememberLogoLook(it) }
+    if (look is LogoLook.Pending) return
+    if (logo != null && look!!.printsInOneColour) coil.compose.AsyncImage(model = logo, contentDescription = t.art?.studio,
         colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(color), contentScale = androidx.compose.ui.layout.ContentScale.Fit,
         modifier = Modifier.fillMaxSize())
     else FitText((t.art?.studio ?: "Home Video").uppercase(), th.type(color, size), Modifier.fillMaxSize(), maxLines = 2,
@@ -439,9 +442,11 @@ private fun KidsStudio(t: Title, th: KidsTheme, color: Color, size: Float) {
 /** The title down a kids' spine: its TMDB logo when there is one, otherwise the name in the look's lettering. */
 @Composable
 private fun KidsSpineTitle(t: Title, th: KidsTheme, titleSize: Int) {
-    if (t.art?.titleLogo != null) { SpineTitle(t, 0.84f, titleSize, 2, bg = th.flat, ink = th.ink); return }
-    val shadow = if (th.ink == Color.White) Shadow(Color(0x99000000), Offset(0f, 2f), 2f) else null
-    FitText(coverText(t).uppercase(), modifier = Modifier.sideways(), maxLines = 2, minScale = 0.35f, wordsWhole = true,
-        textAlign = TextAlign.Center, align = Alignment.Center,
-        style = th.type(th.ink, titleSize * 0.95f).copy(shadow = shadow))
+    val text = @Composable {
+        val shadow = if (th.ink == Color.White) Shadow(Color(0x99000000), Offset(0f, 2f), 2f) else null
+        FitText(coverText(t).uppercase(), modifier = Modifier.sideways(), maxLines = 2, minScale = 0.35f, wordsWhole = true,
+            textAlign = TextAlign.Center, align = Alignment.Center,
+            style = th.type(th.ink, titleSize * 0.95f).copy(shadow = shadow))
+    }
+    if (t.art?.titleLogo != null) SpineTitle(t, 0.84f, titleSize, 2, bg = th.flat, ink = th.ink, text = text) else text()
 }
