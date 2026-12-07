@@ -195,7 +195,7 @@ fun StoreScreen(
             Section.Browse -> BrowseContent(catalog, restoreKey, onOpen)
             Section.Genres -> GenresContent(catalog, restoreGenre, onSection)
             is Section.Genre -> ShelfPage(section.name, catalog.shelfTitles(section.name), restoreKey, onOpen)
-            Section.NewArrivals -> GridContent("New Arrivals", "Newest in the store", catalog.newArrivals, restoreKey, onOpen)
+            Section.NewArrivals -> ShelfPage("New Arrivals", catalog.newArrivals, restoreKey, onOpen, catalog::sectionOf)
             Section.Watchlist -> GridContent("My Watchlist", "Saved for later",
                 catalog.titles.filter { it.key in watchlist }, restoreKey, onOpen,
                 empty = "Nothing saved yet. Press Watchlist on a movie page to keep it here.")
@@ -298,8 +298,8 @@ internal fun countText(n: Int) = "$n ${if (n == 1) "movie" else "movies"}"
 private const val HERO_H = 352f
 private const val PHOTO_SCALE = HERO_H / 1024f * 1.3f
 private const val HERO_W = 2448 * PHOTO_SCALE
-// pushed right past the screen edge, so the TV sits further right and the writing gets plain navy to sit on
-private const val HERO_X = 1280 - HERO_W + 120
+// the photo's right edge lines up with the screen's, so the whole TV shows
+private const val HERO_X = 1280 - HERO_W
 private const val PHOTO_X = 0f
 private const val PHOTO_Y = -10f
 private const val TV_X = PHOTO_X + 1559 * PHOTO_SCALE
@@ -410,8 +410,8 @@ private fun HeroPhoto(playing: Title?, posters: List<Title> = emptyList()) {
         // the navy washed the TV and counter blue and hazed the OPEN sign.
         // solid navy under the writing (no busy shelves behind the words), then a long fade into the store
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-            0f to Ink.NavyTop, 0.34f to Ink.NavyTop, 0.42f to Color(0xD90C1340), 0.5f to Color(0x8C0C1340),
-            0.58f to Color(0x400C1340), 0.66f to Color(0x000C1340))))
+            0f to Ink.NavyTop, 0.36f to Ink.NavyTop, 0.43f to Color(0xD90C1340), 0.5f to Color(0x8C0C1340),
+            0.56f to Color(0x400C1340), 0.62f to Color(0x000C1340))))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
             0.35f to Color(0x00080B22), 0.55f to Color(0x26080B22), 0.72f to Color(0x59080B22),
             0.86f to Color(0x99080B22), 0.95f to Color(0xCC080B22), 1f to Ink.Navy)))
@@ -503,7 +503,7 @@ private fun around(list: List<Title>, t: Title, n: Int = 3): List<Title> {
 @Composable
 private fun HeroInfo(t: Title?, label: String?, section: String? = null) {
     val wide = LocalStartPad.current < RAIL_SLIM
-    Column(Modifier.offset((LocalStartPad.current + 24).px, 50.px).width(if (wide) 620.px else 500.px).height(296.px)) {
+    Column(Modifier.offset((LocalStartPad.current + 24).px, 50.px).width(if (wide) 560.px else 450.px).height(296.px)) {
         if (label != null) Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 19.fs, color = Ink.Muted))
         if (t == null) return@Column
@@ -574,7 +574,8 @@ private fun HomeContent(catalog: Catalog, restoreKey: String?, onOpen: (Title) -
             rows.forEachIndexed { ri, (name, list) ->
                 item(key = "row-$name") {
                     Column(Modifier.padding(bottom = 4.px)) {
-                        Box(Modifier.padding(start = (LocalStartPad.current + 24).px)) { RowHeader(name, list.size.takeIf { name != Catalog.CONTINUE_WATCHING }) }
+                        // room under the shelf's name for the highlighted box to lift and grow without covering it
+                        Box(Modifier.padding(start = (LocalStartPad.current + 24).px, bottom = 16.px)) { RowHeader(name, list.size.takeIf { name != Catalog.CONTINUE_WATCHING }) }
                         // a real shelf: the wall behind the boxes, the boxes standing on the plank, the plank's front edge.
                         // Shelves stop at the menu's edge instead of sliding under it.
                         Box(Modifier.padding(start = LocalStartPad.current.px).fillMaxWidth().shelfWall()) {
@@ -685,10 +686,10 @@ private fun FocusedInfo(t: Title?) {
 @Composable
 private fun BoxGrid(titles: List<Title>, restoreKey: String?, onOpen: (Title) -> Unit, first: FocusRequester?, top: Int,
                     onFocused: (Title) -> Unit = {}, cell: Int = 150, boxW: Int = 112, boxH: Int = 198, cellH: Int = 262,
-                    jump: Pair<Int, String>? = null) {
+                    jump: Pair<Int, String>? = null, startPad: Int = 20, endPad: Int = 40) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // same count the grid works out: what's left after the menu and the padding, in [cell]-wide cells
-        val cols = (((maxWidth - LocalStartPad.current.px - 60.px) / cell.px).toInt()).coerceAtLeast(1)
+        val cols = (((maxWidth - LocalStartPad.current.px - (startPad + endPad).px) / cell.px).toInt()).coerceAtLeast(1)
         val fill = if (titles.isEmpty()) 0 else (cols - titles.size % cols) % cols
         // keep the shelf you're on lined up at the top, instead of a half-cut shelf above it
         val backTo = titles.indexOfFirst { it.key == restoreKey }
@@ -705,7 +706,7 @@ private fun BoxGrid(titles: List<Title>, restoreKey: String?, onOpen: (Title) ->
         }
         // The grid starts where the menu ends (not under it). Left from its first column goes to the menu (Nav.kt).
         LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize().padding(start = LocalStartPad.current.px).focusRestorer(), state = state,
-            contentPadding = PaddingValues(start = 20.px, end = 40.px, top = top.px, bottom = 40.px),
+            contentPadding = PaddingValues(start = startPad.px, end = endPad.px, top = top.px, bottom = 40.px),
             verticalArrangement = Arrangement.spacedBy(6.px)) {
             itemsIndexed(titles, key = { _, it -> it.key }) { i, t ->
                 GridShelf(cellH) {
@@ -811,13 +812,15 @@ private fun BrowseContent(catalog: Catalog, restoreKey: String?, onOpen: (Title)
 }
 
 /**
- * A genre's page: laid out like Home, with the store photo at the top, the highlighted movie's trailer on its
- * TV and its details beside it, and the genre's boxes on shelves underneath.
+ * A genre's page (and New Arrivals): laid out like Home, with the store photo at the top, the highlighted
+ * movie's trailer on its TV and its details beside it, then the shelf's name and its boxes on shelves
+ * underneath — the same size boxes, spacing and full-width shelves as Home, so as many fit on a shelf.
  */
 @Composable
-private fun ShelfPage(genre: String, titles: List<Title>, restoreKey: String?, onOpen: (Title) -> Unit) {
+private fun ShelfPage(name: String, titles: List<Title>, restoreKey: String?, onOpen: (Title) -> Unit,
+                      sectionOf: (Title) -> String = { name }) {
     val first = remember { FocusRequester() }
-    LaunchedEffect(genre) {
+    LaunchedEffect(name) {
         if (restoreKey == null || titles.none { it.key == restoreKey })
             repeat(10) { if (runCatching { first.requestFocus() }.isSuccess) return@LaunchedEffect; delay(100) }
     }
@@ -825,11 +828,17 @@ private fun ShelfPage(genre: String, titles: List<Title>, restoreKey: String?, o
     val posters = remember(titles) { wallPosters(titles) }
     Box(Modifier.fillMaxSize()) {
         HeroPhotoOf(hero, posters)
-        HeroInfoOf(hero, { genre }) { "$genre shelf  ·  ${countText(titles.size)}" }
-        Box(Modifier.fillMaxSize().padding(top = 352.px)) {
-            if (titles.isEmpty()) Text("No tapes here yet.", modifier = Modifier.padding(start = (LocalStartPad.current + 20).px, top = 20.px),
+        HeroInfoOf(hero, sectionOf) { name }
+        Column(Modifier.fillMaxSize().padding(top = 356.px)) {
+            // the shelf's name sits between the store photo and the boxes, as on Home, so the shelves
+            // start below the TV instead of over its bottom
+            Box(Modifier.padding(start = (LocalStartPad.current + 24).px)) { RowHeader(name, titles.size) }
+            if (titles.isEmpty()) Text("No tapes here yet.", modifier = Modifier.padding(start = (LocalStartPad.current + 24).px, top = 20.px),
                 style = TextStyle(fontFamily = Type.Barlow, fontSize = 22.fs, color = Ink.Body))
-            BoxGrid(titles, restoreKey, onOpen, first, 4, onFocused = { hero.highlighted = it })
+            // Home's boxes (86 wide, 18 apart); each shelf is tall enough for the highlighted box to lift and grow
+            // without covering the shelf's name or the shelf above
+            BoxGrid(titles, restoreKey, onOpen, first, 0, onFocused = { hero.highlighted = it },
+                cell = 104, boxW = 86, boxH = 152, cellH = 200, startPad = 11, endPad = 0)
         }
     }
 }
