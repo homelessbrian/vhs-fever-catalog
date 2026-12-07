@@ -57,6 +57,8 @@ internal val BackNight = Night
 internal class BackText(t: Title, val tapeText: String) {
     val art = t.art
     val name = t.name.uppercase()
+    /** The format logo on the back: a DVD case's back says DVD, not VHS. */
+    val format = if (Regex("\\bDVD\\b").containsMatchIn(tapeText) || isDvd(t)) "DVD" else "VHS"
     val tagline = art?.tagline?.takeIf { it.isNotBlank() }
     val overview = t.overview ?: art?.overview ?: "No summary yet."
     val cast = art?.cast.orEmpty()
@@ -159,7 +161,7 @@ internal fun BackInfoRow(b: BackText, ink: Color, modifier: Modifier = Modifier,
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.px)) {
             Barcode(b.barcode, Modifier.size(52.px, 22.px), paper = paper)
-            Text("VHS", modifier = Modifier.background(ink).padding(horizontal = 4.px),
+            Text(b.format, modifier = Modifier.background(ink).padding(horizontal = 4.px),
                 style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = 8.fs, letterSpacing = 1.5f.fs,
                     color = if (ink == Night || ink == PaperInk) Paper else Night))
         }
