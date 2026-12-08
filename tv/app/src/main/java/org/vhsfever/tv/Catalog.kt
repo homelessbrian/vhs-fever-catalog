@@ -4,6 +4,9 @@ import org.json.JSONArray
 import java.io.File
 import org.json.JSONObject
 
+/** The format word in a tape's bot-given name ("1977 DVD · Full screen"). */
+private val MEDIA_WORD = Regex("\\b(DVD|VHS|LASERDISC|BETAMAX|BLU-RAY)\\b")
+
 /** One playable file on archive.org. */
 data class Source(
     val id: String,
@@ -252,7 +255,11 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
                                 if (!seen.add(id)) continue
                                 val movie = d.optJSONObject("movie")
                                 val release = d.optJSONObject("release")
+                                // Unassigned recordings have no edition to carry the format, but the
+                                // bot's tape name says it ("1977 DVD · Full screen") — believe that,
+                                // so a DVD gets the disc loading animation and a DVD case, not VHS.
                                 val media = release?.str("media") ?: ed?.str("media")
+                                    ?: src.str("lab")?.let { MEDIA_WORD.find(it)?.value }
                                 val year = release?.str("year") ?: ed?.str("year")
                                 val shelf = SHELF
                                 val tape = Tape(
