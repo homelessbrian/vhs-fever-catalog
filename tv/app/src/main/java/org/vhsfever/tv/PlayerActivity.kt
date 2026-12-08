@@ -39,6 +39,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -97,9 +98,11 @@ class PlayerActivity : ComponentActivity() {
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(20000)
             .setReadTimeoutMs(30000)
+        // Hardware decoders first; FFmpeg software decoders (Dolby AC3 and
+        // friends, via NextLib) when the TV's hardware can't decode a track.
         player = ExoPlayer.Builder(this)
-            .setRenderersFactory(DefaultRenderersFactory(this).setEnableDecoderFallback(true)
-                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER))
+            .setRenderersFactory(NextRenderersFactory(this).setEnableDecoderFallback(true)
+                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
             .setMediaSourceFactory(DefaultMediaSourceFactory(http))
             .build()
         // English sound first, even when it isn't the file's first track (e.g. a dubbed tape with the original second)
@@ -361,7 +364,7 @@ class PlayerActivity : ComponentActivity() {
         problems += (if (index == 0) "The tape" else "Backup copy $index") + ": $reason"
         val pos = player.currentPosition
         if (index + 1 < urls.size) {
-            showBanner("Couldn’t play that file ($reason).\nTrying the Archive’s copy…")
+            showBanner("Couldn’t play that file ($reason).\nTrying another version…")
             Toast.makeText(this, "Switching to backup copy", Toast.LENGTH_SHORT).show()
             start(index + 1, resume = false)
             if (pos > 0) player.seekTo(pos)
@@ -393,13 +396,20 @@ class PlayerActivity : ComponentActivity() {
     }
 
     companion object {
-        /** [startMs] ≥ 0 starts there (e.g. where the little TV preview was); otherwise resumes where you stopped. */
-        fun intent(ctx: Context, title: String, tape: Tape, startMs: Long = -1L): Intent = Intent(ctx, PlayerActivity::class.java)
-            .putExtra("startMs", startMs)
-            .putExtra("title", title)
-            .putExtra("fileId", tape.fileId)
-            .putExtra("dvd", tape.media == "DVD")
-            .putStringArrayListExtra("urls", ArrayList(tape.sources.map { it.url }))
-            .putStringArrayListExtra("formats", ArrayList(tape.sources.map { it.format }))
+        /**
+         * [startMs] ≥ 0 starts there (e.g. where the little TV preview was); otherwise resumes where you stopped.
+         * [startSource] is the version Brian picked on the movie page: it plays first, the rest stay
+         * behind it as fallbacks in case it won't play.
+         */
+        fun intent(ctx: Context, title: String, tape: Tape, startMs: Long = -1L, startSource: Int = 0): Intent {
+            val ordered = tape.sources.drop(startSource) + tape.sources.take(startSource)
+            return Intent(ctx, PlayerActivity::class.java)
+                .putExtra("startMs", startMs)
+                .putExtra("title", title)
+                .putExtra("fileId", tape.fileId)
+                .putExtra("dvd", tape.media == "DVD")
+                .putStringArrayListExtra("urls", ArrayList(ordered.map { it.url }))
+                .putStringArrayListExtra("formats", ArrayList(ordered.map { it.format }))
+        }
     }
 }

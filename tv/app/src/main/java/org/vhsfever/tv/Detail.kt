@@ -88,6 +88,7 @@ fun DetailScreen(
 ) {
     val ctx = LocalContext.current
     var tapeIndex by remember(t.key) { mutableIntStateOf(0) }
+    var sourceIndex by remember(t.key) { mutableIntStateOf(0) }
     var angle by remember(t.key) { mutableFloatStateOf(startAngle) }
     var chooser by remember(t.key) { mutableStateOf(false) }
     val tape = t.tapes.getOrNull(tapeIndex)
@@ -133,7 +134,7 @@ fun DetailScreen(
         // the trailer on the counter TV; select it to watch full screen
         Box(Modifier.offset(DETAIL_TV_X.px, DETAIL_TV_Y.px)) {
             CounterTv(t, tape, previewOn && !chooser, DETAIL_TV_W, DETAIL_TV_H) { pos ->
-                if (tape != null) ctx.startActivity(PlayerActivity.intent(ctx, t.name, tape, startMs = pos))
+                if (tape != null) ctx.startActivity(PlayerActivity.intent(ctx, t.name, tape, startMs = pos, startSource = sourceIndex))
             }
         }
         // the photo's own bezel over the picture's edges (the glass is cut out of this crop)
@@ -184,9 +185,12 @@ fun DetailScreen(
             }, modifier = Modifier.padding(top = 10.px), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = TextStyle(fontFamily = Type.Barlow, fontSize = 16.fs, color = Ink.Muted))
 
-            // which tape plays; with more than one on file, select it to pick another
-            val tapeText = listOfNotNull(tape?.let { tapeName(t, tapeIndex) }, tape?.minutes?.let { "$it min" }).joinToString(" · ").ifBlank { "—" }
-            val many = t.tapes.size > 1
+            // which version plays; every file on record is an option, select to pick another
+            val version = tape?.takeIf { it.sources.size > 1 }?.let { sourceLabel(it, sourceIndex) }
+            val tapeText = listOfNotNull(tape?.let { tapeName(t, tapeIndex) }, version, tape?.minutes?.let { "$it min" }).joinToString(" · ").ifBlank { "—" }
+            val options = t.tapes.sumOf { it.sources.size.coerceAtLeast(1) }
+            val many = options > 1
+            val optionPos = t.tapes.take(tapeIndex).sumOf { it.sources.size.coerceAtLeast(1) } + sourceIndex + 1
             var tf by remember { mutableStateOf(false) }
             val shape = RoundedCornerShape(8.px)
             Surface(onClick = { if (many) chooser = true }, modifier = Modifier.padding(top = 14.px).fillMaxWidth().focusRequester(tapeButton).onFocusChanged { tf = it.isFocused },
@@ -202,13 +206,13 @@ fun DetailScreen(
                         color = if (tf) Ink.Dark else Ink.Muted))
                     Text(tapeText, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 17.fs))
-                    Text(if (many) "${tapeIndex + 1} of ${t.tapes.size}  ›" else "Only copy",
+                    Text(if (many) "$optionPos of $options  ›" else "Only copy",
                         style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 16.fs, color = if (tf) Ink.Dark else Ink.Muted))
                 }
             }
             Row(Modifier.padding(top = 16.px), horizontalArrangement = Arrangement.spacedBy(12.px)) {
                 GoldButton(if (dvd) "▶  Play disc" else "▶  Play tape", Modifier.focusRequester(play)) {
-                    if (tape != null) ctx.startActivity(PlayerActivity.intent(ctx, t.name, tape))
+                    if (tape != null) ctx.startActivity(PlayerActivity.intent(ctx, t.name, tape, startSource = sourceIndex))
                 }
                 StoreButton(if (onWatchlist) "✓  On watchlist" else "+  Watchlist", Modifier, Color.White.alpha(0.35f), Ink.RailText,
                     onToggleWatchlist, chosen = onWatchlist)
@@ -234,36 +238,46 @@ fun DetailScreen(
             }
         }
 
-        if (chooser) TapeChooser(t, tapeIndex, onPick = { tapeIndex = it; chooser = false; refocus = play })
+        if (chooser) TapeChooser(t, tapeIndex, sourceIndex,
+            onPick = { ti, si -> tapeIndex = ti; sourceIndex = si; chooser = false; refocus = play })
     }
 }
 
 @Composable
-private fun TapeChooser(t: Title, current: Int, onPick: (Int) -> Unit) {
+private fun TapeChooser(t: Title, currentTape: Int, currentSource: Int, onPick: (Int, Int) -> Unit) {
     val fr = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { fr.requestFocus() } }
     Box(Modifier.fillMaxSize().background(Color(0xCC04051A)), contentAlignment = Alignment.Center) {
         Column(Modifier.width(760.px).fillMaxHeight(0.86f)
             .background(Brush.verticalGradient(listOf(Color(0xFF0C1340), Ink.Navy)), RoundedCornerShape(12.px))
             .border(3.px, Ink.Gold, RoundedCornerShape(12.px)).padding(28.px)) {
-            Text("Pick a tape", style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 18.fs, color = Ink.Muted))
+            Text("Pick a version", style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 18.fs, color = Ink.Muted))
             Text(t.name.uppercase(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = 34.fs, color = Color.White))
             Spacer(Modifier.height(14.px))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.px), contentPadding = PaddingValues(4.px)) {
-                itemsIndexed(t.tapes, key = { _, tp -> tp.fileId }) { i, tp ->
-                    val sel = i == current
-                    Surface(onClick = { onPick(i) }, modifier = (if (sel) Modifier.focusRequester(fr) else Modifier).fillMaxWidth(),
-                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.px)),
-                        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
-                        colors = ClickableSurfaceDefaults.colors(containerColor = if (sel) Ink.Gold.alpha(0.16f) else Color.White.alpha(0.06f),
-                            focusedContainerColor = Ink.Gold, contentColor = Color.White, focusedContentColor = Ink.Dark),
-                    ) {
-                        Row(Modifier.padding(horizontal = 18.px, vertical = 10.px), verticalAlignment = Alignment.CenterVertically) {
-                            Text(tapeName(t, i), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Bold, fontSize = 21.fs))
-                            Text(listOfNotNull(tp.minutes?.let { "$it min" }, if (sel) "Chosen" else null).joinToString("  ·  "),
-                                style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 17.fs))
+                // Every file on record is an option, not just every tape: the Archive's
+                // converted copy of a recording can be picked on its own, in case the
+                // original won't play on this TV.
+                t.tapes.forEachIndexed { i, tp ->
+                    itemsIndexed(tp.sources, key = { _, s -> tp.fileId + ":" + s.id }) { j, _ ->
+                        val sel = i == currentTape && j == currentSource
+                        Surface(onClick = { onPick(i, j) }, modifier = (if (sel) Modifier.focusRequester(fr) else Modifier).fillMaxWidth(),
+                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.px)),
+                            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
+                            colors = ClickableSurfaceDefaults.colors(containerColor = if (sel) Ink.Gold.alpha(0.16f) else Color.White.alpha(0.06f),
+                                focusedContainerColor = Ink.Gold, contentColor = Color.White, focusedContentColor = Ink.Dark),
+                        ) {
+                            Row(Modifier.padding(horizontal = 18.px, vertical = 10.px), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(tapeName(t, i), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Bold, fontSize = 21.fs))
+                                    if (tp.sources.size > 1) Text(sourceLabel(tp, j), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 16.fs, color = Ink.Muted))
+                                }
+                                Text(listOfNotNull(tp.minutes?.let { "$it min" }, if (sel) "Chosen" else null).joinToString("  ·  "),
+                                    style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 17.fs))
+                            }
                         }
                     }
                 }
@@ -282,6 +296,23 @@ fun tapeName(t: Title, i: Int): String {
     val same = t.tapes.withIndex().filter { it.value.label == label }
     if (same.size < 2) return label
     return "$label · Copy ${same.indexOfFirst { it.index == i } + 1}"
+}
+
+/** What one file of a tape is called: the upload itself, or the Archive's converted copy of it. */
+fun sourceLabel(tape: Tape, i: Int): String {
+    val s = tape.sources.getOrNull(i) ?: return "Version ${i + 1}"
+    val kind = when {
+        s.isArchiveCopy -> "Archive's converted copy"
+        s.id == tape.fileId -> "Original file"
+        else -> "Another copy"
+    }
+    val fmt = when (s.format.lowercase()) {
+        "matroska" -> "MKV"
+        "h.264", "mpeg4" -> "MP4"
+        "ogg video" -> "Ogg"
+        else -> s.format
+    }
+    return if (fmt.isBlank()) kind else "$kind ($fmt)"
 }
 
 /** "PARAMOUNT HOME VIDEO" → "Paramount Home Video"; labels already in mixed case are left alone. */
