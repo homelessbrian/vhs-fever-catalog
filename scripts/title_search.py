@@ -287,7 +287,7 @@ def clean_name(title: str) -> str:
                 t = rest
         t = MONTH_TAIL.sub("", t)
         t = re.sub(r"\b((?:19|20)\d\d)(?:\s+(?:19|20)\d\d)+\b", r"\1", t)   # "1995 1996"
-        t = re.sub(r"(?:\s+(?:19|20)\d\d)+\s*$", "", t)                     # trailing years
+        t = re.sub(r"(?:[\s._-]+(?:19|20)\d\d)+\s*$", "", t)          # trailing years, dotted too ("Disco Godfather.1979")
     t = OTHER_STORIES.sub(" ", t)
     t = re.sub(r"\s+(?:tv\s+series|the\s+series)\s*$", "", t, flags=re.I)
     t = re.sub(r"[\s,;:•|&+-]+$", "", " ".join(t.split()))
@@ -335,7 +335,7 @@ STRIP_PATTERNS = [
     ("without 'Live Action'", re.compile(r"\(?\blive[\s-]*action\b\)?", re.I)),
     ("without brackets", re.compile(r"\s*[(\[][^)\]]*[)\]]")),
     ("without year and format", re.compile(
-        r"\s+(?:(?:19|20)\d\d\s*)?(?:vhs|dvd|blu[\s-]?ray|laser\s?disc|betamax|tape)\b.*$|\s+(?:19|20)\d\d\s*$", re.I)),
+        r"[\s._-]+(?:(?:19|20)\d\d[\s._-]*)?(?:vhs|dvd|blu[\s-]?ray|laser\s?disc|betamax|tape)\b.*$|[\s._-]+(?:19|20)\d\d\s*$", re.I)),
 ]
 SEQUEL_SUBTITLE = re.compile(r"^(?P<main>.+?)\s+(?P<n>[2-9]|ii|iii|iv)\s*[:-]?\s+(?P<sub>\S.{3,})$", re.I)
 GENERIC = re.compile(r"^(?:the )?(?:movie|film|special|series|show|episode|part|volume|vol|chapter|pilot|"

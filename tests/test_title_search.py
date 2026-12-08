@@ -312,6 +312,14 @@ def test_name_then_year_then_tape_label():
         assert ts.name_before_mid_year(name) is None
 
 
+def test_dotted_year_dropped_before_searching():
+    # DVD-rip names glue the year on with a dot; TMDB finds nothing for
+    # "Disco Godfather.1979" but the film is there as "Disco Godfather".
+    assert ts.clean_name("Disco Godfather.1979") == "Disco Godfather"
+    assert "Disco Godfather" in [q for q, _ in ts.search_tries("Disco Godfather.1979", None)]
+    assert "Petey Wheatstraw" in [q for q, _ in ts.search_tries("Petey Wheatstraw.1977", None)]
+
+
 
 class MatcherSevenTests(unittest.TestCase):
 
