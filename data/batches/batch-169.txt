@@ -1,0 +1,20 @@
+# Batch 169: 18 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+play-for-today-a-cotswold-death-1982
+betamax-europex-05101986-clube-amigos-disney-parte-01
+vhs-1984-vid-20261208-100257
+betamax-intervalo-rtp-1-dezembro-1986-02
+vhs-1984-vid-20261208-094901
+betamax-sessao-da-tarde-1989
+videoplayback_20261208_1316
+50-of-your-favorite-classic-cartoons
+01-opening_20261208
+TheBodyChangers
+the-world-of-david-the-gnome-good-medicine-australian-vhs-1993-reprint
+vhs-1984-vid-20261207-175707
+vhs-tv-espn-american-muscle-magazine-1993-09-22
+videoplayback_20261208_0032
+videoplayback_20261208
+the-world-of-david-the-gnome-little-houses-little-people-australian-vhs-1993-reprint
+much-music-winger-start-me-up-erica-ehm-interview-performance-1993-09
+barneys-rhyme-time-rhythm-2000-2000-vhs-release-canadian-release
