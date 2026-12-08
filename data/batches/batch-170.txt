@@ -1,0 +1,5 @@
+# Batch 170: 3 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+come-on-over-to-barneys-house-2000-2000-vhs-release-canadian-release_202612
+vhs-ufo-tape-01_202503
+svengoolie-10-23-1999-ghoolies
