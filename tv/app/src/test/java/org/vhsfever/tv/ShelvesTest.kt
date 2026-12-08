@@ -75,6 +75,30 @@ class ShelvesTest {
             assertTrue(storeSection(listOf(g)).let { it in STORE_SHELVES || it == Catalog.OTHER })
     }
 
+    @Test fun shelfMoveWins() {
+        // Battle of the Monster Trucks: both databases call it Adventure, but it's a filmed show
+        val moved = title("Battle of the Monster Trucks", "Adventure").copy(shelfMove = "Documentary")
+        assertEquals("Documentary", moved.section)
+        assertEquals("Documentary", Catalog(listOf(moved)).sectionOf(moved))
+        // clearing the move puts it back on the bot's shelf
+        val cleared = moved.copy(shelfMove = null)
+        assertEquals("Adventure", cleared.section)
+        assertEquals("Adventure", Catalog(listOf(cleared)).sectionOf(cleared))
+        // a made-up shelf name is ignored: the bot's shelf stands
+        val bogus = moved.copy(shelfMove = "Monster Trucks")
+        assertEquals("Adventure", bogus.section)
+        assertEquals("Adventure", Catalog(listOf(bogus)).sectionOf(bogus))
+    }
+
+    @Test fun shelfMovesParsed() {
+        val moves = parseShelfMoves("""{"about": "Box art picked in the review app. \"none\" = show the TMDB poster.",
+            "titles": {"tmdb:764494": {"shelf": "Documentary", "at": "2026-12-07T00:00:00Z"},
+            "tmdb:603": {"shelf": "No such shelf"}, "tmdb:1": {"pick": "vt:uk7"}}}""")
+        assertEquals(mapOf("tmdb:764494" to "Documentary"), moves)
+        assertEquals(emptyMap<String, String>(), parseShelfMoves("""{"titles": {}}"""))
+        assertEquals(emptyMap<String, String>(), parseShelfMoves("""{}"""))
+    }
+
     @Test fun tapesForSmallChildrenSitOnTheKidsShelf() {
         val bob = title("Bob the Builder: Pets in a Pickle").copy(kids = true)
         val aladdin = title("Aladdin", "Animation", "Family", "Adventure")

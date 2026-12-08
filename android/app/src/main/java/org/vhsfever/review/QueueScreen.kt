@@ -30,6 +30,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,6 +70,12 @@ fun SectionLabel(text: String, color: Color = C.muted) {
     Text(text.uppercase(), color = color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
 }
 
+/** The TV's shelves, in the order they're stocked (keep in step with STORE_SHELVES in the TV app's Catalog.kt). */
+private val SHELVES = listOf(
+    "Action", "Adventure", "Animation", "Kids", "Comedy", "Drama", "Romance", "Thriller", "Horror", "Science Fiction",
+    "Fantasy", "Mystery", "Crime", "Family", "Western", "War", "Music & Musicals", "Documentary", "Classics",
+)
+
 fun mins(sec: Double?) = sec?.let { "${(it / 60).toInt()} min" } ?: "length ?"
 
 @Composable
@@ -93,6 +101,8 @@ fun ListStatusBar(m: AppModel) {
 
 @Composable
 fun QueueScreen(m: AppModel) {
+    // Shelf moves for the tags below; the full box art load waits until the box art screen opens.
+    LaunchedEffect(Unit) { m.boxArt.loadShelfMoves() }
     val list = remember(m.files, m.decisions, m.audio, m.mode, m.search, m.englishOnly, m.foreign, m.robot, m.curtainOpen) { m.queue() }
     val counts = remember(m.files, m.decisions, m.robot, m.englishOnly, m.foreign, m.curtainOpen) { QueueMode.entries.associateWith { m.count(it) } }
     val (good, bad, total) = remember(m.files, m.decisions, m.audio, m.englishOnly, m.foreign, m.mode, m.curtainOpen) { m.progress() }
@@ -217,7 +227,18 @@ private fun FileRow(m: AppModel, f: FileItem) {
                 // so use its head instead of always writing VHS.
                 val tapeTag = f.tapeName?.substringBefore(" · ") ?: f.releaseYear?.let { "$it VHS" }
                 tapeTag?.let { Tag(it, C.blueBg, C.blue) }
-                m.genresFor(f).firstOrNull()?.let { Tag(it) }
+                // The shelf the movie sits on: tap it to move the movie to another shelf.
+                val movieKey = m.movieFor(f).first?.tmdbId?.let { "tmdb:$it" } ?: "title:${f.titleId}"
+                val movedShelf = m.boxArt.shelfMoves[movieKey]
+                var showShelfPicker by remember { mutableStateOf(false) }
+                if (movedShelf != null) {
+                    Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable { showShelfPicker = true }) {
+                        Tag("Your shelf: $movedShelf", C.blueBg, C.blue)
+                    }
+                } else m.genresFor(f).firstOrNull()?.let { genre ->
+                    Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable { showShelfPicker = true }) { Tag(genre) }
+                }
+                if (showShelfPicker) ShelfPicker(m, movieKey, movedShelf) { showShelfPicker = false }
                 soundLabel(sound?.verdict)?.takeIf { sound?.verdict in SOUND_PROBLEMS }?.let { Tag(it, C.warnBg, C.warn) }
                 when (d?.status) {
                     "good" -> Tag("Good", Color(0xFF1F3D27), Color(0xFFA8E6B4))
@@ -235,6 +256,33 @@ private fun FileRow(m: AppModel, f: FileItem) {
                     }
                 }
             }
+        }
+    }
+}
+
+/** Move this movie to another shelf. "Bot's shelf" clears the move. */
+@Composable
+private fun ShelfPicker(m: AppModel, key: String, current: String?, onDone: () -> Unit) {
+    Dialog(onDismissRequest = onDone) {
+        Column(Modifier.clip(RoundedCornerShape(12.dp)).background(C.panel).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Move to another shelf", color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(bottom = 4.dp))
+            LazyColumn(Modifier.height(340.dp)) {
+                item {
+                    Text("Bot's shelf", color = if (current == null) C.gold else C.text, fontSize = 15.sp,
+                        fontWeight = if (current == null) FontWeight.SemiBold else FontWeight.Normal,
+                        modifier = Modifier.fillMaxWidth().clickable { m.boxArt.setShelf(key, null); onDone() }
+                            .padding(vertical = 10.dp))
+                }
+                items(SHELVES) { shelf ->
+                    Text(shelf, color = if (current == shelf) C.gold else C.text, fontSize = 15.sp,
+                        fontWeight = if (current == shelf) FontWeight.SemiBold else FontWeight.Normal,
+                        modifier = Modifier.fillMaxWidth().clickable { m.boxArt.setShelf(key, shelf); onDone() }
+                            .padding(vertical = 10.dp))
+                }
+            }
+            TextButton(onClick = onDone, modifier = Modifier.align(Alignment.End)) { Text("Cancel", color = C.muted) }
         }
     }
 }

@@ -32,6 +32,7 @@ data class BoxScan(
 class BoxArtRepo(private val ctx: Context) {
     private val dir = File(ctx.filesDir, "boxart").apply { mkdirs() }
     private val indexFile = File(dir, "index.json")
+    private val choicesFile = File(dir, "choices.json")
     private val token = BuildConfig.BOXART_TOKEN
     private val base = "https://raw.githubusercontent.com/${BuildConfig.BOXART_REPO}/main/"
     // "version tags" GitHub gives each download, so an unchanged list isn't downloaded again
@@ -87,6 +88,9 @@ class BoxArtRepo(private val ctx: Context) {
             .filterValues { it.startsWith("https://image.tmdb.org/t/p/") && !it.contains("..") }
     }.getOrDefault(emptyMap())
 
+    /** Shelves movies were moved to in the review app, by title key (from the saved choices.json). */
+    fun shelfMoves(): Map<String, String> = runCatching { parseShelfMoves(choicesFile.readText()) }.getOrDefault(emptyMap())
+
     /** Boxes already on the TV, by TMDB id. */
     fun cached(): Map<String, BoxScan> = runCatching {
         parse(indexFile.readText()).mapNotNull { (id, e) -> scan(e)?.let { id to it } }.toMap()
@@ -103,6 +107,9 @@ class BoxArtRepo(private val ctx: Context) {
             runCatching { parse(text) }.getOrNull() ?: return@withContext
             indexFile.writeText(text)
         }
+        // Shelf moves picked in the review app (choices.json isn't in index.json, so it's fetched on its own).
+        runCatching { get(base + "choices.json", "boxart-choices".takeIf { choicesFile.exists() })?.decodeToString() }
+            .getOrNull()?.let { choices -> if (runCatching { parseShelfMoves(choices) }.isSuccess) choicesFile.writeText(choices) }
         val index = runCatching { parse(indexFile.readText()) }.getOrDefault(emptyMap())
         // Boxes no longer in the list (taken down or replaced) are deleted from the TV too.
         val keep = index.values.map { it.sleeve }.toSet()
@@ -208,3 +215,11 @@ class BoxArtRepo(private val ctx: Context) {
 
 private fun JSONObject.str(k: String): String? =
     if (isNull(k)) null else optString(k).takeIf { it.isNotBlank() && it != "null" }
+
+/** Shelf moves picked in the review app (choices.json): title key → shelf. Only real shelves count. */
+fun parseShelfMoves(text: String): Map<String, String> {
+    val titles = JSONObject(text).optJSONObject("titles") ?: return emptyMap()
+    return titles.keys().asSequence().mapNotNull { k ->
+        titles.optJSONObject(k)?.optString("shelf")?.takeIf { it in STORE_SHELVES }?.let { k to it }
+    }.toMap()
+}

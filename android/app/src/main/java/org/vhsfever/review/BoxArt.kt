@@ -181,6 +181,11 @@ class BoxArtRepo(private val token: String) {
         if (path == null) e.remove("poster") else e.put("poster", JSONObject().put("path", path))
     }
 
+    /** Sets (or with null, removes) the shelf a movie sits on: it wins over the bot's shelf on the TV. */
+    fun saveShelf(key: String, shelf: String?) = change(key, "Shelf move from phone") { e ->
+        if (shelf == null) e.remove("shelf") else e.put("shelf", shelf)
+    }
+
     /** Changes one movie's entry in choices.json, merged into whatever it holds now. */
     private fun change(key: String, message: String, edit: (JSONObject) -> Unit) {
         repeat(3) { attempt ->
@@ -247,6 +252,9 @@ class BoxArtModel(private val scope: CoroutineScope, private val token: () -> St
     var titles by mutableStateOf<List<ArtTitle>>(emptyList()); private set
     /** TMDB posters Brian picked: title key → TMDB picture path ("/abc.jpg"). */
     var posterPicks by mutableStateOf<Map<String, String>>(emptyMap()); private set
+    /** Shelves Brian moved movies to: title key → shelf name. */
+    var shelfMoves by mutableStateOf<Map<String, String>>(emptyMap()); private set
+    private var shelfMovesLoaded = false
     /** Every English (or wordless) TMDB poster of a movie, looked up when its box screen opens. */
     var tmdbPosters by mutableStateOf<Map<String, List<Tmdb.Poster>>>(emptyMap()); private set
     var postersNote by mutableStateOf<Map<String, String>>(emptyMap()); private set
@@ -260,6 +268,28 @@ class BoxArtModel(private val scope: CoroutineScope, private val token: () -> St
             r.onSuccess { tmdbPosters = tmdbPosters + (t.key to it)
                 postersNote = postersNote + (t.key to if (it.isEmpty()) "TMDB has no English posters for this one." else "") }
                 .onFailure { postersNote = postersNote + (t.key to "Couldn't load TMDB posters: ${it.message}") }
+        }
+    }
+
+    /** Move a movie to another shelf (null goes back to the bot's shelf). */
+    fun setShelf(key: String, shelf: String?) {
+        val before = shelfMoves
+        shelfMoves = if (shelf == null) shelfMoves - key else shelfMoves + (key to shelf)
+        status = "Saving…"
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { BoxArtRepo(token()).saveShelf(key, shelf) } }
+            status = r.fold({ if (shelf == null) "Back to the bot's shelf. The TV shows it after its next refresh, in a few minutes."
+                else "Shelf moved. The TV shows it after its next refresh, in a few minutes." },
+                { shelfMoves = before; "Couldn't save: ${it.message}" })
+        }
+    }
+
+    /** Shelf moves only, for the review list: the full box art load waits until the box art screen opens. */
+    fun loadShelfMoves() {
+        if (shelfMovesLoaded || token().isBlank()) return
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { BoxArtRepo(token()).read("choices.json") } }
+            r.getOrNull()?.let { shelfMoves = parseShelfMoves(it); shelfMovesLoaded = true }
         }
     }
 
@@ -377,6 +407,8 @@ class BoxArtModel(private val scope: CoroutineScope, private val token: () -> St
                 titles = found + tvBoxes.filterKeys { it !in foundKeys }.values.map { it.first }
                 picks = choices?.let { parsePicks(it) } ?: emptyMap()
                 posterPicks = choices?.let { parsePosterPicks(it) } ?: emptyMap()
+                shelfMoves = choices?.let { parseShelfMoves(it) } ?: emptyMap()
+                shelfMovesLoaded = true
                 custom = choices?.let { parseCustom(it) } ?: emptyMap()
                 adjusts = choices?.let { parseAdjusts(it) } ?: emptyMap()
                 backs = choices?.let { parseBacks(it) } ?: emptyMap()
@@ -524,6 +556,12 @@ class BoxArtModel(private val scope: CoroutineScope, private val token: () -> St
             val o = JSONObject(text).optJSONObject("titles") ?: return emptyMap()
             return o.keys().asSequence().mapNotNull { k ->
                 o.optJSONObject(k)?.optJSONObject("poster")?.optStringOrNull("path")?.let { k to it } }.toMap()
+        }
+
+        fun parseShelfMoves(text: String): Map<String, String> {
+            val o = JSONObject(text).optJSONObject("titles") ?: return emptyMap()
+            return o.keys().asSequence().mapNotNull { k ->
+                o.optJSONObject(k)?.optStringOrNull("shelf")?.takeIf { it.isNotBlank() }?.let { k to it } }.toMap()
         }
 
         fun parsePicks(text: String): Map<String, String> {

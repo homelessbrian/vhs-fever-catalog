@@ -57,9 +57,11 @@ data class Title(
     val kidsLook: Boolean = false,   // made-up box uses the kids' looks (see withKidsLooks)
     val kids: Boolean = false,       // the bot says it is for small children: it sits on the Kids shelf
     val managerPick: Boolean = false, // Brian hand-picked it in the review app for Manager's Picks
+    val shelfMove: String? = null,    // the shelf Brian moved it to in the review app: wins over the bot's shelf
 ) {
     /** The one store section this tape sits in (like a real rental store, never two). */
-    val section: String by lazy { if (kids) "Kids" else storeSection(genres, year, art?.tags ?: emptyList()) }
+    val section: String by lazy { shelfMove?.takeIf { it in STORE_SHELVES }
+        ?: if (kids) "Kids" else storeSection(genres, year, art?.tags ?: emptyList()) }
 
     /** Fills in TMDB art and blurb; the poster counts as confirmed only when the TMDB match is. */
     fun withArt(a: Art?): Title = if (a == null) this else copy(
@@ -103,6 +105,8 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
     val sectionByKey: Map<String, String> by lazy {
         val out = HashMap<String, String>()
         fun unify(members: List<Title>) {
+            // A movie Brian moved stays where he put it: it neither votes nor gets pulled along.
+            val members = members.filter { it.shelfMove !in STORE_SHELVES }
             if (members.size < 2) return
             // A series unifies within its medium: the animated Dalmatians sit together in Animation
             // (the kids-tagged Christmas special included — it is a cartoon), the live-action ones
@@ -137,7 +141,7 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
         out
     }
 
-    fun sectionOf(t: Title): String = sectionByKey[t.key] ?: t.section
+    fun sectionOf(t: Title): String = t.shelfMove?.takeIf { it in STORE_SHELVES } ?: sectionByKey[t.key] ?: t.section
 
     /**
      * Each store section with its titles, in the store's order (see STORE_SHELVES); empty shelves are left out

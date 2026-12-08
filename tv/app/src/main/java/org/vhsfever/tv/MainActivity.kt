@@ -67,11 +67,13 @@ class MainActivity : ComponentActivity() {
  * read when the shelves are put together.
  */
 class Extras(cachedBoxes: Map<String, BoxScan>, cachedShots: Map<String, List<java.io.File>>,
-             cachedPosters: Map<String, java.io.File> = emptyMap(), cachedPosterPicks: Map<String, String> = emptyMap()) {
+             cachedPosters: Map<String, java.io.File> = emptyMap(), cachedPosterPicks: Map<String, String> = emptyMap(),
+             cachedShelfMoves: Map<String, String> = emptyMap()) {
     val art = ConcurrentHashMap<String, Art>()
     val posters = ConcurrentHashMap(cachedPosters)   // btttr.cc posters on the TV, by IMDb id
     val boxes = ConcurrentHashMap(cachedBoxes)
     val posterPicks = ConcurrentHashMap(cachedPosterPicks)   // TMDB posters picked in the review app, by title key
+    val shelfMoves = ConcurrentHashMap(cachedShelfMoves)   // shelves movies were moved to in the review app, by title key
     val shots = ConcurrentHashMap(cachedShots)
     val picking: MutableSet<String> = ConcurrentHashMap.newKeySet()
     val pending = AtomicBoolean(false)
@@ -89,6 +91,8 @@ class Extras(cachedBoxes: Map<String, BoxScan>, cachedShots: Map<String, List<ja
             poster = poster,
             posterFrom = if (picked == null && p != null) "btttr.cc" else "TMDB",
             shots = shots[a.key] ?: a.tmdbId?.let { shots["tmdb:$it"] } ?: emptyList(),
+            // a shelf Brian moved it to in the review app (by title key, or its TMDB id)
+            shelfMove = shelfMoves[a.key] ?: a.tmdbId?.let { shelfMoves["tmdb:$it"] },
             // colours for a made-up spine and back: from the real box front when there is one, else the poster
             colors = a.box?.front?.let { f -> posterColors.cached(posterColors.keyOf(f)) } ?: poster?.let { posterColors.cached(it) },
         )
@@ -130,7 +134,7 @@ fun App(repo: Repo, artRepo: ArtRepo, boxRepo: BoxArtRepo, posterRepo: PosterRep
     var raw by remember { mutableStateOf<Catalog?>(null) }
     // What arrives while the store loads (TMDB info, real box scans, tape screenshots, box colours) is collected here,
     // and the shelves are refreshed from it every so often instead of once for every single movie.
-    val extras = remember { Extras(boxRepo.cached(), boxRepo.cachedShots(), posterRepo.cached(), boxRepo.posterPicks()) }
+    val extras = remember { Extras(boxRepo.cached(), boxRepo.cachedShots(), posterRepo.cached(), boxRepo.posterPicks(), boxRepo.shelfMoves()) }
     var version by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val changed: () -> Unit = remember {
@@ -229,6 +233,11 @@ fun App(repo: Repo, artRepo: ArtRepo, boxRepo: BoxArtRepo, posterRepo: PosterRep
             extras.posterPicks.clear(); extras.posterPicks.putAll(picks); changed()
         }
         picks.values.forEach { pickColors(it, it) }
+        // shelf moves picked in the review app (choices.json just came in with the boxes)
+        val moves = boxRepo.shelfMoves()
+        if (moves != extras.shelfMoves.toMap()) {
+            extras.shelfMoves.clear(); extras.shelfMoves.putAll(moves); changed()
+        }
         runCatching { boxRepo.refreshShots(keys) { k, f -> if (extras.shots.put(k, f) != f) changed() } }
         // only once the real boxes are in, so movies that have one never ask btttr.cc
         fetchPosters(c)
