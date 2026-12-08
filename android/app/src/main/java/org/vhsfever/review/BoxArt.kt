@@ -528,6 +528,7 @@ class BoxArtModel(private val scope: CoroutineScope, private val token: () -> St
     fun shown(t: ArtTitle): ArtCandidate? {
         val id = picks[t.key] ?: onTv[t.key] ?: t.botPick.takeIf { t.sure }
         return candidatesOf(t).firstOrNull { it.id == id }
+            ?: searchResults.firstOrNull { it.id == id }
     }
 
     companion object {

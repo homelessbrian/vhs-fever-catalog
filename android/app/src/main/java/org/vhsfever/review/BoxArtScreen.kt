@@ -242,7 +242,7 @@ fun BoxArtPickScreen(m: AppModel, key: String) {
                 Text(c.label, color = C.text, fontSize = 13.sp)
                 Text(c.why.joinToString(" · "), color = C.muted, fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { b.pick(key, c.id, c.takeIf { it.source == "manual" }); big = null }) { Text("Use as front", color = C.gold) }
+                    TextButton(onClick = { b.pick(key, c.id, c.takeIf { it.source == "manual" }); big = null; m.open(Screen.BoxAlign(key)) }) { Text("Use as front", color = C.gold) }
                     if (c.kind != "wrap" && !isFront) TextButton(onClick = { b.setBack(key, c); big = null }) { Text("Use as back", color = C.gold) }
                     // mark the spine on this picture (a spine scanned attached to the front or the back)
                     if (c.kind != "wrap") TextButton(onClick = { big = null; m.open(Screen.BoxSpine(key, c.id)) }) { Text("Use as spine", color = C.gold) }
