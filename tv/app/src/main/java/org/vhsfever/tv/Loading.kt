@@ -67,11 +67,11 @@ private val TapeDark = Color(0xFF3E2412)
 private val Shell = Brush.verticalGradient(listOf(Color(0xFF22232B), Color(0xFF121319)))
 
 /** Pixels per mockup pixel on this screen. */
-@Composable private fun unitPx(): Float = with(LocalDensity.current) { 1.px.toPx() }
+@Composable internal fun unitPx(): Float = with(LocalDensity.current) { 1.px.toPx() }
 
 /** The 1280×720 mockup canvas, centred on the screen. */
 @Composable
-private fun Mockup(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+internal fun Mockup(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(Modifier.size(1280.px, 720.px), content = content)
     }
@@ -83,7 +83,7 @@ private fun InfiniteTransition.loop(ms: Int, label: String) =
     animateFloat(0f, 1f, infiniteRepeatable(tween(ms, easing = LinearEasing)), label = label)
 
 /** Navy store background with the faint light in the middle. */
-private fun Modifier.storeGlow(y: Float = .4f) = drawBehind {
+internal fun Modifier.storeGlow(y: Float = .4f) = drawBehind {
     drawRect(Ink.Navy)
     drawRect(Brush.radialGradient(listOf(Ink.NavyTop, Ink.Navy), Offset(size.width / 2, size.height * y), size.maxDimension * .55f))
 }

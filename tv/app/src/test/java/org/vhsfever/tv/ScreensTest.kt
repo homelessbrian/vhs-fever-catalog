@@ -429,6 +429,15 @@ abstract class ScreensBase(private val tag: String) {
     @Test fun loadingDiscTray() { show { DiscLoadingScreen(DiscLook.Tray) }; shot("6-loading-disc-tray") }
     @Test fun loadingDiscSpin() { show { DiscLoadingScreen(DiscLook.Spin) }; shot("6-loading-disc-spin") }
     @Test fun bufferingDisc() { show { Box(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF3A2A4A))) { BufferingDisc() } }; shot("6-buffering-disc") }
+    /** The Digital Fireplace, with a Christmas movie on the shelves to pick, and at another point in its loop. */
+    private fun fireplace(name: String, at: Long) {
+        val xmas = catalog.titles.first().let { it.copy(name = "A Christmas Story", overview = "Ralphie wants one thing for Christmas: an official Red Ryder carbine-action two-hundred-shot range model air rifle.") }
+        show { StoreScreen(Catalog(listOf(xmas) + catalog.titles.drop(1)), Section.Fireplace, "", emptySet(), null, {}, {}, {}) }
+        rule.mainClock.advanceTimeBy(at)
+        shot(name)
+    }
+    @Test fun fireplace() = fireplace("9-fireplace", 0)
+    @Test fun fireplaceLater() = fireplace("9-fireplace-later", 4300)
     @Test fun loadingShelves() { show { ShelvesLoading() }; shot("6-loading-shelves") }
     @Test fun buffering() {
         show {

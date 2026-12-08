@@ -106,6 +106,7 @@ sealed interface Section {
     data object NewArrivals : Section
     data object Watchlist : Section
     data object Search : Section
+    data object Fireplace : Section
     data object Curtain : Section
     data object Settings : Section
 }
@@ -131,6 +132,8 @@ private val NAV = listOf(
     NavItem("New Arrivals", Section.NewArrivals, icon { moveTo(12f, 3f); verticalLineTo(7f); moveTo(12f, 17f); verticalLineTo(21f); moveTo(3f, 12f); horizontalLineTo(7f); moveTo(17f, 12f); horizontalLineTo(21f); moveTo(6f, 6f); lineTo(8.5f, 8.5f); moveTo(15.5f, 15.5f); lineTo(18f, 18f); moveTo(18f, 6f); lineTo(15.5f, 8.5f); moveTo(8.5f, 15.5f); lineTo(6f, 18f) }),
     NavItem("My Watchlist", Section.Watchlist, icon { moveTo(6f, 3f); horizontalLineTo(18f); verticalLineTo(21f); lineTo(12f, 17f); lineTo(6f, 21f); close() }),
     NavItem("Search", Section.Search, icon { moveTo(18f, 11f); arcTo(7f, 7f, 0f, true, true, 4f, 11f); arcTo(7f, 7f, 0f, true, true, 18f, 11f); moveTo(16.5f, 16.5f); lineTo(21f, 21f) }),
+    // A fireplace: a flame over a log.
+    NavItem("Digital Fireplace", Section.Fireplace, icon { moveTo(12f, 3f); curveTo(16f, 7f, 17f, 10f, 17f, 13f); arcTo(5f, 5f, 0f, false, true, 7f, 13f); curveTo(7f, 10.5f, 8.5f, 9f, 10f, 8f); curveTo(10f, 10f, 11f, 11f, 12f, 11.5f); curveTo(12.5f, 9f, 12.5f, 6f, 12f, 3f); moveTo(4f, 21f); horizontalLineTo(20f) }),
     // The back room: two curtain drapes hanging from a rod.
     NavItem("Red Curtain", Section.Curtain, icon { moveTo(3f, 4f); horizontalLineTo(21f); moveTo(5f, 4f); curveTo(5f, 11f, 7f, 16f, 11f, 20f); horizontalLineTo(5f); close(); moveTo(19f, 4f); curveTo(19f, 11f, 17f, 16f, 13f, 20f); horizontalLineTo(19f); close() }),
     NavItem("Settings", Section.Settings, icon { moveTo(15f, 12f); arcTo(3f, 3f, 0f, true, true, 9f, 12f); arcTo(3f, 3f, 0f, true, true, 15f, 12f); moveTo(12f, 2f); verticalLineTo(5f); moveTo(12f, 19f); verticalLineTo(22f); moveTo(2f, 12f); horizontalLineTo(5f); moveTo(19f, 12f); horizontalLineTo(22f); moveTo(5f, 5f); lineTo(7f, 7f); moveTo(17f, 17f); lineTo(19f, 19f); moveTo(19f, 5f); lineTo(17f, 7f); moveTo(7f, 17f); lineTo(5f, 19f) }),
@@ -200,6 +203,7 @@ fun StoreScreen(
                 catalog.titles.filter { it.key in watchlist }, restoreKey, onOpen,
                 empty = "Nothing saved yet. Press Watchlist on a movie page to keep it here.")
             Section.Search -> SearchContent(catalog, restoreKey, onOpen)
+            Section.Fireplace -> FireplaceContent(catalog, onOpen)
             Section.Curtain -> if (Curtain.open) {
                 Column(Modifier.fillMaxSize()) {
                     GridContent("Behind the Red Curtain", "Adults only, 18+", catalog.curtain, restoreKey, onOpen,
