@@ -468,6 +468,10 @@ class AppModel(private val ctx: Context) {
     private fun visibleInQueue(f: FileItem, inList: QueueMode = mode): Boolean {
         // Adult tapes only ever show in the curtain list, and only while it's open.
         if (f.adult != (inList == QueueMode.CURTAIN) || (f.adult && !curtainOpen)) return false
+        // A movie Brian has already decided on always shows, so he can always
+        // find it again (for example to change its poster). The English-only
+        // filter and the copy rule below only hide undecided files.
+        if (decisions[f.id]?.status != null) return true
         if (englishOnly && f.id in foreign) return false
         if (!f.isCopy) return true
         val orig = f.originalId?.let { byId[it] } ?: return true
