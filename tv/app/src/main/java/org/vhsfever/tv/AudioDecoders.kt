@@ -108,16 +108,20 @@ private class DownmixProcessor : BaseAudioProcessor() {
     }
 
     override fun queueInput(inputBuffer: java.nio.ByteBuffer) {
-        if (!mixing) {
-            val out = replaceOutputBuffer(inputBuffer.remaining())
-            out.put(inputBuffer)
-            out.flip()
-            return
+        // Copy through a scratch array: the buffers handed in here can turn
+        // out to be the very buffer replaceOutputBuffer returns (the channel
+        // mixer passes its input straight through for some layouts), and
+        // ByteBuffer.put(itself) throws "The source buffer is this buffer".
+        val source = if (!mixing) {
+            inputBuffer
+        } else {
+            mixer.queueInput(inputBuffer)
+            mixer.output
         }
-        mixer.queueInput(inputBuffer)
-        val mixed = mixer.output
-        val out = replaceOutputBuffer(mixed.remaining())
-        out.put(mixed)
+        val bytes = ByteArray(source.remaining())
+        source.get(bytes)
+        val out = replaceOutputBuffer(bytes.size)
+        out.put(bytes)
         out.flip()
     }
 
