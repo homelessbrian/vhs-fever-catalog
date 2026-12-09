@@ -71,6 +71,16 @@ fun BoxArtListScreen(m: AppModel) {
     val b = m.boxArt
     LaunchedEffect(Unit) { if (!b.loaded) b.load() }
     val list = remember(b.titles, b.picks, b.onTv, b.posterPicks, b.filter, b.search) { b.list() }
+    // Each movie's usual TMDB poster, for rows whose cover is a poster, not a box.
+    val defaultPosters = remember(m.files, m.decisions) {
+        val out = HashMap<Int, String>()
+        for (f in m.files) {
+            val mv = m.decisions[f.id]?.movie ?: f.botMovie ?: f.guess ?: continue
+            val p = mv.poster ?: continue
+            if (mv.tmdbId !in out) out[mv.tmdbId] = p
+        }
+        out
+    }
     Column(Modifier.fillMaxSize()) {
         TopBar("Box art", "Pick the box each movie shows on the TV", { m.back() }) {
             IconButton(onClick = { b.load() }) { Icon(Icons.Filled.Refresh, "Reload", tint = C.text) }
@@ -91,21 +101,33 @@ fun BoxArtListScreen(m: AppModel) {
             }?.let { Text(it, color = C.muted, fontSize = 12.sp) }
         }
         LazyColumn(Modifier.fillMaxSize().padding(top = 8.dp)) {
-            items(list, key = { it.key }) { t -> ArtRow(m, t) }
+            items(list, key = { it.key }) { t -> ArtRow(m, t, t.tmdb?.let { defaultPosters[it] }) }
         }
     }
 }
 
 @Composable
-private fun ArtRow(m: AppModel, t: ArtTitle) {
+private fun ArtRow(m: AppModel, t: ArtTitle, defaultPoster: String?) {
     val b = m.boxArt
     val shown = b.shown(t)
+    // The icon is what the TV shows: Brian's pick first — a box, or the poster
+    // he picked (his own TMDB poster, or the usual one when he chose "TMDB poster").
+    val posterUrl = when {
+        b.picks[t.key] == "none" -> b.posterPicks[t.key]?.let { "https://image.tmdb.org/t/p/w185$it" } ?: defaultPoster
+        shown != null -> null
+        b.posterPicks[t.key] != null -> "https://image.tmdb.org/t/p/w185${b.posterPicks[t.key]}"
+        else -> defaultPoster
+    }
     Row(Modifier.fillMaxWidth().clickable { m.open(Screen.BoxArtPick(t.key)) }.padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(46.dp, 72.dp).clip(RoundedCornerShape(4.dp)).background(C.panel2), contentAlignment = Alignment.Center) {
-            if (shown != null) AsyncImage(model = shown.thumb, contentDescription = null, contentScale = ContentScale.Crop,
-                alignment = frontSide(shown, b.isFlipped(t.key, shown)), modifier = Modifier.fillMaxSize())
-            else Text("TMDB", color = C.muted, fontSize = 10.sp)
+            when {
+                posterUrl != null -> AsyncImage(model = posterUrl, contentDescription = null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize())
+                shown != null -> AsyncImage(model = shown.thumb, contentDescription = null, contentScale = ContentScale.Crop,
+                    alignment = frontSide(shown, b.isFlipped(t.key, shown)), modifier = Modifier.fillMaxSize())
+                else -> Text("TMDB", color = C.muted, fontSize = 10.sp)
+            }
         }
         Column(Modifier.weight(1f)) {
             Text(t.name, color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
