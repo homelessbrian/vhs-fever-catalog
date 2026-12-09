@@ -252,6 +252,7 @@ private class DvdExtractor : androidx.media3.extractor.Extractor {
     }
 
     override fun seek(position: Long, timeUs: Long) {
+        readPos = 0; readLimit = 0; inputEnded = false
         videoBuffer.reset(); audioBuffer.reset()
         videoPtsUs = C.TIME_UNSET; audioPtsUs = C.TIME_UNSET
         firstPtsUs = C.TIME_UNSET
@@ -259,15 +260,48 @@ private class DvdExtractor : androidx.media3.extractor.Extractor {
 
     override fun release() {}
 
+    // Own read buffer: the start-code scan reads a byte at a time, and
+    // unbuffered that is a network read per byte — the player declares
+    // itself stuck. Refill in large chunks instead.
+    private val readBuffer = ByteArray(256 * 1024)
+    private var readPos = 0
+    private var readLimit = 0
+    private var inputEnded = false
+
+    private fun refill(input: androidx.media3.extractor.ExtractorInput): Boolean {
+        if (readPos < readLimit) return true
+        if (inputEnded) return false
+        readPos = 0; readLimit = 0
+        while (readLimit < readBuffer.size) {
+            val n = input.read(readBuffer, readLimit, readBuffer.size - readLimit)
+            if (n == C.RESULT_END_OF_INPUT) { inputEnded = true; break }
+            readLimit += n
+            if (readLimit >= 64 * 1024) break
+        }
+        return readLimit > 0
+    }
+
     private fun readFully(input: androidx.media3.extractor.ExtractorInput,
                           buffer: ByteArray, offset: Int, length: Int): Boolean {
         var read = 0
         while (read < length) {
-            val n = input.read(buffer, offset + read, length - read)
-            if (n == C.RESULT_END_OF_INPUT) return false
-            read += n
+            if (!refill(input)) return false
+            val take = minOf(length - read, readLimit - readPos)
+            System.arraycopy(readBuffer, readPos, buffer, offset + read, take)
+            readPos += take
+            read += take
         }
         return true
+    }
+
+    private fun skipBytes(input: androidx.media3.extractor.ExtractorInput, length: Int) {
+        var remaining = length
+        while (remaining > 0) {
+            if (!refill(input)) return
+            val take = minOf(remaining, readLimit - readPos)
+            readPos += take
+            remaining -= take
+        }
     }
 
     private fun ptsUs(b: ByteArray, offset: Int): Long {
@@ -302,7 +336,7 @@ private class DvdExtractor : androidx.media3.extractor.Extractor {
             streamId == 0xBA -> { // pack header
                 if (!readFully(input, scratch, 0, 10)) return endOfInput()
                 val stuffing = scratch[9].toInt() and 0x07
-                if (stuffing > 0) input.skipFully(stuffing)
+                if (stuffing > 0) skipBytes(input, stuffing)
             }
             streamId == 0xBB || streamId == 0xBC || streamId == 0xBE ||
                 streamId == 0xBF || streamId == 0xF0 || streamId == 0xF1 ||
@@ -326,7 +360,7 @@ private class DvdExtractor : androidx.media3.extractor.Extractor {
     private fun skipPes(input: androidx.media3.extractor.ExtractorInput) {
         if (!readFully(input, scratch, 0, 2)) return
         val length = ((scratch[0].toInt() and 0xFF) shl 8) or (scratch[1].toInt() and 0xFF)
-        if (length > 0) input.skipFully(length)
+        if (length > 0) skipBytes(input, length)
     }
 
     private fun readPes(input: androidx.media3.extractor.ExtractorInput, streamId: Int) {
