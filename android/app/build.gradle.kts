@@ -37,6 +37,10 @@ android {
             signingConfig = signingConfigs.getByName("stable")
         }
     }
+    // The FFmpeg decoder's libraries depend on each other; extracting them
+    // at install lets the system linker find them (loading straight from
+    // the APK fails on some phones and the player crashes on open).
+    packaging { jniLibs { useLegacyPackaging = true } }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

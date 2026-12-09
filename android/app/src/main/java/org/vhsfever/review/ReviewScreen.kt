@@ -326,22 +326,11 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
     // buttons sit in the pinned bottom bar, so they stay on screen either way.
     var expanded by remember(f.id) { mutableStateOf(true) }
     val player = remember(f.id) {
-        // Software decoding for MPEG-2/Dolby files; if the decoder library
-        // fails to load on this phone, fall back to the plain player instead
-        // of crashing the review screen.
-        runCatching {
-            ExoPlayer.Builder(ctx)
-                .setRenderersFactory(FeverRenderersFactory(ctx).setEnableDecoderFallback(true)
-                    .setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
-                .build()
-        }.getOrElse { error ->
-            // Record why the decoder failed so it can be shown on next launch.
-            runCatching {
-                java.io.File(ctx.filesDir, "crash.txt").writeText(
-                    "Software decoder failed to start:\n" + android.util.Log.getStackTraceString(error))
-            }
-            ExoPlayer.Builder(ctx).build()
-        }
+        // Software decoding for MPEG-2/Dolby files the phone can't play itself.
+        ExoPlayer.Builder(ctx)
+            .setRenderersFactory(FeverRenderersFactory(ctx).setEnableDecoderFallback(true)
+                .setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
+            .build()
     }
     DisposableEffect(player) {
         val l = object : Player.Listener {
