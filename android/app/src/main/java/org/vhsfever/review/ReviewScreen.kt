@@ -326,10 +326,15 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
     // buttons sit in the pinned bottom bar, so they stay on screen either way.
     var expanded by remember(f.id) { mutableStateOf(true) }
     val player = remember(f.id) {
-        ExoPlayer.Builder(ctx)
-            .setRenderersFactory(FeverRenderersFactory(ctx).setEnableDecoderFallback(true)
-                .setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
-            .build()
+        // Software decoding for MPEG-2/Dolby files; if the decoder library
+        // fails to load on this phone, fall back to the plain player instead
+        // of crashing the review screen.
+        runCatching {
+            ExoPlayer.Builder(ctx)
+                .setRenderersFactory(FeverRenderersFactory(ctx).setEnableDecoderFallback(true)
+                    .setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
+                .build()
+        }.getOrElse { ExoPlayer.Builder(ctx).build() }
     }
     DisposableEffect(player) {
         val l = object : Player.Listener {
