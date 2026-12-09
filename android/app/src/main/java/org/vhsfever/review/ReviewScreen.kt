@@ -341,7 +341,9 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
         onDispose { player.removeListener(l); player.release() }
     }
     LaunchedEffect(f.id) {
-        player.setMediaItem(MediaItem.fromUri(playable.url)); player.prepare(); player.play()
+        if (isIsoUrl(playable.url)) player.setMediaSource(isoMediaSource(playable.url))
+        else player.setMediaItem(MediaItem.fromUri(playable.url))
+        player.prepare(); player.play()
     }
     val bits = listOfNotNull(
         when {

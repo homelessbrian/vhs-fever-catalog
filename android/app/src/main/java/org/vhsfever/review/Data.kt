@@ -36,7 +36,8 @@ data class FileItem(
     val ext get() = name.substringAfterLast('.', "").lowercase()
     // No ogv: the Archive's OGV copies are Theora video, which neither the
     // phone nor the software decoder can play; the MP4 copy is used instead.
-    val phonePlayable get() = ext in setOf("mp4", "m4v", "mkv", "webm", "mov", "3gp", "ts")
+    // iso: a DVD disc image, streamed piece by piece (see Iso.kt).
+    val phonePlayable get() = ext in setOf("mp4", "m4v", "mkv", "webm", "mov", "3gp", "ts", "iso")
 }
 
 data class Movie(

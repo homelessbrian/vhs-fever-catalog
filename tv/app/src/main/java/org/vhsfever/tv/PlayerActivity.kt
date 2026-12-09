@@ -353,7 +353,8 @@ class PlayerActivity : ComponentActivity() {
         videoCheckDone = false
         audioCheckDone = false
         vcr.started = false
-        player.setMediaItem(MediaItem.fromUri(urls[i]))
+        if (isIsoUrl(urls[i])) player.setMediaSource(isoMediaSource(urls[i]))
+        else player.setMediaItem(MediaItem.fromUri(urls[i]))
         val pos = if (resume) prefs.getLong(fileId, 0L) else fromMs
         if (pos > 0) player.seekTo(pos)
         player.prepare()
