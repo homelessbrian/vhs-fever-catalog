@@ -29,12 +29,13 @@ fun isoMediaSource(url: String): MediaSource {
     val item = MediaItem.Builder().setUri(url).setMimeType("video/mpeg").build()
     // The feature inside a DVD is an MPEG program stream; say so directly
     // instead of letting the player sniff every format it knows.
-    val extractors = ExtractorsFactory { arrayOf(DvdExtractor()) }
+    val extractors = ExtractorsFactory { arrayOf(DvdExtractor(url)) }
     return ProgressiveMediaSource.Factory(IsoDataSource.Factory(http), extractors)
         .createMediaSource(item)
 }
 
 private val discLayouts = java.util.concurrent.ConcurrentHashMap<String, List<Pair<Long, Long>>>()
+private val discDurationsUs = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
 private class IsoDataSource(private val upstreamFactory: DataSource.Factory) : DataSource {
 
@@ -186,6 +187,34 @@ private class IsoDataSource(private val upstreamFactory: DataSource.Factory) : D
         (b[off].toLong() and 0xFF) or ((b[off + 1].toLong() and 0xFF) shl 8) or
             ((b[off + 2].toLong() and 0xFF) shl 16) or ((b[off + 3].toLong() and 0xFF) shl 24)
 
+    private fun scanPtsUs(data: ByteArray, wantMax: Boolean): Long? {
+        var result: Long? = null
+        var i = 0
+        while (i + 14 < data.size) {
+            if (data[i].toInt() == 0 && data[i + 1].toInt() == 0 &&
+                data[i + 2].toInt() == 1) {
+                val streamId = data[i + 3].toInt() and 0xFF
+                if ((streamId in 0xE0..0xEF || streamId == 0xBD) &&
+                    (data[i + 7].toInt() shr 6 and 0x03) != 0) {
+                    val b = i + 9
+                    val pts = ((data[b].toLong() and 0x0E) shl 29) or
+                        ((data[b + 1].toLong() and 0xFF) shl 22) or
+                        ((data[b + 2].toLong() and 0xFE) shl 14) or
+                        ((data[b + 3].toLong() and 0xFF) shl 7) or
+                        ((data[b + 4].toLong() and 0xFE) shr 1)
+                    val us = pts * 100 / 9
+                    result = when {
+                        result == null -> us
+                        wantMax -> maxOf(result, us)
+                        else -> minOf(result, us)
+                    }
+                }
+                i += 4
+            } else i++
+        }
+        return result
+    }
+
     private fun probeDisc(uri: Uri): List<Pair<Long, Long>> {
         val pvd = fetchRange(uri, 16 * 2048L, 2048)
         if (pvd.size < 190 || String(pvd, 1, 5, Charsets.US_ASCII) != "CD001") {
@@ -211,8 +240,23 @@ private class IsoDataSource(private val upstreamFactory: DataSource.Factory) : D
 
         // The feature is the largest title set on the disc.
         val feature = sets.values.maxByOrNull { parts -> parts.sumOf { it.third.length } }!!
-        return feature.sortedBy { it.second }
+        val segments = feature.sortedBy { it.second }
             .map { it.third.sector * 2048 to it.third.length }
+        // Duration for the seek bar: first and last timestamps on the disc.
+        try {
+            val head = fetchRange(uri, segments.first().first, 512 * 1024)
+            val last = segments.last()
+            val tailLength = minOf(2L * 1024 * 1024, last.second)
+            val tail = fetchRange(uri, last.first + last.second - tailLength, tailLength)
+            val first = scanPtsUs(head, wantMax = false)
+            val end = scanPtsUs(tail, wantMax = true)
+            if (first != null && end != null && end > first) {
+                discDurationsUs[uri.toString()] = end - first
+            }
+        } catch (e: Exception) {
+            // Seeking just stays approximate without a duration.
+        }
+        return segments
     }
 }
 
@@ -224,7 +268,7 @@ private class IsoDataSource(private val upstreamFactory: DataSource.Factory) : D
  * Everything else (other audio, subtitles, navigation packs) is skipped.
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-private class DvdExtractor : androidx.media3.extractor.Extractor {
+private class DvdExtractor(private val url: String) : androidx.media3.extractor.Extractor {
     private var output: androidx.media3.extractor.ExtractorOutput? = null
     private var videoTrack: androidx.media3.extractor.TrackOutput? = null
     private var audioTrack: androidx.media3.extractor.TrackOutput? = null
@@ -249,23 +293,24 @@ private class DvdExtractor : androidx.media3.extractor.Extractor {
         this.output = output
         videoTrack = output.track(0, C.TRACK_TYPE_VIDEO)
         audioTrack = output.track(1, C.TRACK_TYPE_AUDIO)
-        output.seekMap(object : androidx.media3.extractor.SeekMap {
-            override fun isSeekable() = false
-            override fun getDurationUs() = C.TIME_UNSET
-            override fun getSeekPoints(timeUs: Long) =
-                androidx.media3.extractor.SeekMap.SeekPoints(
-                    androidx.media3.extractor.SeekPoint(0, 0))
-        })
+        // Seek map goes out on first read, once the disc probe has
+        // measured the duration.
         // Without this the period never finishes preparing and the player
         // sits buffering without loading.
         output.endTracks()
     }
+
+    private var seekTimeUs = 0L
+    private var seekMapSent = false
+    private var totalLength = 0L
 
     override fun seek(position: Long, timeUs: Long) {
         readPos = 0; readLimit = 0; inputEnded = false
         videoBuffer.reset(); audioBuffer.reset()
         videoPtsUs = C.TIME_UNSET; audioPtsUs = C.TIME_UNSET
         firstPtsUs = C.TIME_UNSET
+        seekTimeUs = timeUs
+        lastVideoPtsUs = timeUs
     }
 
     override fun release() {}
@@ -324,7 +369,7 @@ private class DvdExtractor : androidx.media3.extractor.Extractor {
     }
 
     private fun relative(pts: Long): Long {
-        if (firstPtsUs == C.TIME_UNSET) firstPtsUs = pts
+        if (firstPtsUs == C.TIME_UNSET) firstPtsUs = pts - seekTimeUs
         var rel = pts - firstPtsUs
         if (rel < 0) rel += (1L shl 33) * 100 / 9 // 33-bit PTS wrap
         return rel
@@ -332,6 +377,28 @@ private class DvdExtractor : androidx.media3.extractor.Extractor {
 
     override fun read(input: androidx.media3.extractor.ExtractorInput,
                       seekPosition: androidx.media3.extractor.PositionHolder): Int {
+        if (!seekMapSent) {
+            seekMapSent = true
+            if (input.length != C.LENGTH_UNSET.toLong()) {
+                totalLength = input.position + input.length
+            }
+            val durationUs = discDurationsUs[url] ?: C.TIME_UNSET
+            val length = totalLength
+            output?.seekMap(object : androidx.media3.extractor.SeekMap {
+                override fun isSeekable() = durationUs != C.TIME_UNSET && length > 0
+                override fun getDurationUs() = durationUs
+                override fun getSeekPoints(timeUs: Long):
+                    androidx.media3.extractor.SeekMap.SeekPoints {
+                    // DVD bitrate varies, so byte position from time is
+                    // an estimate; timestamps correct the landing spot.
+                    val position = if (durationUs > 0) {
+                        (length * timeUs / durationUs).coerceIn(0, length)
+                    } else 0L
+                    return androidx.media3.extractor.SeekMap.SeekPoints(
+                        androidx.media3.extractor.SeekPoint(timeUs, position))
+                }
+            })
+        }
         // Find the next start code.
         var zeros = 0
         while (true) {
