@@ -1,0 +1,583 @@
+{
+  "schema": "vhsfever-so-bad-v1",
+  "note": "So-bad-they're-good titles for the review app tab. Matched by imdb_id or title.",
+  "titles": [
+    {
+      "title": "A*P*E"
+    },
+    {
+      "title": "After Last Season",
+      "year": 2009,
+      "imdb_id": "tt1196334"
+    },
+    {
+      "title": "Alien Private Eye",
+      "year": 1989,
+      "imdb_id": "tt0092531"
+    },
+    {
+      "title": "Alienator",
+      "year": 1990,
+      "imdb_id": "tt0096786"
+    },
+    {
+      "title": "Alligator",
+      "imdb_id": "tt0080354",
+      "year": 1980
+    },
+    {
+      "title": "Arcade",
+      "imdb_id": "tt0106302",
+      "year": 1993
+    },
+    {
+      "title": "Attack of the Killer Tomatoes",
+      "imdb_id": "tt0080391",
+      "year": 1978
+    },
+    {
+      "title": "Back from Hell",
+      "year": 1993,
+      "imdb_id": "tt0171084"
+    },
+    {
+      "title": "Back in Action",
+      "imdb_id": "tt21191806",
+      "year": 2025
+    },
+    {
+      "title": "Beaks: The Movie",
+      "imdb_id": "tt0092625",
+      "year": 1987
+    },
+    {
+      "title": "Ben and Arthur",
+      "year": 2003
+    },
+    {
+      "title": "Bigfoot vs D.B. Cooper",
+      "imdb_id": "tt3588938",
+      "year": 2014
+    },
+    {
+      "title": "Biohazard",
+      "imdb_id": "tt49166238",
+      "year": 2026
+    },
+    {
+      "title": "Black Roses",
+      "year": 1988,
+      "imdb_id": "tt0094752"
+    },
+    {
+      "title": "Blood Debts",
+      "year": 1985,
+      "imdb_id": "tt0756288"
+    },
+    {
+      "title": "Blood Street",
+      "year": 1988,
+      "imdb_id": "tt0131979"
+    },
+    {
+      "title": "Bloody Birthday",
+      "year": 1981,
+      "imdb_id": "tt0082084"
+    },
+    {
+      "title": "Cade: The Tortured Crossing",
+      "imdb_id": "tt24786094",
+      "year": 2023
+    },
+    {
+      "title": "Carnosaur",
+      "imdb_id": "tt0106521",
+      "year": 1993
+    },
+    {
+      "title": "Carnosaur 2",
+      "year": 1995,
+      "imdb_id": "tt0112634"
+    },
+    {
+      "title": "Cathy's Curse",
+      "year": 1977,
+      "imdb_id": "tt0075820"
+    },
+    {
+      "title": "Chopping Mall",
+      "imdb_id": "tt0090837",
+      "year": 1986
+    },
+    {
+      "title": "Christmas Vacation 2",
+      "year": 2003,
+      "imdb_id": "tt0367623"
+    },
+    {
+      "title": "Cyber Tracker",
+      "year": 2025,
+      "imdb_id": "tt0109515"
+    },
+    {
+      "title": "Cyborg",
+      "imdb_id": "tt0097138",
+      "year": 1989
+    },
+    {
+      "title": "Cyclone",
+      "imdb_id": "tt0092812",
+      "year": 1987
+    },
+    {
+      "title": "Deadly Prey",
+      "year": 1987,
+      "imdb_id": "tt0092848"
+    },
+    {
+      "title": "Death Bed: The Bed That Eats",
+      "imdb_id": "tt0385639",
+      "year": 1977
+    },
+    {
+      "title": "Demonwarp",
+      "year": 1988,
+      "imdb_id": "tt0094998"
+    },
+    {
+      "title": "Double Down",
+      "imdb_id": "tt1561457",
+      "year": 2005
+    },
+    {
+      "title": "Elves",
+      "imdb_id": "tt0099496",
+      "year": 1989
+    },
+    {
+      "title": "Empire of the Dark",
+      "year": 1990,
+      "imdb_id": "tt0099498"
+    },
+    {
+      "title": "Exterminator 2",
+      "year": 1984,
+      "imdb_id": "tt0087229"
+    },
+    {
+      "title": "Fantastic Four",
+      "imdb_id": "tt0120667",
+      "year": 2005
+    },
+    {
+      "title": "Fateful Findings",
+      "imdb_id": "tt2332623",
+      "year": 2012
+    },
+    {
+      "title": "Geteven",
+      "year": 1993
+    },
+    {
+      "title": "Gymkata",
+      "year": 1985,
+      "imdb_id": "tt0089243"
+    },
+    {
+      "title": "Hack-O-Lantern",
+      "year": 1988,
+      "imdb_id": "tt0093135"
+    },
+    {
+      "title": "Hands of Steel",
+      "year": 1986,
+      "imdb_id": "tt0091166"
+    },
+    {
+      "title": "Hard Ticket to Hawaii",
+      "year": 2024,
+      "imdb_id": "tt0093146"
+    },
+    {
+      "title": "Hawk Jones",
+      "year": 1986,
+      "imdb_id": "tt0289972"
+    },
+    {
+      "title": "Hawk the Slayer",
+      "year": 1980,
+      "imdb_id": "tt0080846"
+    },
+    {
+      "title": "High Voltage",
+      "imdb_id": "tt0129992",
+      "year": 1997
+    },
+    {
+      "title": "Hollywood Cop",
+      "year": 1987,
+      "imdb_id": "tt0095313"
+    },
+    {
+      "title": "Hologram Man",
+      "year": 1995,
+      "imdb_id": "tt0113318"
+    },
+    {
+      "title": "Howard the Duck",
+      "year": 1986,
+      "imdb_id": "tt0091225"
+    },
+    {
+      "title": "Jack-O",
+      "imdb_id": "tt0113449",
+      "year": 1995
+    },
+    {
+      "title": "Kazaam",
+      "year": 1996,
+      "imdb_id": "tt0116756"
+    },
+    {
+      "title": "Kiss Meets the Phantom of the Park",
+      "year": 1978,
+      "imdb_id": "tt0077788"
+    },
+    {
+      "title": "Lady Terminator",
+      "year": 1989,
+      "imdb_id": "tt0095483"
+    },
+    {
+      "title": "Mac and Me",
+      "imdb_id": "tt0095560",
+      "year": 1988
+    },
+    {
+      "title": "Mad Foxes",
+      "year": 1981,
+      "imdb_id": "tt0083291"
+    },
+    {
+      "title": "Manos: The Hands of Fate",
+      "imdb_id": "tt0060666",
+      "year": 1966
+    },
+    {
+      "title": "Masters of the Universe",
+      "imdb_id": "tt0427340",
+      "year": 2026
+    },
+    {
+      "title": "Miami Connection",
+      "year": 1988,
+      "imdb_id": "tt0092549"
+    },
+    {
+      "title": "Mystics in Bali",
+      "year": 1981,
+      "imdb_id": "tt0097942"
+    },
+    {
+      "title": "New York Ninja",
+      "year": 2021,
+      "imdb_id": "tt15358226"
+    },
+    {
+      "title": "Night of the Lepus",
+      "year": 2024,
+      "imdb_id": "tt0069005"
+    },
+    {
+      "title": "Ninja III: The Domination",
+      "year": 1984,
+      "imdb_id": "tt0087805"
+    },
+    {
+      "title": "Nukie",
+      "imdb_id": "tt0107715",
+      "year": 1987
+    },
+    {
+      "title": "Order of the Black Eagle",
+      "imdb_id": "tt0199912",
+      "year": 1987
+    },
+    {
+      "title": "Parole Violators",
+      "year": 1994,
+      "imdb_id": "tt0240791"
+    },
+    {
+      "title": "Plan 9 from Outer Space",
+      "imdb_id": "tt0052077",
+      "year": 1957
+    },
+    {
+      "title": "Project Metalbeast",
+      "year": 1995,
+      "imdb_id": "tt0114193"
+    },
+    {
+      "title": "Psycho From Texas",
+      "year": 1975,
+      "imdb_id": "tt0082955"
+    },
+    {
+      "title": "Python II",
+      "year": 2002,
+      "imdb_id": "tt12724750"
+    },
+    {
+      "title": "R.O.T.O.R.",
+      "year": 1987,
+      "imdb_id": "tt0098156"
+    },
+    {
+      "title": "Raiders of Atlantis"
+    },
+    {
+      "title": "Raw Force",
+      "year": 1982,
+      "imdb_id": "tt0084573"
+    },
+    {
+      "title": "ROAR",
+      "imdb_id": "tt0083001",
+      "year": 1981
+    },
+    {
+      "title": "Robo-C.H.I.C."
+    },
+    {
+      "title": "Robot in the Family",
+      "imdb_id": "tt0294880",
+      "year": 1993
+    },
+    {
+      "title": "Robot Jox",
+      "year": 1989,
+      "imdb_id": "tt0102800"
+    },
+    {
+      "title": "Rock n' Roll Nightmare",
+      "year": 1987,
+      "imdb_id": "tt0093873"
+    },
+    {
+      "title": "Ryan's Babe",
+      "year": 2000,
+      "imdb_id": "tt0311740"
+    },
+    {
+      "title": "Samurai Cop",
+      "imdb_id": "tt0130236",
+      "year": 1991
+    },
+    {
+      "title": "Santa Claus Conquers the Martians",
+      "imdb_id": "tt0058548",
+      "year": 1964
+    },
+    {
+      "title": "Showdown",
+      "imdb_id": "tt0111174",
+      "year": 1993
+    },
+    {
+      "title": "Showgirls",
+      "imdb_id": "tt0114436",
+      "year": 1995
+    },
+    {
+      "title": "Silk",
+      "imdb_id": "tt1717455",
+      "year": 2011
+    },
+    {
+      "title": "Slaughter High",
+      "imdb_id": "tt0091969",
+      "year": 1985
+    },
+    {
+      "title": "Space Mutiny",
+      "year": 1988,
+      "imdb_id": "tt0096149"
+    },
+    {
+      "title": "Spice World",
+      "imdb_id": "tt0120185",
+      "year": 1997
+    },
+    {
+      "title": "Spookies",
+      "imdb_id": "tt0090057",
+      "year": 1986
+    },
+    {
+      "title": "Street Fighter",
+      "imdb_id": "tt27419420",
+      "year": 2026
+    },
+    {
+      "title": "Super Mario Bros.",
+      "imdb_id": "tt0108255",
+      "year": 1993
+    },
+    {
+      "title": "Superman IV: The Quest for Peace",
+      "year": 1987,
+      "imdb_id": "tt0094074"
+    },
+    {
+      "title": "Tammy and the T-Rex",
+      "year": 1994,
+      "imdb_id": "tt0111361"
+    },
+    {
+      "title": "Terror in Beverly Hills",
+      "year": 1989,
+      "imdb_id": "tt0103067"
+    },
+    {
+      "title": "ThanksKilling",
+      "year": 2008,
+      "imdb_id": "tt1129441"
+    },
+    {
+      "title": "The Amazing Bulk",
+      "year": 2012,
+      "imdb_id": "tt1788453"
+    },
+    {
+      "title": "The Avengers",
+      "imdb_id": "tt0848228",
+      "year": 2012
+    },
+    {
+      "title": "The Brain That Wouldn't Die",
+      "imdb_id": "tt0052646",
+      "year": 1962
+    },
+    {
+      "title": "The Exterminator",
+      "imdb_id": "tt0080707",
+      "year": 1980
+    },
+    {
+      "title": "The Garbage Pail Kids Movie",
+      "year": 1987,
+      "imdb_id": "tt0093072"
+    },
+    {
+      "title": "The Killer Eye",
+      "year": 1999,
+      "imdb_id": "tt0177886"
+    },
+    {
+      "title": "The Last Vampire on Earth",
+      "year": 2010,
+      "imdb_id": "tt1778346"
+    },
+    {
+      "title": "The New Gladiators",
+      "year": 1984,
+      "imdb_id": "tt0095724"
+    },
+    {
+      "title": "The Star Wars Holiday Special",
+      "imdb_id": "tt0193524",
+      "year": 1978
+    },
+    {
+      "title": "The Stuff",
+      "imdb_id": "tt0090094",
+      "year": 1985
+    },
+    {
+      "title": "The Toxic Avenger",
+      "imdb_id": "tt1633359",
+      "year": 2023
+    },
+    {
+      "title": "The VelociPastor",
+      "year": 2018,
+      "imdb_id": "tt1843303"
+    },
+    {
+      "title": "The Vindicator",
+      "imdb_id": "tt0092172",
+      "year": 1986
+    },
+    {
+      "title": "Theodore Rex",
+      "year": 1995,
+      "imdb_id": "tt0114658"
+    },
+    {
+      "title": "Traxx",
+      "imdb_id": "tt0096302",
+      "year": 1988
+    },
+    {
+      "title": "Trick or Treat",
+      "imdb_id": "tt0092112",
+      "year": 1986
+    },
+    {
+      "title": "Troll 2",
+      "year": 1990,
+      "imdb_id": "tt0105643"
+    },
+    {
+      "title": "Twisted Pair",
+      "imdb_id": "tt8196068",
+      "year": 2018
+    },
+    {
+      "title": "Twister's Revenge",
+      "year": 1988,
+      "imdb_id": "tt0133246"
+    },
+    {
+      "title": "Unmasking the Idol",
+      "year": 1986,
+      "imdb_id": "tt0202046"
+    },
+    {
+      "title": "V-World Matrix",
+      "year": 1999,
+      "imdb_id": "tt0211096"
+    },
+    {
+      "title": "Vampire Assassin",
+      "year": 2005,
+      "imdb_id": "tt0472278"
+    },
+    {
+      "title": "Winterbeast",
+      "year": 1992,
+      "imdb_id": "tt0103270"
+    },
+    {
+      "title": "Wired to Kill",
+      "year": 1986,
+      "imdb_id": "tt0092224"
+    },
+    {
+      "title": "Xtro",
+      "year": 1982,
+      "imdb_id": "tt0086610"
+    },
+    {
+      "title": "Yor: The Hunter from the Future",
+      "year": 1983,
+      "imdb_id": "tt0084935"
+    },
+    {
+      "title": "Zardoz",
+      "imdb_id": "tt0070948",
+      "year": 1974
+    }
+  ]
+}
