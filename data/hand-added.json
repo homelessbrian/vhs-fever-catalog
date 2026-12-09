@@ -1,726 +1,740 @@
 {
-  "note": "Archive files added by hand (from Brian's VHS Vault export, Nov 27 2026). The movie bot reads each page, keeps only the files listed here from it (nothing else on that page), and keeps them even when they look like a DVD/Blu-ray rip instead of a tape. They always go to the review app, never straight to the TV shelves. imdb_id, title and year are for reference.",
-  "files": [
-    {
-      "page": "1980-stanley-kubrick-the-shining",
-      "file": "(1980) Stanley Kubrick- The Shining.mp4",
-      "imdb_id": "tt0081505",
-      "title": "The Shining",
-      "year": 1980
-    },
-    {
-      "page": "a_nightmare_on_elm_street",
-      "file": "A Nightmare on Elm Street/01. A Nightmare on Elm Street (1984)/A.Nightmare.On.Elm.Street.1984.720p.BrRip.x264.bitloks.YIFY.mp4",
-      "imdb_id": "tt0087800",
-      "title": "A Nightmare on Elm Street",
-      "year": 1984
-    },
-    {
-      "page": "a_nightmare_on_elm_street",
-      "file": "A Nightmare on Elm Street/07. Wes Craven's New Nightmare (1994)/Wes Cravens New Nightmare (1994) - BRrip 1080p.mp4",
-      "imdb_id": "tt0111686",
-      "title": "Wes Craven's New Nightmare",
-      "year": 1994
-    },
-    {
-      "page": "BehindEnemyLines_201704",
-      "file": "Behind Enemy Lines.mp4",
-      "imdb_id": "tt0159273",
-      "title": "Behind Enemy Lines",
-      "year": 2001
-    },
-    {
-      "page": "die-hard-1988-1",
-      "file": "Die Hard (1988) (1).mp4",
-      "imdb_id": "tt0095016",
-      "title": "Die Hard",
-      "year": 1988
-    },
-    {
-      "page": "ferris-buellers-day-off-1986_202511",
-      "file": "Ferris Bueller's Day Off (1986).mp4",
-      "imdb_id": "tt0091042",
-      "title": "Ferris Bueller's Day Off",
-      "year": 1986
-    },
-    {
-      "page": "fight.club.10th.anniversary.edition.1999.1080p.brrip.x264.yify_201908",
-      "file": "Fight.Club.10th.Anniversary.Edition.1999.1080p.BrRip.x264.YIFY.mp4",
-      "imdb_id": "tt0137523",
-      "title": "Fight Club",
-      "year": 1999
-    },
-    {
-      "page": "hocus-pocus-1993_202409",
-      "file": "Hocus Pocus (1993).mp4",
-      "imdb_id": "tt0107120",
-      "title": "Hocus Pocus",
-      "year": 1993
-    },
-    {
-      "page": "jurassic-park_202405",
-      "file": "JURASSIC_PARK.mp4",
-      "imdb_id": "tt0107290",
-      "title": "Jurassic Park",
-      "year": 1993
-    },
-    {
-      "page": "masters-of-the-universe-1987_202304",
-      "file": "Masters of the universe 1987.mp4",
-      "imdb_id": "tt0093507",
-      "title": "Masters of the Universe",
-      "year": 1987
-    },
-    {
-      "page": "Popcornarchive-aceVenturaPetDetective1994",
-      "file": "Popcornarchive-aceVenturaPetDetective1994.mp4",
-      "imdb_id": "tt0109040",
-      "title": "Ace Ventura: Pet Detective",
-      "year": 1994
-    },
-    {
-      "page": "Popcornarchive-findingNemo2003_ej7bm",
-      "file": "Popcornarchive-findingNemo2003_ej7bm.mp4",
-      "imdb_id": "tt0266543",
-      "title": "Finding Nemo",
-      "year": 2003
-    },
-    {
-      "page": "Popcornarchive-fridayThe13th1980",
-      "file": "Popcornarchive-fridayThe13th1980.mp4",
-      "imdb_id": "tt0080761",
-      "title": "Friday the 13th",
-      "year": 1980
-    },
-    {
-      "page": "Popcornarchive-labyrinth1986",
-      "file": "Popcornarchive-labyrinth1986.mp4",
-      "imdb_id": "tt0091369",
-      "title": "Labyrinth",
-      "year": 1986
-    },
-    {
-      "page": "Popcornarchive-theBlairWitchProject1999",
-      "file": "Popcornarchive-theBlairWitchProject1999.mp4",
-      "imdb_id": "tt0185937",
-      "title": "The Blair Witch Project",
-      "year": 1999
-    },
-    {
-      "page": "Popcornarchive-theEmperorsNewGroove2000",
-      "file": "Popcornarchive-theEmperorsNewGroove2000.mp4",
-      "imdb_id": "tt0120917",
-      "title": "The Emperor's New Groove",
-      "year": 2000
-    },
-    {
-      "page": "Popcornarchive-theLionKing_7b7i5",
-      "file": "Popcornarchive-theLionKing_7b7i5.mp4",
-      "imdb_id": "tt0110357",
-      "title": "The Lion King",
-      "year": 1994
-    },
-    {
-      "page": "Popcornarchive-titanicExtendedCut",
-      "file": "Popcornarchive-titanicExtendedCut.mp4",
-      "imdb_id": "tt0120338",
-      "title": "Titanic",
-      "year": 1997
-    },
-    {
-      "page": "pulp-fiction-tv-version_2",
-      "file": "Pulp Fiction TV Version.mp4",
-      "imdb_id": "tt0110912",
-      "title": "Pulp Fiction",
-      "year": 1994
-    },
-    {
-      "page": "session.-9.2001.-multi.-vfi.-1080p.-blu-ray.-e-ac-3-5.1.x-265-dread-team",
-      "file": "Session.9.2001.MULTi.VFi.1080p.BluRay.E-AC3-5.1.x265-Dread-Team.mkv",
-      "imdb_id": "tt0261983",
-      "title": "Session 9",
-      "year": 2001
-    },
-    {
-      "page": "terminator-2-judgment-day-1991-blu-ray-v-2-720p-fzmovies.net-4beb-52c-21b-25a-27018a-52684ae-967a-6d",
-      "file": "Terminator_2__Judgment_Day_(1991)_BluRay v2_720p_(fzmovies.net)_4beb52c21b25a27018a52684ae967a6d.mkv",
-      "imdb_id": "tt0103064",
-      "title": "Terminator 2: Judgment Day",
-      "year": 1991
-    },
-    {
-      "page": "the-secret-of-the-sword-1985-original-theatrical-print-recreation-ntsc-original-pitch-correction",
-      "file": "The Secret of the Sword.mp4",
-      "imdb_id": "tt0089984",
-      "title": "The Secret of the Sword",
-      "year": 1985
-    },
-    {
-      "page": "the-thing_202010",
-      "file": "The Thing.mp4",
-      "imdb_id": "tt0084787",
-      "title": "The Thing",
-      "year": 1982
-    },
-    {
-      "page": "totofox",
-      "file": "totofox.mp4",
-      "imdb_id": "tt0096283",
-      "title": "My Neighbor Totoro",
-      "year": 1988
-    },
-    {
-      "page": "neil-breen-5-film-retrospective-2020",
-      "file": "Neil Breen 5 Film Retrospective (2020).mkv",
-      "title": "Neil Breen 5 Film Retrospective",
-      "year": 2020
-    },
-    {
-      "page": "i-am-here...-now-2009-1080p",
-      "file": "I Am Here... Now 2009 1080p.mkv",
-      "title": "I Am Here... Now",
-      "year": 2009
-    },
-    {
-      "page": "neil-breen-cade-the-tortured-crossing-03032024",
-      "file": "videoplayback (2).mp4",
-      "title": "Cade: The Tortured Crossing",
-      "year": 2023
-    },
-    {
-      "page": "double-down-2005_202604",
-      "file": "Double Down (2005).m4v",
-      "title": "Double Down",
-      "year": 2005
-    },
-    {
-      "page": "twisted.-pair.-2018",
-      "file": "Twisted.Pair.2018.mp4",
-      "title": "Twisted Pair",
-      "year": 2018
-    },
-    {
-      "page": "double-down-2005_202208",
-      "file": "Double Down (2005).mp4",
-      "title": "Double Down",
-      "year": 2005
-    },
-    {
-      "page": "double-down-2005_202208",
-      "file": "Fateful Findings (2013).mp4",
-      "title": "Fateful Findings",
-      "year": 2013
-    },
-    {
-      "page": "double-down-2005_202208",
-      "file": "I Am Here... Now (2009).mp4",
-      "title": "I Am Here... Now",
-      "year": 2009
-    },
-    {
-      "page": "double-down-2005_202208",
-      "file": "Pass Thru (2016).mp4",
-      "title": "Pass Thru",
-      "year": 2016
-    },
-    {
-      "page": "double-down-2005_202208",
-      "file": "Twisted Pair (2018).mp4",
-      "title": "Twisted Pair",
-      "year": 2018
-    },
-    {
-      "page": "fateful-findings",
-      "file": "Fateful Findings.mp4",
-      "title": "Fateful Findings",
-      "year": 2013
-    },
-    {
-      "page": "samurai-cop-1991-dublagem-alamo-1080p",
-      "file": "SamuraiCop.91BD1080p.MemoriadaTV.Menor.mp4",
-      "imdb_id": "tt0130236",
-      "title": "Samurai Cop",
-      "year": 1991
-    },
-    {
-      "page": "troll-2-1990-720p",
-      "file": "Troll 2 (1990) [720p].mp4",
-      "imdb_id": "tt0105643",
-      "title": "Troll 2",
-      "year": 1990
-    },
-    {
-      "page": "miami-connection-1987",
-      "file": "Miami Connection (1987).mp4",
-      "imdb_id": "tt0092549",
-      "title": "Miami Connection",
-      "year": 1988
-    },
-    {
-      "page": "howard-the-duck-1986_202612",
-      "file": "Howard The Duck 1986.mp4",
-      "imdb_id": "tt0091225",
-      "title": "Howard the Duck",
-      "year": 1986
-    },
-    {
-      "page": "monstervision_howard-the-duck_86",
-      "file": "MonsterVision S1997E66 Howard the Duck (1986)_720p.mp4",
-      "imdb_id": "tt0091225",
-      "title": "Howard the Duck",
-      "year": 1986
-    },
-    {
-      "page": "the-garbage-pail-kids-movie-1987_202510",
-      "file": "The Garbage Pail Kids Movie (1987).mkv",
-      "imdb_id": "tt0093072",
-      "title": "The Garbage Pail Kids Movie",
-      "year": 1987
-    },
-    {
-      "page": "gymkata-1985",
-      "file": "Gymkata 1985.mp4",
-      "imdb_id": "tt0089243",
-      "title": "Gymkata",
-      "year": 1985
-    },
-    {
-      "page": "kazaam-1996-1080p",
-      "file": "Kazaam (1996) - [1080p].mkv",
-      "imdb_id": "tt0116756",
-      "title": "Kazaam",
-      "year": 1996
-    },
-    {
-      "page": "superman-iv-the-quest-for-peace-1987_202612",
-      "file": "Superman IV The Quest For Peace 1987.mp4",
-      "imdb_id": "tt0094074",
-      "title": "Superman IV: The Quest for Peace",
-      "year": 1987
-    },
-    {
-      "page": "space-mutiny",
-      "file": "Space Mutiny 1988 Full Movie.mp4",
-      "imdb_id": "tt0096149",
-      "title": "Space Mutiny",
-      "year": 1988
-    },
-    {
-      "page": "the-velocipastor_202602",
-      "file": "The.Velocipastor.2018.1080p.AMZN.WEB-DL.DDP2.0.H.264-TeeHee[EtHD].mp4",
-      "imdb_id": "tt1843303",
-      "title": "The VelociPastor",
-      "year": 2018
-    },
-    {
-      "page": "thanks-killing",
-      "file": "ThanksKillingn.mp4",
-      "imdb_id": "tt1129441",
-      "title": "ThanksKilling",
-      "year": 2008
-    },
-    {
-      "page": "the.-new.-gladiators.-1984",
-      "file": "The.New.Gladiators.1984.mp4",
-      "imdb_id": "tt0095724",
-      "title": "The New Gladiators",
-      "year": 1984
-    },
-    {
-      "page": "exterminator-2-1984-1984-blu-ray-high-fzmovies.net-a-97d-6838924790132fa-68972ddb-98cc-7",
-      "file": "Exterminator_2_1984_(1984)_BluRay_high_(fzmovies.net)_a97d6838924790132fa68972ddb98cc7.mp4",
-      "imdb_id": "tt0087229",
-      "title": "Exterminator 2",
-      "year": 1984
-    },
-    {
-      "page": "the-killer-eye-1999-480p",
-      "file": "The Killer Eye Directors Cut DVDRIP (1999)/Feature/The Killer Eye (1999) [480p].ia.mp4",
-      "imdb_id": "tt0177886",
-      "title": "The Killer Eye",
-      "year": 1999
-    },
-    {
-      "page": "project0223hd720p",
-      "file": "Project_02-23_HD 720p.mp4",
-      "imdb_id": "tt0086610",
-      "title": "Xtro",
-      "year": 1982
-    },
-    {
-      "page": "deadly-prey",
-      "file": "Deadly Prey.mp4",
-      "imdb_id": "tt0092848",
-      "title": "Deadly Prey",
-      "year": 1987
-    },
-    {
-      "page": "hard-ticket-to-hawaii-1987_202404",
-      "file": "Hard Ticket To Hawaii 1987.mp4",
-      "imdb_id": "tt0093146",
-      "title": "Hard Ticket to Hawaii",
-      "year": 2024
-    },
-    {
-      "page": "robot-jox-1989-1080p",
-      "file": "Robot Jox (1989) [1080p].mp4",
-      "imdb_id": "tt0102800",
-      "title": "Robot Jox",
-      "year": 1989
-    },
-    {
-      "page": "noel_1992_202012",
-      "file": "videoplayback.mp4",
-      "imdb_id": "tt0098156",
-      "title": "R.O.T.O.R.",
-      "year": 1987
-    },
-    {
-      "page": "v-world-matrix",
-      "file": "V World Matrix.mp4",
-      "imdb_id": "tt0211096",
-      "title": "V-World Matrix",
-      "year": 1999
-    },
-    {
-      "page": "the-amazing-bulk-2012_202511",
-      "file": "The.Amazing.Bulk.2012.480p.DVDRIP.h264.[tOMe].ia.mp4",
-      "imdb_id": "tt1788453",
-      "title": "The Amazing Bulk",
-      "year": 2012
-    },
-    {
-      "page": "bloody-birthday_202403",
-      "file": "BLOODY BIRTHDAY.mp4",
-      "imdb_id": "tt0082084",
-      "title": "Bloody Birthday",
-      "year": 1981
-    },
-    {
-      "page": "psycho-from-texas",
-      "file": "Psycho From Texas.mp4",
-      "imdb_id": "tt0082955",
-      "title": "Psycho From Texas",
-      "year": 1975
-    },
-    {
-      "page": "robo-c.-h.-i.-c-1990-vhs-english",
-      "file": "Robo-C.H.I.C 1990 (VHS, English).mp4",
-      "title": "Robo-C.H.I.C."
-    },
-    {
-      "page": "yor-the-hunter-from-the-future-1983_202611",
-      "file": "Yor the Hunter from the Future 1983.mp4",
-      "imdb_id": "tt0084935",
-      "title": "Yor: The Hunter from the Future",
-      "year": 1983
-    },
-    {
-      "page": "ninja.-iii.-the.-domination.-1984.1080p.-blu-ray.-h-264.-aac-rarbg",
-      "file": "Ninja.III.The.Domination.1984.1080p.BluRay.H264.AAC-RARBG.ia.mp4",
-      "imdb_id": "tt0087805",
-      "title": "Ninja III: The Domination",
-      "year": 1984
-    },
-    {
-      "page": "python-ii",
-      "file": "Python II.mp4",
-      "imdb_id": "tt12724750",
-      "title": "Python II",
-      "year": 2002
-    },
-    {
-      "page": "theodore-rex_202402",
-      "file": "Theodore Rex.mp4",
-      "imdb_id": "tt0114658",
-      "title": "Theodore Rex",
-      "year": 1995
-    },
-    {
-      "page": "blood-debts-1985",
-      "file": "Blood Debts 1985.mp4",
-      "imdb_id": "tt0756288",
-      "title": "Blood Debts",
-      "year": 1985
-    },
-    {
-      "page": "kiss-meets-the-phantom-of-the-park-1978-dvdrip-xvi-d-ac-3",
-      "file": "KISS Meets The Phantom Of The Park 1978 DVDRip XviD AC3-Zombie Lee.mp4",
-      "imdb_id": "tt0077788",
-      "title": "Kiss Meets the Phantom of the Park",
-      "year": 1978
-    },
-    {
-      "page": "MYSTICSINBALI",
-      "file": "MYSTICS_IN_BALI.mp4",
-      "imdb_id": "tt0097942",
-      "title": "Mystics in Bali",
-      "year": 1981
-    },
-    {
-      "page": "GetEvenShimmySlide",
-      "file": "geteven.mp4",
-      "title": "Geteven",
-      "year": 1993
-    },
-    {
-      "page": "HollywoodCop1987_201905",
-      "file": "Hollywood Cop (1987).mp4",
-      "imdb_id": "tt0095313",
-      "title": "Hollywood Cop",
-      "year": 1987
-    },
-    {
-      "page": "steve_barkett_1990",
-      "file": "Video 234 (HD).ia.mp4",
-      "imdb_id": "tt0099498",
-      "title": "Empire of the Dark",
-      "year": 1990
-    },
-    {
-      "page": "mad-foxes-1981-bd-remux",
-      "file": "Mad Foxes 1981 2160p Remux HEVC DTS-HD MA 5.1-Fabman.mp4",
-      "imdb_id": "tt0083291",
-      "title": "Mad Foxes",
-      "year": 1981
-    },
-    {
-      "page": "the-last-vampire-on-earth_202512",
-      "file": "The Last Vampire on Earth   Full Film (480p_30fps_H264-128kbit_AAC).ia.mp4",
-      "imdb_id": "tt1778346",
-      "title": "The Last Vampire on Earth",
-      "year": 2010
-    },
-    {
-      "page": "vampire-assassin-2005",
-      "file": "Vampire Assassin 2005.mp4",
-      "imdb_id": "tt0472278",
-      "title": "Vampire Assassin",
-      "year": 2005
-    },
-    {
-      "page": "000.BTV9.HackOLantern.000",
-      "file": "000.BTV9.Hack-O-Lantern.000.mp4",
-      "imdb_id": "tt0093135",
-      "title": "Hack-O-Lantern",
-      "year": 1988
-    },
-    {
-      "page": "PhantasmagoriaTheater-CathysCurse1977707-2",
-      "file": "PhantasmagoriaTheater-CathysCurse1977707.mov",
-      "imdb_id": "tt0075820",
-      "title": "Cathy's Curse",
-      "year": 1977
-    },
-    {
-      "page": "blood-street-leo-fong",
-      "file": "Blood_Street_CG.mp4",
-      "imdb_id": "tt0131979",
-      "title": "Blood Street",
-      "year": 1988
-    },
-    {
-      "page": "night-of-the-lepus-svengoolie",
-      "file": "Night Of The Lepus Svengoolie.mp4",
-      "imdb_id": "tt0069005",
-      "title": "Night of the Lepus",
-      "year": 2024
-    },
-    {
-      "page": "alien-private-eye-1989-pierced-1040p",
-      "file": "Alien Private Eye (1989) - pierced (1040p).mp4",
-      "imdb_id": "tt0092531",
-      "title": "Alien Private Eye",
-      "year": 1989
-    },
-    {
-      "page": "twisters-revenge",
-      "file": "Action Classics - Twisters Revenge.mp4",
-      "imdb_id": "tt0133246",
-      "title": "Twister's Revenge",
-      "year": 1988
-    },
-    {
-      "page": "Winterbeast",
-      "file": "Winterbeast.mp4",
-      "imdb_id": "tt0103270",
-      "title": "Winterbeast",
-      "year": 1992
-    },
-    {
-      "page": "APE1976Color86Mins",
-      "file": "A P E (1976) - Color   86 mins.mp4",
-      "title": "A*P*E"
-    },
-    {
-      "page": "ok-17_202611",
-      "file": "OK_17.ia.mp4",
-      "imdb_id": "tt15358226",
-      "title": "New York Ninja",
-      "year": 2021
-    },
-    {
-      "page": "after-last-season-2009-1080p-hd-upscale",
-      "file": "After Last Season (2009) [1080p HD Upscale].ia.mp4",
-      "imdb_id": "tt1196334",
-      "title": "After Last Season",
-      "year": 2009
-    },
-    {
-      "page": "cyber-tracker-1994-svengoolie",
-      "file": "Cyber Tracker 1994 Svengoolie.mp4",
-      "imdb_id": "tt0109515",
-      "title": "Cyber Tracker",
-      "year": 2025
-    },
-    {
-      "page": "christmas-vacation-2_202512",
-      "file": "National Lampoon's Christmas Vacation 2 Cousin Eddie's Island Adventure (2003).mp4",
-      "imdb_id": "tt0367623",
-      "title": "Christmas Vacation 2",
-      "year": 2003
-    },
-    {
-      "page": "terrorinbeverlyhillsfullmovie",
-      "file": "Terror In Beverly Hills Full Movie.mp4",
-      "imdb_id": "tt0103067",
-      "title": "Terror in Beverly Hills",
-      "year": 1989
-    },
-    {
-      "page": "tammy-and-the-trex_202602",
-      "file": "tammy and the trex.mp4",
-      "imdb_id": "tt0111361",
-      "title": "Tammy and the T-Rex",
-      "year": 1994
-    },
-    {
-      "page": "Alienator",
-      "file": "Alienator.mp4",
-      "imdb_id": "tt0096786",
-      "title": "Alienator",
-      "year": 1990
-    },
-    {
-      "page": "hands-of-steel",
-      "file": "yt1s.com - HANDS OF STEEL  Action SciFi Full Movie  HD Movies In English.ia.mp4",
-      "imdb_id": "tt0091166",
-      "title": "Hands of Steel",
-      "year": 1986
-    },
-    {
-      "page": "lady-terminator-4",
-      "file": "Lady Terminator-4.mp4",
-      "imdb_id": "tt0095483",
-      "title": "Lady Terminator",
-      "year": 1989
-    },
-    {
-      "page": "the-order-of-the-black-eagle-1987",
-      "file": "The Order of the Black Eagle (1987).mp4",
-      "title": "Order of the Black Eagle"
-    },
-    {
-      "page": "wired-to-kill",
-      "file": "Wired to Kill.mp4",
-      "imdb_id": "tt0092224",
-      "title": "Wired to Kill",
-      "year": 1986
-    },
-    {
-      "page": "parole-violators",
-      "file": "Parole Violators.mp4",
-      "imdb_id": "tt0240791",
-      "title": "Parole Violators",
-      "year": 1994
-    },
-    {
-      "page": "carnosaur.-2.1995",
-      "file": "Carnosaur.2.1995.mp4",
-      "imdb_id": "tt0112634",
-      "title": "Carnosaur 2",
-      "year": 1995
-    },
-    {
-      "page": "raw-force_202609",
-      "file": "Raw Force.mp4",
-      "imdb_id": "tt0084573",
-      "title": "Raw Force",
-      "year": 1982
-    },
-    {
-      "page": "hologram-man-1995-pm-entertainment",
-      "file": "Hologram Man [1995] - PM Entertainment.mp4",
-      "imdb_id": "tt0113318",
-      "title": "Hologram Man",
-      "year": 1995
-    },
-    {
-      "page": "ryans-babe-2000_202608",
-      "file": "Ryans Babe (2000).mp4",
-      "imdb_id": "tt0311740",
-      "title": "Ryan's Babe",
-      "year": 2000
-    },
-    {
-      "page": "demonwarp.-1988.1080p.-csm",
-      "file": "Demonwarp.1988.1080p.CSM.ia.mp4",
-      "imdb_id": "tt0094998",
-      "title": "Demonwarp",
-      "year": 1988
-    },
-    {
-      "page": "black-roses",
-      "file": "Black Roses.mp4",
-      "imdb_id": "tt0094752",
-      "title": "Black Roses",
-      "year": 1988
-    },
-    {
-      "page": "project-metalbeast-1995",
-      "file": "PROJECT_METALBEAST 1995.ia.mp4",
-      "title": "Project Metalbeast",
-      "year": 1995
-    },
-    {
-      "page": "hawkjones1",
-      "file": "Hawk Jones_1.mp4",
-      "imdb_id": "tt0289972",
-      "title": "Hawk Jones",
-      "year": 1986
-    },
-    {
-      "page": "rock-n-roll-nightmare-1987-dvd",
-      "file": "Rock.n.Roll.Nightmare.aka.The.Edge.of.Hell.1987.480p.DVDRip.x264.HANDJOB.ia.mp4",
-      "title": "Rock n' Roll Nightmare",
-      "year": 1987
-    },
-    {
-      "page": "ben_and_arthur",
-      "file": "ben_&_arthur.mp4",
-      "title": "Ben and Arthur",
-      "year": 2003
-    },
-    {
-      "page": "unmasking-the-idol-1986-flipper",
-      "file": "Unmasking the Idol - (1986) - Flipper.mkv",
-      "imdb_id": "tt0202046",
-      "title": "Unmasking the Idol",
-      "year": 1986
-    },
-    {
-      "page": "hawk-the-slayer-1980-movie-full",
-      "file": "Hawk the slayer 1980 movie full.mp4",
-      "imdb_id": "tt0080846",
-      "title": "Hawk the Slayer",
-      "year": 1980
-    },
-    {
-      "page": "back_from_hell",
-      "file": "Back.From.Hell.1993.x264-CG.mkv",
-      "imdb_id": "tt0171084",
-      "title": "Back from Hell",
-      "year": 1993
-    }
-  ]
+ "note": "Archive files added by hand (from Brian's VHS Vault export, Nov 27 2026). The movie bot reads each page, keeps only the files listed here from it (nothing else on that page), and keeps them even when they look like a DVD/Blu-ray rip instead of a tape. They always go to the review app, never straight to the TV shelves. imdb_id, title and year are for reference.",
+ "files": [
+  {
+   "page": "1980-stanley-kubrick-the-shining",
+   "file": "(1980) Stanley Kubrick- The Shining.mp4",
+   "imdb_id": "tt0081505",
+   "title": "The Shining",
+   "year": 1980
+  },
+  {
+   "page": "a_nightmare_on_elm_street",
+   "file": "A Nightmare on Elm Street/01. A Nightmare on Elm Street (1984)/A.Nightmare.On.Elm.Street.1984.720p.BrRip.x264.bitloks.YIFY.mp4",
+   "imdb_id": "tt0087800",
+   "title": "A Nightmare on Elm Street",
+   "year": 1984
+  },
+  {
+   "page": "a_nightmare_on_elm_street",
+   "file": "A Nightmare on Elm Street/07. Wes Craven's New Nightmare (1994)/Wes Cravens New Nightmare (1994) - BRrip 1080p.mp4",
+   "imdb_id": "tt0111686",
+   "title": "Wes Craven's New Nightmare",
+   "year": 1994
+  },
+  {
+   "page": "BehindEnemyLines_201704",
+   "file": "Behind Enemy Lines.mp4",
+   "imdb_id": "tt0159273",
+   "title": "Behind Enemy Lines",
+   "year": 2001
+  },
+  {
+   "page": "die-hard-1988-1",
+   "file": "Die Hard (1988) (1).mp4",
+   "imdb_id": "tt0095016",
+   "title": "Die Hard",
+   "year": 1988
+  },
+  {
+   "page": "ferris-buellers-day-off-1986_202511",
+   "file": "Ferris Bueller's Day Off (1986).mp4",
+   "imdb_id": "tt0091042",
+   "title": "Ferris Bueller's Day Off",
+   "year": 1986
+  },
+  {
+   "page": "fight.club.10th.anniversary.edition.1999.1080p.brrip.x264.yify_201908",
+   "file": "Fight.Club.10th.Anniversary.Edition.1999.1080p.BrRip.x264.YIFY.mp4",
+   "imdb_id": "tt0137523",
+   "title": "Fight Club",
+   "year": 1999
+  },
+  {
+   "page": "hocus-pocus-1993_202409",
+   "file": "Hocus Pocus (1993).mp4",
+   "imdb_id": "tt0107120",
+   "title": "Hocus Pocus",
+   "year": 1993
+  },
+  {
+   "page": "jurassic-park_202405",
+   "file": "JURASSIC_PARK.mp4",
+   "imdb_id": "tt0107290",
+   "title": "Jurassic Park",
+   "year": 1993
+  },
+  {
+   "page": "masters-of-the-universe-1987_202304",
+   "file": "Masters of the universe 1987.mp4",
+   "imdb_id": "tt0093507",
+   "title": "Masters of the Universe",
+   "year": 1987
+  },
+  {
+   "page": "Popcornarchive-aceVenturaPetDetective1994",
+   "file": "Popcornarchive-aceVenturaPetDetective1994.mp4",
+   "imdb_id": "tt0109040",
+   "title": "Ace Ventura: Pet Detective",
+   "year": 1994
+  },
+  {
+   "page": "Popcornarchive-findingNemo2003_ej7bm",
+   "file": "Popcornarchive-findingNemo2003_ej7bm.mp4",
+   "imdb_id": "tt0266543",
+   "title": "Finding Nemo",
+   "year": 2003
+  },
+  {
+   "page": "Popcornarchive-fridayThe13th1980",
+   "file": "Popcornarchive-fridayThe13th1980.mp4",
+   "imdb_id": "tt0080761",
+   "title": "Friday the 13th",
+   "year": 1980
+  },
+  {
+   "page": "Popcornarchive-labyrinth1986",
+   "file": "Popcornarchive-labyrinth1986.mp4",
+   "imdb_id": "tt0091369",
+   "title": "Labyrinth",
+   "year": 1986
+  },
+  {
+   "page": "Popcornarchive-theBlairWitchProject1999",
+   "file": "Popcornarchive-theBlairWitchProject1999.mp4",
+   "imdb_id": "tt0185937",
+   "title": "The Blair Witch Project",
+   "year": 1999
+  },
+  {
+   "page": "Popcornarchive-theEmperorsNewGroove2000",
+   "file": "Popcornarchive-theEmperorsNewGroove2000.mp4",
+   "imdb_id": "tt0120917",
+   "title": "The Emperor's New Groove",
+   "year": 2000
+  },
+  {
+   "page": "Popcornarchive-theLionKing_7b7i5",
+   "file": "Popcornarchive-theLionKing_7b7i5.mp4",
+   "imdb_id": "tt0110357",
+   "title": "The Lion King",
+   "year": 1994
+  },
+  {
+   "page": "Popcornarchive-titanicExtendedCut",
+   "file": "Popcornarchive-titanicExtendedCut.mp4",
+   "imdb_id": "tt0120338",
+   "title": "Titanic",
+   "year": 1997
+  },
+  {
+   "page": "pulp-fiction-tv-version_2",
+   "file": "Pulp Fiction TV Version.mp4",
+   "imdb_id": "tt0110912",
+   "title": "Pulp Fiction",
+   "year": 1994
+  },
+  {
+   "page": "session.-9.2001.-multi.-vfi.-1080p.-blu-ray.-e-ac-3-5.1.x-265-dread-team",
+   "file": "Session.9.2001.MULTi.VFi.1080p.BluRay.E-AC3-5.1.x265-Dread-Team.mkv",
+   "imdb_id": "tt0261983",
+   "title": "Session 9",
+   "year": 2001
+  },
+  {
+   "page": "terminator-2-judgment-day-1991-blu-ray-v-2-720p-fzmovies.net-4beb-52c-21b-25a-27018a-52684ae-967a-6d",
+   "file": "Terminator_2__Judgment_Day_(1991)_BluRay v2_720p_(fzmovies.net)_4beb52c21b25a27018a52684ae967a6d.mkv",
+   "imdb_id": "tt0103064",
+   "title": "Terminator 2: Judgment Day",
+   "year": 1991
+  },
+  {
+   "page": "the-secret-of-the-sword-1985-original-theatrical-print-recreation-ntsc-original-pitch-correction",
+   "file": "The Secret of the Sword.mp4",
+   "imdb_id": "tt0089984",
+   "title": "The Secret of the Sword",
+   "year": 1985
+  },
+  {
+   "page": "the-thing_202010",
+   "file": "The Thing.mp4",
+   "imdb_id": "tt0084787",
+   "title": "The Thing",
+   "year": 1982
+  },
+  {
+   "page": "totofox",
+   "file": "totofox.mp4",
+   "imdb_id": "tt0096283",
+   "title": "My Neighbor Totoro",
+   "year": 1988
+  },
+  {
+   "page": "neil-breen-5-film-retrospective-2020",
+   "file": "Neil Breen 5 Film Retrospective (2020).mkv",
+   "title": "Neil Breen 5 Film Retrospective",
+   "year": 2020
+  },
+  {
+   "page": "i-am-here...-now-2009-1080p",
+   "file": "I Am Here... Now 2009 1080p.mkv",
+   "title": "I Am Here... Now",
+   "year": 2009
+  },
+  {
+   "page": "neil-breen-cade-the-tortured-crossing-03032024",
+   "file": "videoplayback (2).mp4",
+   "title": "Cade: The Tortured Crossing",
+   "year": 2023
+  },
+  {
+   "page": "double-down-2005_202604",
+   "file": "Double Down (2005).m4v",
+   "title": "Double Down",
+   "year": 2005
+  },
+  {
+   "page": "twisted.-pair.-2018",
+   "file": "Twisted.Pair.2018.mp4",
+   "title": "Twisted Pair",
+   "year": 2018
+  },
+  {
+   "page": "double-down-2005_202208",
+   "file": "Double Down (2005).mp4",
+   "title": "Double Down",
+   "year": 2005
+  },
+  {
+   "page": "double-down-2005_202208",
+   "file": "Fateful Findings (2013).mp4",
+   "title": "Fateful Findings",
+   "year": 2013
+  },
+  {
+   "page": "double-down-2005_202208",
+   "file": "I Am Here... Now (2009).mp4",
+   "title": "I Am Here... Now",
+   "year": 2009
+  },
+  {
+   "page": "double-down-2005_202208",
+   "file": "Pass Thru (2016).mp4",
+   "title": "Pass Thru",
+   "year": 2016
+  },
+  {
+   "page": "double-down-2005_202208",
+   "file": "Twisted Pair (2018).mp4",
+   "title": "Twisted Pair",
+   "year": 2018
+  },
+  {
+   "page": "fateful-findings",
+   "file": "Fateful Findings.mp4",
+   "title": "Fateful Findings",
+   "year": 2013
+  },
+  {
+   "page": "samurai-cop-1991-dublagem-alamo-1080p",
+   "file": "SamuraiCop.91BD1080p.MemoriadaTV.Menor.mp4",
+   "imdb_id": "tt0130236",
+   "title": "Samurai Cop",
+   "year": 1991
+  },
+  {
+   "page": "troll-2-1990-720p",
+   "file": "Troll 2 (1990) [720p].mp4",
+   "imdb_id": "tt0105643",
+   "title": "Troll 2",
+   "year": 1990
+  },
+  {
+   "page": "miami-connection-1987",
+   "file": "Miami Connection (1987).mp4",
+   "imdb_id": "tt0092549",
+   "title": "Miami Connection",
+   "year": 1988
+  },
+  {
+   "page": "howard-the-duck-1986_202612",
+   "file": "Howard The Duck 1986.mp4",
+   "imdb_id": "tt0091225",
+   "title": "Howard the Duck",
+   "year": 1986
+  },
+  {
+   "page": "monstervision_howard-the-duck_86",
+   "file": "MonsterVision S1997E66 Howard the Duck (1986)_720p.mp4",
+   "imdb_id": "tt0091225",
+   "title": "Howard the Duck",
+   "year": 1986
+  },
+  {
+   "page": "the-garbage-pail-kids-movie-1987_202510",
+   "file": "The Garbage Pail Kids Movie (1987).mkv",
+   "imdb_id": "tt0093072",
+   "title": "The Garbage Pail Kids Movie",
+   "year": 1987
+  },
+  {
+   "page": "gymkata-1985",
+   "file": "Gymkata 1985.mp4",
+   "imdb_id": "tt0089243",
+   "title": "Gymkata",
+   "year": 1985
+  },
+  {
+   "page": "kazaam-1996-1080p",
+   "file": "Kazaam (1996) - [1080p].mkv",
+   "imdb_id": "tt0116756",
+   "title": "Kazaam",
+   "year": 1996
+  },
+  {
+   "page": "superman-iv-the-quest-for-peace-1987_202612",
+   "file": "Superman IV The Quest For Peace 1987.mp4",
+   "imdb_id": "tt0094074",
+   "title": "Superman IV: The Quest for Peace",
+   "year": 1987
+  },
+  {
+   "page": "space-mutiny",
+   "file": "Space Mutiny 1988 Full Movie.mp4",
+   "imdb_id": "tt0096149",
+   "title": "Space Mutiny",
+   "year": 1988
+  },
+  {
+   "page": "the-velocipastor_202602",
+   "file": "The.Velocipastor.2018.1080p.AMZN.WEB-DL.DDP2.0.H.264-TeeHee[EtHD].mp4",
+   "imdb_id": "tt1843303",
+   "title": "The VelociPastor",
+   "year": 2018
+  },
+  {
+   "page": "thanks-killing",
+   "file": "ThanksKillingn.mp4",
+   "imdb_id": "tt1129441",
+   "title": "ThanksKilling",
+   "year": 2008
+  },
+  {
+   "page": "the.-new.-gladiators.-1984",
+   "file": "The.New.Gladiators.1984.mp4",
+   "imdb_id": "tt0095724",
+   "title": "The New Gladiators",
+   "year": 1984
+  },
+  {
+   "page": "exterminator-2-1984-1984-blu-ray-high-fzmovies.net-a-97d-6838924790132fa-68972ddb-98cc-7",
+   "file": "Exterminator_2_1984_(1984)_BluRay_high_(fzmovies.net)_a97d6838924790132fa68972ddb98cc7.mp4",
+   "imdb_id": "tt0087229",
+   "title": "Exterminator 2",
+   "year": 1984
+  },
+  {
+   "page": "the-killer-eye-1999-480p",
+   "file": "The Killer Eye Directors Cut DVDRIP (1999)/Feature/The Killer Eye (1999) [480p].ia.mp4",
+   "imdb_id": "tt0177886",
+   "title": "The Killer Eye",
+   "year": 1999
+  },
+  {
+   "page": "project0223hd720p",
+   "file": "Project_02-23_HD 720p.mp4",
+   "imdb_id": "tt0086610",
+   "title": "Xtro",
+   "year": 1982
+  },
+  {
+   "page": "deadly-prey",
+   "file": "Deadly Prey.mp4",
+   "imdb_id": "tt0092848",
+   "title": "Deadly Prey",
+   "year": 1987
+  },
+  {
+   "page": "hard-ticket-to-hawaii-1987_202404",
+   "file": "Hard Ticket To Hawaii 1987.mp4",
+   "imdb_id": "tt0093146",
+   "title": "Hard Ticket to Hawaii",
+   "year": 2024
+  },
+  {
+   "page": "robot-jox-1989-1080p",
+   "file": "Robot Jox (1989) [1080p].mp4",
+   "imdb_id": "tt0102800",
+   "title": "Robot Jox",
+   "year": 1989
+  },
+  {
+   "page": "noel_1992_202012",
+   "file": "videoplayback.mp4",
+   "imdb_id": "tt0098156",
+   "title": "R.O.T.O.R.",
+   "year": 1987
+  },
+  {
+   "page": "v-world-matrix",
+   "file": "V World Matrix.mp4",
+   "imdb_id": "tt0211096",
+   "title": "V-World Matrix",
+   "year": 1999
+  },
+  {
+   "page": "the-amazing-bulk-2012_202511",
+   "file": "The.Amazing.Bulk.2012.480p.DVDRIP.h264.[tOMe].ia.mp4",
+   "imdb_id": "tt1788453",
+   "title": "The Amazing Bulk",
+   "year": 2012
+  },
+  {
+   "page": "bloody-birthday_202403",
+   "file": "BLOODY BIRTHDAY.mp4",
+   "imdb_id": "tt0082084",
+   "title": "Bloody Birthday",
+   "year": 1981
+  },
+  {
+   "page": "psycho-from-texas",
+   "file": "Psycho From Texas.mp4",
+   "imdb_id": "tt0082955",
+   "title": "Psycho From Texas",
+   "year": 1975
+  },
+  {
+   "page": "robo-c.-h.-i.-c-1990-vhs-english",
+   "file": "Robo-C.H.I.C 1990 (VHS, English).mp4",
+   "title": "Robo-C.H.I.C."
+  },
+  {
+   "page": "yor-the-hunter-from-the-future-1983_202611",
+   "file": "Yor the Hunter from the Future 1983.mp4",
+   "imdb_id": "tt0084935",
+   "title": "Yor: The Hunter from the Future",
+   "year": 1983
+  },
+  {
+   "page": "ninja.-iii.-the.-domination.-1984.1080p.-blu-ray.-h-264.-aac-rarbg",
+   "file": "Ninja.III.The.Domination.1984.1080p.BluRay.H264.AAC-RARBG.ia.mp4",
+   "imdb_id": "tt0087805",
+   "title": "Ninja III: The Domination",
+   "year": 1984
+  },
+  {
+   "page": "python-ii",
+   "file": "Python II.mp4",
+   "imdb_id": "tt12724750",
+   "title": "Python II",
+   "year": 2002
+  },
+  {
+   "page": "theodore-rex_202402",
+   "file": "Theodore Rex.mp4",
+   "imdb_id": "tt0114658",
+   "title": "Theodore Rex",
+   "year": 1995
+  },
+  {
+   "page": "blood-debts-1985",
+   "file": "Blood Debts 1985.mp4",
+   "imdb_id": "tt0756288",
+   "title": "Blood Debts",
+   "year": 1985
+  },
+  {
+   "page": "kiss-meets-the-phantom-of-the-park-1978-dvdrip-xvi-d-ac-3",
+   "file": "KISS Meets The Phantom Of The Park 1978 DVDRip XviD AC3-Zombie Lee.mp4",
+   "imdb_id": "tt0077788",
+   "title": "Kiss Meets the Phantom of the Park",
+   "year": 1978
+  },
+  {
+   "page": "MYSTICSINBALI",
+   "file": "MYSTICS_IN_BALI.mp4",
+   "imdb_id": "tt0097942",
+   "title": "Mystics in Bali",
+   "year": 1981
+  },
+  {
+   "page": "GetEvenShimmySlide",
+   "file": "geteven.mp4",
+   "title": "Geteven",
+   "year": 1993
+  },
+  {
+   "page": "HollywoodCop1987_201905",
+   "file": "Hollywood Cop (1987).mp4",
+   "imdb_id": "tt0095313",
+   "title": "Hollywood Cop",
+   "year": 1987
+  },
+  {
+   "page": "steve_barkett_1990",
+   "file": "Video 234 (HD).ia.mp4",
+   "imdb_id": "tt0099498",
+   "title": "Empire of the Dark",
+   "year": 1990
+  },
+  {
+   "page": "mad-foxes-1981-bd-remux",
+   "file": "Mad Foxes 1981 2160p Remux HEVC DTS-HD MA 5.1-Fabman.mp4",
+   "imdb_id": "tt0083291",
+   "title": "Mad Foxes",
+   "year": 1981
+  },
+  {
+   "page": "the-last-vampire-on-earth_202512",
+   "file": "The Last Vampire on Earth   Full Film (480p_30fps_H264-128kbit_AAC).ia.mp4",
+   "imdb_id": "tt1778346",
+   "title": "The Last Vampire on Earth",
+   "year": 2010
+  },
+  {
+   "page": "vampire-assassin-2005",
+   "file": "Vampire Assassin 2005.mp4",
+   "imdb_id": "tt0472278",
+   "title": "Vampire Assassin",
+   "year": 2005
+  },
+  {
+   "page": "000.BTV9.HackOLantern.000",
+   "file": "000.BTV9.Hack-O-Lantern.000.mp4",
+   "imdb_id": "tt0093135",
+   "title": "Hack-O-Lantern",
+   "year": 1988
+  },
+  {
+   "page": "PhantasmagoriaTheater-CathysCurse1977707-2",
+   "file": "PhantasmagoriaTheater-CathysCurse1977707.mov",
+   "imdb_id": "tt0075820",
+   "title": "Cathy's Curse",
+   "year": 1977
+  },
+  {
+   "page": "blood-street-leo-fong",
+   "file": "Blood_Street_CG.mp4",
+   "imdb_id": "tt0131979",
+   "title": "Blood Street",
+   "year": 1988
+  },
+  {
+   "page": "night-of-the-lepus-svengoolie",
+   "file": "Night Of The Lepus Svengoolie.mp4",
+   "imdb_id": "tt0069005",
+   "title": "Night of the Lepus",
+   "year": 2024
+  },
+  {
+   "page": "alien-private-eye-1989-pierced-1040p",
+   "file": "Alien Private Eye (1989) - pierced (1040p).mp4",
+   "imdb_id": "tt0092531",
+   "title": "Alien Private Eye",
+   "year": 1989
+  },
+  {
+   "page": "twisters-revenge",
+   "file": "Action Classics - Twisters Revenge.mp4",
+   "imdb_id": "tt0133246",
+   "title": "Twister's Revenge",
+   "year": 1988
+  },
+  {
+   "page": "Winterbeast",
+   "file": "Winterbeast.mp4",
+   "imdb_id": "tt0103270",
+   "title": "Winterbeast",
+   "year": 1992
+  },
+  {
+   "page": "APE1976Color86Mins",
+   "file": "A P E (1976) - Color   86 mins.mp4",
+   "title": "A*P*E"
+  },
+  {
+   "page": "ok-17_202611",
+   "file": "OK_17.ia.mp4",
+   "imdb_id": "tt15358226",
+   "title": "New York Ninja",
+   "year": 2021
+  },
+  {
+   "page": "after-last-season-2009-1080p-hd-upscale",
+   "file": "After Last Season (2009) [1080p HD Upscale].ia.mp4",
+   "imdb_id": "tt1196334",
+   "title": "After Last Season",
+   "year": 2009
+  },
+  {
+   "page": "cyber-tracker-1994-svengoolie",
+   "file": "Cyber Tracker 1994 Svengoolie.mp4",
+   "imdb_id": "tt0109515",
+   "title": "Cyber Tracker",
+   "year": 2025
+  },
+  {
+   "page": "christmas-vacation-2_202512",
+   "file": "National Lampoon's Christmas Vacation 2 Cousin Eddie's Island Adventure (2003).mp4",
+   "imdb_id": "tt0367623",
+   "title": "Christmas Vacation 2",
+   "year": 2003
+  },
+  {
+   "page": "terrorinbeverlyhillsfullmovie",
+   "file": "Terror In Beverly Hills Full Movie.mp4",
+   "imdb_id": "tt0103067",
+   "title": "Terror in Beverly Hills",
+   "year": 1989
+  },
+  {
+   "page": "tammy-and-the-trex_202602",
+   "file": "tammy and the trex.mp4",
+   "imdb_id": "tt0111361",
+   "title": "Tammy and the T-Rex",
+   "year": 1994
+  },
+  {
+   "page": "Alienator",
+   "file": "Alienator.mp4",
+   "imdb_id": "tt0096786",
+   "title": "Alienator",
+   "year": 1990
+  },
+  {
+   "page": "hands-of-steel",
+   "file": "yt1s.com - HANDS OF STEEL  Action SciFi Full Movie  HD Movies In English.ia.mp4",
+   "imdb_id": "tt0091166",
+   "title": "Hands of Steel",
+   "year": 1986
+  },
+  {
+   "page": "lady-terminator-4",
+   "file": "Lady Terminator-4.mp4",
+   "imdb_id": "tt0095483",
+   "title": "Lady Terminator",
+   "year": 1989
+  },
+  {
+   "page": "the-order-of-the-black-eagle-1987",
+   "file": "The Order of the Black Eagle (1987).mp4",
+   "title": "Order of the Black Eagle"
+  },
+  {
+   "page": "wired-to-kill",
+   "file": "Wired to Kill.mp4",
+   "imdb_id": "tt0092224",
+   "title": "Wired to Kill",
+   "year": 1986
+  },
+  {
+   "page": "parole-violators",
+   "file": "Parole Violators.mp4",
+   "imdb_id": "tt0240791",
+   "title": "Parole Violators",
+   "year": 1994
+  },
+  {
+   "page": "carnosaur.-2.1995",
+   "file": "Carnosaur.2.1995.mp4",
+   "imdb_id": "tt0112634",
+   "title": "Carnosaur 2",
+   "year": 1995
+  },
+  {
+   "page": "raw-force_202609",
+   "file": "Raw Force.mp4",
+   "imdb_id": "tt0084573",
+   "title": "Raw Force",
+   "year": 1982
+  },
+  {
+   "page": "hologram-man-1995-pm-entertainment",
+   "file": "Hologram Man [1995] - PM Entertainment.mp4",
+   "imdb_id": "tt0113318",
+   "title": "Hologram Man",
+   "year": 1995
+  },
+  {
+   "page": "ryans-babe-2000_202608",
+   "file": "Ryans Babe (2000).mp4",
+   "imdb_id": "tt0311740",
+   "title": "Ryan's Babe",
+   "year": 2000
+  },
+  {
+   "page": "demonwarp.-1988.1080p.-csm",
+   "file": "Demonwarp.1988.1080p.CSM.ia.mp4",
+   "imdb_id": "tt0094998",
+   "title": "Demonwarp",
+   "year": 1988
+  },
+  {
+   "page": "black-roses",
+   "file": "Black Roses.mp4",
+   "imdb_id": "tt0094752",
+   "title": "Black Roses",
+   "year": 1988
+  },
+  {
+   "page": "project-metalbeast-1995",
+   "file": "PROJECT_METALBEAST 1995.ia.mp4",
+   "title": "Project Metalbeast",
+   "year": 1995
+  },
+  {
+   "page": "hawkjones1",
+   "file": "Hawk Jones_1.mp4",
+   "imdb_id": "tt0289972",
+   "title": "Hawk Jones",
+   "year": 1986
+  },
+  {
+   "page": "rock-n-roll-nightmare-1987-dvd",
+   "file": "Rock.n.Roll.Nightmare.aka.The.Edge.of.Hell.1987.480p.DVDRip.x264.HANDJOB.ia.mp4",
+   "title": "Rock n' Roll Nightmare",
+   "year": 1987
+  },
+  {
+   "page": "ben_and_arthur",
+   "file": "ben_&_arthur.mp4",
+   "title": "Ben and Arthur",
+   "year": 2003
+  },
+  {
+   "page": "unmasking-the-idol-1986-flipper",
+   "file": "Unmasking the Idol - (1986) - Flipper.mkv",
+   "imdb_id": "tt0202046",
+   "title": "Unmasking the Idol",
+   "year": 1986
+  },
+  {
+   "page": "hawk-the-slayer-1980-movie-full",
+   "file": "Hawk the slayer 1980 movie full.mp4",
+   "imdb_id": "tt0080846",
+   "title": "Hawk the Slayer",
+   "year": 1980
+  },
+  {
+   "page": "back_from_hell",
+   "file": "Back.From.Hell.1993.x264-CG.mkv",
+   "imdb_id": "tt0171084",
+   "title": "Back from Hell",
+   "year": 1993
+  },
+  {
+   "page": "weekend-at-bernies-1989_202507",
+   "file": "Weekend At Bernie's (1989).mp4",
+   "imdb_id": "tt0098627",
+   "title": "Weekend at Bernie's",
+   "year": 1989
+  },
+  {
+   "page": "weekend-at-bernies-ii-1993_202507",
+   "file": "Weekend At Bernie's II (1993).mp4",
+   "imdb_id": "tt0108539",
+   "title": "Weekend at Bernie's II",
+   "year": 1993
+  }
+ ]
 }
