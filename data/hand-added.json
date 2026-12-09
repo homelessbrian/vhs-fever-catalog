@@ -742,6 +742,34 @@
    "imdb_id": "tt0109068",
    "title": "Airheads",
    "year": 1994
+  },
+  {
+   "page": "the_lord_of_the_rings_extended_cut_the_two_towers_dvd9_4_disc_set",
+   "file": "THE_TWO_TOWERS_EXT_D1.ISO",
+   "imdb_id": "tt0167261",
+   "title": "The Lord of the Rings: The Two Towers",
+   "year": 2002
+  },
+  {
+   "page": "the_lord_of_the_rings_extended_cut_the_two_towers_dvd9_4_disc_set",
+   "file": "THE_TWO_TOWERS_EXT_D2.ISO",
+   "imdb_id": "tt0167261",
+   "title": "The Lord of the Rings: The Two Towers",
+   "year": 2002
+  },
+  {
+   "page": "the_lord_of_the_rings_extended_cut_the_return_of_the_king_dvd9_4_disc_set",
+   "file": "THE_RETURN_OF_THE_KING_EXT_D1.ISO",
+   "imdb_id": "tt0167260",
+   "title": "The Lord of the Rings: The Return of the King",
+   "year": 2003
+  },
+  {
+   "page": "the_lord_of_the_rings_extended_cut_the_return_of_the_king_dvd9_4_disc_set",
+   "file": "THE_RETURN_OF_THE_KING_EXT_D2.ISO",
+   "imdb_id": "tt0167260",
+   "title": "The Lord of the Rings: The Return of the King",
+   "year": 2003
   }
  ]
 }
