@@ -39,6 +39,7 @@ private class IsoDataSource(private val upstreamFactory: DataSource.Factory) : D
     private var listener: TransferListener? = null
     private var upstream: DataSource? = null
     private var uri: Uri? = null
+    private var openSpec: DataSpec? = null
 
     // The feature's VOBs inside the ISO: (byte offset in ISO, length) each,
     // played back to back as one virtual stream.
@@ -55,6 +56,7 @@ private class IsoDataSource(private val upstreamFactory: DataSource.Factory) : D
 
     override fun open(dataSpec: DataSpec): Long {
         uri = dataSpec.uri
+        openSpec = dataSpec
         if (segments.isEmpty()) segments = probeDisc(dataSpec.uri)
         totalLength = segments.sumOf { it.second }
         position = dataSpec.position
@@ -112,7 +114,7 @@ private class IsoDataSource(private val upstreamFactory: DataSource.Factory) : D
         position += read
         remaining -= read
         segmentRemaining -= read
-        listener?.onBytesTransferred(this, null, false, read)
+        openSpec?.let { listener?.onBytesTransferred(this, it, false, read) }
         return read
     }
 
@@ -123,7 +125,7 @@ private class IsoDataSource(private val upstreamFactory: DataSource.Factory) : D
     override fun close() {
         upstream?.close()
         upstream = null
-        listener?.onTransferEnd(this, null, false)
+        openSpec?.let { listener?.onTransferEnd(this, it, false) }
     }
 
     // --- Disc probing: ISO9660 directory + VIDEO_TS listing over range reads ---
