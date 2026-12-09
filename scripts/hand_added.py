@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT = Path(__file__).resolve().parent.parent / "data" / "hand-added.json"
-EXT = re.compile(r"\.(?:mp4|m4v|mkv|avi|mpe?g|mpeg4|mov|ogv|webm|ts|wmv|flv|divx)$", re.I)
+EXT = re.compile(r"\.(?:mp4|m4v|mkv|avi|mpe?g|mpeg4|mov|ogv|webm|ts|wmv|flv|divx|iso)$", re.I)
 COPY_MARK = re.compile(r"(?:\.ia|_512kb|\.512kb)$", re.I)
 
 
