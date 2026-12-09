@@ -168,35 +168,36 @@ class GitHub(private val token: String) {
 
     fun whoAmI(): String = JSONObject(Http.request("https://api.github.com/user", headers = auth)).optString("login")
 
-    /** Returns (content, sha) or null if the file doesn't exist yet. */
-    fun readDecisions(): Pair<String, String>? {
+    /** A file fetched from GitHub. [unchanged] means its SHA matched [knownSha], so nothing was downloaded. */
+    class FetchedFile(val text: String?, val sha: String?, val unchanged: Boolean)
+
+    private fun fetch(path: String, knownSha: String?): FetchedFile? {
         val meta = try {
             JSONObject(Http.request("$api/contents/$path?ref=$branch", headers = auth))
         } catch (e: HttpError) {
             if (e.code == 404) return null else throw e
         }
         val sha = meta.optString("sha")
+        if (knownSha != null && sha == knownSha) return FetchedFile(null, sha, unchanged = true)
         val raw = Http.request("$api/contents/$path?ref=$branch",
             headers = auth + ("Accept" to "application/vnd.github.raw+json"), timeoutMs = 60000)
-        return raw to sha
+        return FetchedFile(raw, sha, unchanged = false)
     }
+
+    /** Saved reviews, or null if the file doesn't exist yet. Skips the download when [knownSha] is current. */
+    fun readDecisions(knownSha: String?): FetchedFile? = fetch(path, knownSha)
 
     /** Muse's confident matches (review/claude-check.json), or null when there is no such file yet. Read-only here. */
-    fun readClaudeCheck(): String? {
-        return try {
-            Http.request("$api/contents/review/claude-check.json?ref=$branch",
-                headers = auth + ("Accept" to "application/vnd.github.raw+json"), timeoutMs = 60000)
-        } catch (e: HttpError) {
-            if (e.code == 404) null else throw e
-        }
-    }
+    fun readClaudeCheck(knownSha: String?): FetchedFile? = fetch("review/claude-check.json", knownSha)
 
-    fun writeDecisions(content: String, sha: String?) {
+    /** Uploads the reviews; returns the file's new SHA. */
+    fun writeDecisions(content: String, sha: String?): String? {
         ensureBranch()
         val body = JSONObject().put("message", "Review decisions from phone").put("branch", branch)
             .put("content", Base64.encodeToString(content.toByteArray(), Base64.NO_WRAP))
         if (sha != null) body.put("sha", sha)
-        Http.request("$api/contents/$path", "PUT", auth, body.toString(), 60000)
+        val resp = Http.request("$api/contents/$path", "PUT", auth, body.toString(), 60000)
+        return runCatching { JSONObject(resp).optJSONObject("content")?.optString("sha") }.getOrNull()
     }
 
     private fun ensureBranch() {

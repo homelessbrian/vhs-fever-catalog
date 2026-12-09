@@ -625,13 +625,10 @@ class AppModel(private val ctx: Context) {
     }
 
     private fun loadLocalDecisions() {
-        val text = listOf(localFile, File(ctx.filesDir, "decisions.json.bak"))
-            .firstNotNullOfOrNull { f -> runCatching { f.readText().also { parse(it) } }.getOrNull() } ?: return
-        runCatching {
-            val p = parse(text)
-            decisions = p.files; releaseDecisions = p.releases; oldSettings = p.settings
-            dirty = prefs.getBoolean("dirty", false)
-        }
+        val p = listOf(localFile, File(ctx.filesDir, "decisions.json.bak"))
+            .firstNotNullOfOrNull { f -> runCatching { parse(f.readText()) }.getOrNull() } ?: return
+        decisions = p.files; releaseDecisions = p.releases; oldSettings = p.settings
+        dirty = prefs.getBoolean("dirty", false)
     }
 
     private val saveLock = Any()
@@ -663,24 +660,45 @@ class AppModel(private val ctx: Context) {
         if (token.isBlank()) return
         syncStatus = "Saving to GitHub…"
         val gh = GitHub(token)
-        // Muse's picks ride along with the sync; a missing file just means none yet.
-        runCatching {
-            withContext(Dispatchers.IO) { gh.readClaudeCheck() }?.let { text ->
-                claudePicks = parseClaudeCheck(text)
-                runCatching { File(ctx.filesDir, "claude-check.json").writeText(text) }
+        // Muse's picks ride along with the sync; they never hold up the queue,
+        // and an unchanged file isn't downloaded again.
+        scope.launch {
+            runCatching {
+                val known = prefs.getString("claude_sha", null)
+                val fetched = withContext(Dispatchers.IO) { gh.readClaudeCheck(known) }
+                if (fetched != null && !fetched.unchanged && fetched.text != null) {
+                    claudePicks = withContext(Dispatchers.Default) { parseClaudeCheck(fetched.text) }
+                    withContext(Dispatchers.IO) {
+                        runCatching { File(ctx.filesDir, "claude-check.json").writeText(fetched.text) }
+                    }
+                    prefs.edit().putString("claude_sha", fetched.sha).apply()
+                }
             }
         }
         try {
             repeat(3) { attempt ->
-                val remote = withContext(Dispatchers.IO) { gh.readDecisions() }
-                val merged = if (remote == null) toJson().toString() else mergeWith(parse(remote.first))
-                if (remote != null && !dirty && merged == remote.first) {
+                // Nothing new on this phone and GitHub's copy is the one already
+                // merged: no download, no upload, done.
+                val knownSha = if (dirty) null else prefs.getString("decisions_sha", null)
+                val remote = withContext(Dispatchers.IO) { gh.readDecisions(knownSha) }
+                if (remote != null && remote.unchanged) {
+                    syncStatus = "Up to date · ${clock()}"; return
+                }
+                val merged = withContext(Dispatchers.Default) {
+                    if (remote?.text == null) MergeResult(toJson().toString(), changed = true)
+                    else mergeWith(parse(remote.text))
+                }
+                // Saved reviews are in; the queue can show while any upload finishes.
+                firstSyncDone = true
+                if (remote != null && !dirty && !merged.changed) {
+                    prefs.edit().putString("decisions_sha", remote.sha).apply()
                     saveLocal()   // keep reviews made on other devices on this phone too
                     syncStatus = "Up to date · ${clock()}"; return
                 }
                 try {
-                    withContext(Dispatchers.IO) { gh.writeDecisions(merged, remote?.second) }
+                    val newSha = withContext(Dispatchers.IO) { gh.writeDecisions(merged.text, remote?.sha) }
                     dirty = false; saveLocal()
+                    if (newSha != null) prefs.edit().putString("decisions_sha", newSha).apply()
                     syncStatus = "Saved to GitHub · ${clock()}"
                     return
                 } catch (e: HttpError) {
@@ -694,15 +712,24 @@ class AppModel(private val ctx: Context) {
         }
     }
 
-    /** Newest change wins, per file and per release. Returns the merged JSON text. */
-    private fun mergeWith(remote: Parsed): String {
+    private data class MergeResult(val text: String, val changed: Boolean)
+
+    /** Newest change wins, per file and per release. [MergeResult.changed] says whether GitHub's copy needs the upload. */
+    private fun mergeWith(remote: Parsed): MergeResult {
+        var changed = remote.settings.length() == 0 && oldSettings.length() > 0
         val f = HashMap(remote.files)
-        decisions.forEach { (k, v) -> val r = f[k]; if (r == null || v.updatedAt >= r.updatedAt) f[k] = v }
+        decisions.forEach { (k, v) ->
+            val r = f[k]
+            if (r == null || v.updatedAt >= r.updatedAt) { if (v != r) changed = true; f[k] = v }
+        }
         val r = HashMap(remote.releases)
-        releaseDecisions.forEach { (k, v) -> val o = r[k]; if (o == null || v.updatedAt >= o.updatedAt) r[k] = v }
+        releaseDecisions.forEach { (k, v) ->
+            val o = r[k]
+            if (o == null || v.updatedAt >= o.updatedAt) { if (v != o) changed = true; r[k] = v }
+        }
         decisions = f; releaseDecisions = r
         if (remote.settings.length() > 0) oldSettings = remote.settings
-        return toJson().toString()
+        return MergeResult(toJson().toString(), changed)
     }
 
     private fun clock() = java.time.LocalTime.now().withNano(0).withSecond(0).toString()
