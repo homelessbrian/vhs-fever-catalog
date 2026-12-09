@@ -70,14 +70,13 @@ def write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
 # --------------------------------------------------------------------------
 def is_long_candidate(rec: dict[str, Any], by_hand: bool = False) -> bool:
     """Long, whole (not split) and not a TV recording / tape opening / disc release.
-    A file listed in data/hand-added.json skips the kind-of-release check.
+    A file listed in data/hand-added.json is always kept: Brian picked it by
+    hand, so no duration, split, or kind-of-release check drops it (a DVD ISO
+    has no duration in the Archive metadata at all).
     A DVD's .vob chunks are one film split by the disc authoring, not a split
     tape, so a multi-part dvd_release recording counts when the parts add up
     to a full film."""
-    # A hand-listed DVD ISO has no duration in the Archive metadata; the
-    # apps stream the feature from inside the disc image, so keep it.
-    if by_hand and any(str(x.get("original_name") or "").lower().endswith(".iso")
-                       for seg in rec.get("segments") or [] for x in seg.get("sources") or []):
+    if by_hand:
         return True
     return ((rec.get("duration_seconds") or 0) >= MIN_SECONDS
             and ((rec.get("part_count") or 1) == 1 or rec.get("catalog_category") == "dvd_release")
