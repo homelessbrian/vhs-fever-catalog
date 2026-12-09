@@ -467,6 +467,23 @@ class AppModel(private val ctx: Context) {
         update(f.id, "Marked bad") { it.copy(status = "bad", reasons = reasons, otherReason = other, notes = notes, playFirst = false, managerPick = false) }
     }
 
+    // ---- multi-select in the queue: long-press a file, tap more, mark the batch
+    var selected by mutableStateOf<Set<String>>(emptySet()); private set
+
+    fun toggleSelected(id: String) { selected = if (id in selected) selected - id else selected + id }
+    fun selectAll(ids: Collection<String>) { selected = selected + ids }
+    fun clearSelection() { selected = emptySet() }
+
+    fun markSelectedGood() {
+        selected.mapNotNull { byId[it] }.forEach { markGoodShown(it, decisionFor(it)?.notes ?: "") }
+        clearSelection()
+    }
+
+    fun markSelectedBad(reasons: List<String>) {
+        selected.mapNotNull { byId[it] }.forEach { markBad(it, reasons, "", decisionFor(it)?.notes ?: "") }
+        clearSelection()
+    }
+
     /** Copies are hidden unless their sound/picture check differs from the original's. */
     private fun visibleInQueue(f: FileItem, inList: QueueMode = mode): Boolean {
         // Adult tapes only ever show in the curtain list, and only while it's open.

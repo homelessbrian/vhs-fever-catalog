@@ -1,8 +1,10 @@
 package org.vhsfever.review
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -205,20 +207,105 @@ fun QueueScreen(m: AppModel) {
             }
             if (list.isEmpty() && m.files.isNotEmpty()) item { Text("Nothing here.", color = C.muted, modifier = Modifier.padding(24.dp)) }
         }
-        val first = list.firstOrNull { m.decisionFor(it)?.status == null }
-        if (first != null) Button(onClick = { m.open(Screen.Review(first.id)) }, shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = C.gold, contentColor = Color(0xFF1A1206)),
-            modifier = Modifier.fillMaxWidth().padding(16.dp).height(52.dp)) { Text("Start reviewing", fontWeight = FontWeight.Bold) }
+        var confirmGood by remember { mutableStateOf(false) }
+        var badReasons by remember { mutableStateOf<Set<String>?>(null) }
+        LaunchedEffect(m.mode) { m.clearSelection() }
+        if (m.selected.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().background(C.panel).padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${m.selected.size} selected", color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                TextButton(onClick = { m.selectAll(list.map { it.id }) }) { Text("All shown") }
+                Spacer(Modifier.weight(1f))
+                Button(onClick = { confirmGood = true }, shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = C.good, contentColor = Color(0xFF0E2413))) {
+                    Text("Good", fontWeight = FontWeight.Bold)
+                }
+                Button(onClick = { badReasons = emptySet() }, shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = C.bad, contentColor = Color(0xFF2B100C))) {
+                    Text("Bad", fontWeight = FontWeight.Bold)
+                }
+                TextButton(onClick = { m.clearSelection() }) { Text("Clear") }
+            }
+        } else {
+            val first = list.firstOrNull { m.decisionFor(it)?.status == null }
+            if (first != null) Button(onClick = { m.open(Screen.Review(first.id)) }, shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = C.gold, contentColor = Color(0xFF1A1206)),
+                modifier = Modifier.fillMaxWidth().padding(16.dp).height(52.dp)) { Text("Start reviewing", fontWeight = FontWeight.Bold) }
+        }
+        if (confirmGood) {
+            Dialog(onDismissRequest = { confirmGood = false }) {
+                Column(Modifier.clip(RoundedCornerShape(12.dp)).background(C.panel).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Mark ${m.selected.size} file${if (m.selected.size == 1) "" else "s"} good?", color = C.text,
+                        fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text("They go on the TV shelves with the match shown for each.", color = C.muted, fontSize = 13.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { confirmGood = false }) { Text("Cancel") }
+                        Button(onClick = { confirmGood = false; m.markSelectedGood() },
+                            colors = ButtonDefaults.buttonColors(containerColor = C.good, contentColor = Color(0xFF0E2413))) {
+                            Text("Mark good", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+        badReasons?.let { chosen ->
+            Dialog(onDismissRequest = { badReasons = null }) {
+                Column(Modifier.clip(RoundedCornerShape(12.dp)).background(C.panel).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Mark ${m.selected.size} file${if (m.selected.size == 1) "" else "s"} bad", color = C.text,
+                        fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Why? Pick any that fit, or none.", color = C.muted, fontSize = 13.sp)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BAD_REASONS.chunked(3).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                row.forEach { reason ->
+                                    Chip(reason, reason in chosen, {
+                                        badReasons = if (reason in chosen) chosen - reason else chosen + reason
+                                    })
+                                }
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { badReasons = null }) { Text("Cancel") }
+                        Button(onClick = { val r = chosen.toList(); badReasons = null; m.markSelectedBad(r) },
+                            colors = ButtonDefaults.buttonColors(containerColor = C.bad, contentColor = Color(0xFF2B100C))) {
+                            Text("Mark bad", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FileRow(m: AppModel, f: FileItem) {
     val d = m.decisionFor(f)
     val sound = m.soundFor(f)
-    Row(Modifier.fillMaxWidth().clickable { m.open(Screen.Review(f.id)) }.padding(horizontal = 16.dp, vertical = 10.dp),
+    val selecting = m.selected.isNotEmpty()
+    val isSelected = f.id in m.selected
+    Row(Modifier.fillMaxWidth()
+        .background(if (isSelected) C.panel2 else Color.Transparent)
+        .combinedClickable(
+            onClick = { if (selecting) m.toggleSelected(f.id) else m.open(Screen.Review(f.id)) },
+            onLongClick = { m.toggleSelected(f.id) },
+        )
+        .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (selecting) {
+            Box(Modifier.size(24.dp).clip(RoundedCornerShape(12.dp))
+                .background(if (isSelected) C.gold else Color.Transparent)
+                .border(2.dp, if (isSelected) C.gold else C.muted, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center) {
+                if (isSelected) Text("✓", color = Color(0xFF1A1206), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+        }
         Box(Modifier.size(width = 60.dp, height = 42.dp).clip(RoundedCornerShape(6.dp)).background(C.panel2), contentAlignment = Alignment.Center) {
             Text(mins(f.durationSec), color = C.muted, fontSize = 11.sp)
         }
@@ -234,11 +321,11 @@ private fun FileRow(m: AppModel, f: FileItem) {
                 val movedShelf = m.boxArt.shelfMoves[movieKey]
                 var showShelfPicker by remember { mutableStateOf(false) }
                 if (movedShelf != null) {
-                    Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable { showShelfPicker = true }) {
+                    Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable(enabled = !selecting) { showShelfPicker = true }) {
                         Tag("Your shelf: $movedShelf", C.blueBg, C.blue)
                     }
                 } else m.genresFor(f).firstOrNull()?.let { genre ->
-                    Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable { showShelfPicker = true }) { Tag(genre) }
+                    Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable(enabled = !selecting) { showShelfPicker = true }) { Tag(genre) }
                 }
                 if (showShelfPicker) ShelfPicker(m, movieKey, movedShelf) { showShelfPicker = false }
                 soundLabel(sound?.verdict)?.takeIf { sound?.verdict in SOUND_PROBLEMS }?.let { Tag(it, C.warnBg, C.warn) }
