@@ -34,6 +34,8 @@ fun isoMediaSource(url: String): MediaSource {
         .createMediaSource(item)
 }
 
+private val discLayouts = java.util.concurrent.ConcurrentHashMap<String, List<Pair<Long, Long>>>()
+
 private class IsoDataSource(private val upstreamFactory: DataSource.Factory) : DataSource {
 
     class Factory(private val upstream: DataSource.Factory) : DataSource.Factory {
@@ -61,7 +63,12 @@ private class IsoDataSource(private val upstreamFactory: DataSource.Factory) : D
     override fun open(dataSpec: DataSpec): Long {
         uri = dataSpec.uri
         openSpec = dataSpec
-        if (segments.isEmpty()) segments = probeDisc(dataSpec.uri)
+        if (segments.isEmpty()) {
+            // Reading the disc directory is several slow range requests;
+            // remember the layout so reopening/seeking doesn't redo it.
+            val key = dataSpec.uri.toString()
+            segments = discLayouts[key] ?: probeDisc(dataSpec.uri).also { discLayouts[key] = it }
+        }
         totalLength = segments.sumOf { it.second }
         position = dataSpec.position
         remaining = if (dataSpec.length == C.LENGTH_UNSET.toLong()) {
