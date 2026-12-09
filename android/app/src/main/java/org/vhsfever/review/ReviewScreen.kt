@@ -336,7 +336,8 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
         val l = object : Player.Listener {
             override fun onPlayerError(e: PlaybackException) { val cause = generateSequence(e.cause) { it.cause }.lastOrNull()
                 error = "Can’t play this file on the phone (${e.errorCodeName}" +
-                    (cause?.let { ": ${it.javaClass.simpleName} ${it.message ?: ""}" } ?: "") + ")" }
+                    (cause?.let { ": ${it.javaClass.simpleName} ${it.message ?: ""}\n" +
+                    it.stackTrace.take(6).joinToString("\n") { f -> "at ${f.className}.${f.methodName}:${f.lineNumber}" } } ?: "") + ")" }
             override fun onTracksChanged(t: Tracks) { liveAudio = t.groups.any { it.type == MediaC.TRACK_TYPE_AUDIO } }
         }
         player.addListener(l)
