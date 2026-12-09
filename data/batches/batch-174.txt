@@ -1,0 +1,15 @@
+# Batch 174: 13 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+barneyabcs123s2000vhs
+nanny-911-the-lorimor-family
+be-my-valentine-barney-canadian
+sven-birger-sandzen
+the-longest-video-on-youtube-571-hours
+the-longest-video-on-youtube-596-hours_202311
+the-longest-video-on-youtube-596.5-hours_202311
+1-hour-of-fails-huge-compilation_202311
+nanny-911-the-priore-family
+sonic-in-jaws_202311
+not-so-five-5-new-and-improved
+not-so-five-4-ghost-busters
+nanny-911-the-mc-roberts-family
