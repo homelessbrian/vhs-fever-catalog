@@ -39,7 +39,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -98,10 +97,11 @@ class PlayerActivity : ComponentActivity() {
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(20000)
             .setReadTimeoutMs(30000)
-        // Hardware decoders first; FFmpeg software decoders (Dolby AC3 and
-        // friends, via NextLib) when the TV's hardware can't decode a track.
+        // Hardware decoders first, except Dolby-class audio, which TVs claim
+        // to handle and then fail on: that goes to the FFmpeg software
+        // decoder (see AudioDecoders.kt).
         player = ExoPlayer.Builder(this)
-            .setRenderersFactory(NextRenderersFactory(this).setEnableDecoderFallback(true)
+            .setRenderersFactory(FeverRenderersFactory(this).setEnableDecoderFallback(true)
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
             .setMediaSourceFactory(DefaultMediaSourceFactory(http))
             .build()
