@@ -7,15 +7,30 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import java.io.File
 
@@ -84,33 +99,31 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun App(m: AppModel, installApk: (File) -> Unit) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    var crash by androidx.compose.runtime.remember {
-        androidx.compose.runtime.mutableStateOf(
-            runCatching { File(ctx.filesDir, "crash.txt").takeIf { it.exists() }?.readText() }.getOrNull())
+    val ctx = LocalContext.current
+    var crash by remember {
+        mutableStateOf(runCatching {
+            File(ctx.filesDir, "crash.txt").takeIf { it.exists() }?.readText()
+        }.getOrNull())
     }
     crash?.let { text ->
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { },
-            title = { androidx.compose.material3.Text("The app crashed last time") },
+            title = { Text("The app crashed last time") },
             text = {
-                androidx.compose.foundation.layout.Column(
-                    Modifier.fillMaxSize(0.9f).androidx.compose.foundation.verticalScroll(
-                        androidx.compose.foundation.rememberScrollState())) {
-                    androidx.compose.material3.Text(text, fontSize = androidx.compose.ui.unit.sp(11))
+                Column(Modifier.fillMaxSize(0.9f).verticalScroll(rememberScrollState())) {
+                    Text(text, fontSize = 11.sp)
                 }
             },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
-                        as android.content.ClipboardManager
-                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("crash", text))
-                }) { androidx.compose.material3.Text("Copy") }
+                TextButton(onClick = {
+                    val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("crash", text))
+                }) { Text("Copy") }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = {
+                TextButton(onClick = {
                     runCatching { File(ctx.filesDir, "crash.txt").delete() }; crash = null
-                }) { androidx.compose.material3.Text("Dismiss") }
+                }) { Text("Dismiss") }
             },
         )
     }
