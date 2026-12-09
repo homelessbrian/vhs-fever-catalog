@@ -1,0 +1,6 @@
+# Batch 173: 4 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+wnit-34-pbs-partial-pledge-breaks-3-10-2002
+wtvs-56-pbs-pledge-breaks-3-17-18-1985
+wttw-11-pbs-partial-intershow-and-pledge-breaks-3-5-1994
+cbs-news-special-report-on-u.-s.-attack-of-panama-12-20-1989
