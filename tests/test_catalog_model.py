@@ -217,7 +217,10 @@ class DiscImageOnly(unittest.TestCase):
                            "md5": "film", "length": 5400}]}
         m = build([item])
         self.assertEqual(m["dropped"], [])
-        self.assertEqual(len(m["recordings"]), 1)
+        # The ISO forms a recording too now: the apps stream the feature
+        # from inside the disc image. keep-long still drops it unless the
+        # file was listed by hand.
+        self.assertEqual(len(m["recordings"]), 2)
 
     def test_video_ts_item_is_not_dropped(self):
         # A VIDEO_TS folder holds real .vob files: the film plays, so the
