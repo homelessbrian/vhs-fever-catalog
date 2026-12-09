@@ -52,6 +52,29 @@ class FeverRenderersFactory(context: Context) : NextRenderersFactory(context) {
         )
     }
 
+    override fun buildVideoRenderers(
+        context: Context,
+        extensionRendererMode: Int,
+        mediaCodecSelector: MediaCodecSelector,
+        enableDecoderFallback: Boolean,
+        eventHandler: Handler,
+        eventListener: androidx.media3.exoplayer.video.VideoRendererEventListener,
+        allowedVideoJoiningTimeMs: Long,
+        out: ArrayList<Renderer>,
+    ) {
+        // TV hardware MPEG-2 decoders hang on DVD picture samples (the
+        // phone, with no such decoder, plays the same disc smoothly via
+        // FFmpeg). Hide the platform MPEG-2 decoder like Dolby audio.
+        val selector = MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
+            if (mimeType == "video/mpeg2") emptyList()
+            else mediaCodecSelector.getDecoderInfos(mimeType, requiresSecureDecoder, requiresTunnelingDecoder)
+        }
+        super.buildVideoRenderers(
+            context, extensionRendererMode, selector, enableDecoderFallback,
+            eventHandler, eventListener, allowedVideoJoiningTimeMs, out,
+        )
+    }
+
     override fun buildAudioSink(
         context: Context,
         enableFloatOutput: Boolean,
