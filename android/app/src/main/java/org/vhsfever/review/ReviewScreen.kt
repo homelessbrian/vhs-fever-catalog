@@ -334,7 +334,9 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
     }
     DisposableEffect(player) {
         val l = object : Player.Listener {
-            override fun onPlayerError(e: PlaybackException) { error = "Can’t play this file on the phone (${e.errorCodeName})" }
+            override fun onPlayerError(e: PlaybackException) { val cause = generateSequence(e.cause) { it.cause }.lastOrNull()
+                error = "Can’t play this file on the phone (${e.errorCodeName}" +
+                    (cause?.let { ": ${it.javaClass.simpleName} ${it.message ?: ""}" } ?: "") + ")" }
             override fun onTracksChanged(t: Tracks) { liveAudio = t.groups.any { it.type == MediaC.TRACK_TYPE_AUDIO } }
         }
         player.addListener(l)

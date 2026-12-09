@@ -166,7 +166,9 @@ class PlayerActivity : ComponentActivity() {
 
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                tryNext("${error.errorCodeName.removePrefix("ERROR_CODE_").lowercase().replace('_', ' ')}")
+                val cause = generateSequence(error.cause) { it.cause }.lastOrNull()
+                tryNext("${error.errorCodeName.removePrefix("ERROR_CODE_").lowercase().replace('_', ' ')}" +
+                    (cause?.let { ": ${it.javaClass.simpleName} ${it.message ?: ""}" } ?: ""))
             }
             override fun onRenderedFirstFrame() { vcr.started = true }
             override fun onTracksChanged(tracks: Tracks) {
