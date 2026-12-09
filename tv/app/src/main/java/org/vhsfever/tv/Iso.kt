@@ -10,7 +10,6 @@ import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.extractor.ExtractorsFactory
-import androidx.media3.extractor.ts.PsExtractor
 import java.io.IOException
 
 // DVD ISO playback without downloading the disc: the Archive serves the ISO
@@ -30,7 +29,7 @@ fun isoMediaSource(url: String): MediaSource {
     val item = MediaItem.Builder().setUri(url).setMimeType("video/mpeg").build()
     // The feature inside a DVD is an MPEG program stream; say so directly
     // instead of letting the player sniff every format it knows.
-    val extractors = ExtractorsFactory { arrayOf(PsExtractor()) }
+    val extractors = ExtractorsFactory { arrayOf(DvdExtractor()) }
     return ProgressiveMediaSource.Factory(IsoDataSource.Factory(http), extractors)
         .createMediaSource(item)
 }
@@ -208,4 +207,283 @@ private class IsoDataSource(private val upstreamFactory: DataSource.Factory) : D
         return feature.sortedBy { it.second }
             .map { it.third.sector * 2048 to it.third.length }
     }
+}
+
+/**
+ * Minimal MPEG program stream demuxer for DVD VOBs. Media3's PsExtractor
+ * crashes on DVD Dolby tracks (Ac3Reader header parse, still present in
+ * 1.9.3), so we split the stream ourselves: video PES payloads become
+ * MPEG-2 samples, the first Dolby substream becomes AC3 samples.
+ * Everything else (other audio, subtitles, navigation packs) is skipped.
+ */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+private class DvdExtractor : androidx.media3.extractor.Extractor {
+    private var output: androidx.media3.extractor.ExtractorOutput? = null
+    private var videoTrack: androidx.media3.extractor.TrackOutput? = null
+    private var audioTrack: androidx.media3.extractor.TrackOutput? = null
+    private var tracksEnded = false
+
+    private val scratch = ByteArray(64 * 1024)
+    private var videoBuffer = java.io.ByteArrayOutputStream()
+    private var videoPtsUs = C.TIME_UNSET
+    private var videoKeyFrame = false
+    private var audioBuffer = java.io.ByteArrayOutputStream()
+    private var audioPtsUs = C.TIME_UNSET
+    private var audioSubstream = -1
+    private var firstPtsUs = C.TIME_UNSET
+    private var width = 0
+    private var height = 0
+    private var videoFormatSent = false
+    private var audioFormatSent = false
+
+    override fun sniff(input: androidx.media3.extractor.ExtractorInput): Boolean = true
+
+    override fun init(output: androidx.media3.extractor.ExtractorOutput) {
+        this.output = output
+        videoTrack = output.track(0, C.TRACK_TYPE_VIDEO)
+        audioTrack = output.track(1, C.TRACK_TYPE_AUDIO)
+        output.seekMap(object : androidx.media3.extractor.SeekMap {
+            override fun isSeekable() = false
+            override fun getDurationUs() = C.TIME_UNSET
+            override fun getSeekPoints(timeUs: Long) =
+                androidx.media3.extractor.SeekMap.SeekPoints(
+                    androidx.media3.extractor.SeekPoint(0, 0))
+        })
+    }
+
+    override fun seek(position: Long, timeUs: Long) {
+        videoBuffer.reset(); audioBuffer.reset()
+        videoPtsUs = C.TIME_UNSET; audioPtsUs = C.TIME_UNSET
+        firstPtsUs = C.TIME_UNSET
+    }
+
+    override fun release() {}
+
+    private fun readFully(input: androidx.media3.extractor.ExtractorInput,
+                          buffer: ByteArray, offset: Int, length: Int): Boolean {
+        var read = 0
+        while (read < length) {
+            val n = input.read(buffer, offset + read, length - read)
+            if (n == C.RESULT_END_OF_INPUT) return false
+            read += n
+        }
+        return true
+    }
+
+    private fun ptsUs(b: ByteArray, offset: Int): Long {
+        val pts = ((b[offset].toLong() and 0x0E) shl 29) or
+            ((b[offset + 1].toLong() and 0xFF) shl 22) or
+            ((b[offset + 2].toLong() and 0xFE) shl 14) or
+            ((b[offset + 3].toLong() and 0xFF) shl 7) or
+            ((b[offset + 4].toLong() and 0xFE) shr 1)
+        return pts * 100 / 9 // 90 kHz ticks to microseconds
+    }
+
+    private fun relative(pts: Long): Long {
+        if (firstPtsUs == C.TIME_UNSET) firstPtsUs = pts
+        var rel = pts - firstPtsUs
+        if (rel < 0) rel += (1L shl 33) * 100 / 9 // 33-bit PTS wrap
+        return rel
+    }
+
+    override fun read(input: androidx.media3.extractor.ExtractorInput,
+                      seekPosition: androidx.media3.extractor.PositionHolder): Int {
+        // Find the next start code.
+        var zeros = 0
+        while (true) {
+            if (!readFully(input, scratch, 0, 1)) return endOfInput()
+            val byte = scratch[0].toInt() and 0xFF
+            if (zeros >= 2 && byte == 1) break
+            zeros = if (byte == 0) zeros + 1 else 0
+        }
+        if (!readFully(input, scratch, 0, 1)) return endOfInput()
+        val streamId = scratch[0].toInt() and 0xFF
+        when {
+            streamId == 0xBA -> { // pack header
+                if (!readFully(input, scratch, 0, 10)) return endOfInput()
+                val stuffing = scratch[9].toInt() and 0x07
+                if (stuffing > 0) input.skipFully(stuffing)
+            }
+            streamId == 0xBB || streamId == 0xBC || streamId == 0xBE ||
+                streamId == 0xBF || streamId == 0xF0 || streamId == 0xF1 ||
+                streamId == 0xFF -> skipPes(input)
+            streamId in 0xE0..0xEF || streamId == 0xBD || streamId in 0xC0..0xDF ->
+                readPes(input, streamId)
+            else -> skipPes(input)
+        }
+        return androidx.media3.extractor.Extractor.RESULT_CONTINUE
+    }
+
+    private fun endOfInput(): Int {
+        flushVideo(); flushAudio()
+        if (!tracksEnded) {
+            tracksEnded = true
+            output?.endTracks()
+        }
+        return androidx.media3.extractor.Extractor.RESULT_END_OF_INPUT
+    }
+
+    private fun skipPes(input: androidx.media3.extractor.ExtractorInput) {
+        if (!readFully(input, scratch, 0, 2)) return
+        val length = ((scratch[0].toInt() and 0xFF) shl 8) or (scratch[1].toInt() and 0xFF)
+        if (length > 0) input.skipFully(length)
+    }
+
+    private fun readPes(input: androidx.media3.extractor.ExtractorInput, streamId: Int) {
+        if (!readFully(input, scratch, 0, 2)) return
+        var length = ((scratch[0].toInt() and 0xFF) shl 8) or (scratch[1].toInt() and 0xFF)
+        if (length == 0) return // unbounded PES: not in DVD VOBs
+        // PES header: '10' flags, PTS/DTS flags, header data length.
+        if (!readFully(input, scratch, 0, 3)) return
+        length -= 3
+        val ptsDtsFlags = (scratch[1].toInt() shr 6) and 0x03
+        val headerLength = scratch[2].toInt() and 0xFF
+        var pts = C.TIME_UNSET
+        if (headerLength > 0) {
+            if (!readFully(input, scratch, 0, headerLength)) return
+            length -= headerLength
+            if (ptsDtsFlags != 0) pts = relative(ptsUs(scratch, 0))
+        }
+        if (length <= 0) return
+        val payload = ByteArray(length)
+        if (!readFully(input, payload, 0, length)) return
+        when {
+            streamId in 0xE0..0xEF -> videoPayload(payload, pts)
+            streamId == 0xBD -> privatePayload(payload, pts)
+            // MPEG audio (0xC0..) is rare on DVD; skip for now.
+        }
+    }
+
+    private fun videoPayload(payload: ByteArray, pts: Long) {
+        // A new picture start code means the buffered picture is complete.
+        var i = 0
+        while (i + 3 < payload.size) {
+            if (payload[i].toInt() == 0 && payload[i + 1].toInt() == 0 &&
+                payload[i + 2].toInt() == 1) {
+                val code = payload[i + 3].toInt() and 0xFF
+                if (code == 0x00 && videoBuffer.size() > 0) flushVideo()
+                if (code == 0xB3 && i + 7 < payload.size) { // sequence header
+                    width = ((payload[i + 4].toInt() and 0xFF) shl 4) or
+                        ((payload[i + 5].toInt() shr 4) and 0x0F)
+                    height = ((payload[i + 5].toInt() and 0x0F) shl 8) or
+                        (payload[i + 6].toInt() and 0xFF)
+                    videoKeyFrame = true
+                }
+                if (code == 0xB8) videoKeyFrame = true // GOP header
+                i += 4
+            } else i++
+        }
+        if (videoPtsUs == C.TIME_UNSET && pts != C.TIME_UNSET) videoPtsUs = pts
+        videoBuffer.write(payload)
+        if (videoBuffer.size() > 2 * 1024 * 1024) flushVideo()
+    }
+
+    private fun flushVideo() {
+        if (videoBuffer.size() == 0) return
+        if (!videoFormatSent) {
+            videoFormatSent = true
+            videoTrack?.format(androidx.media3.common.Format.Builder()
+                .setSampleMimeType(androidx.media3.common.MimeTypes.VIDEO_MPEG2)
+                .setWidth(if (width > 0) width else 720)
+                .setHeight(if (height > 0) height else 480)
+                .build())
+        }
+        val data = videoBuffer.toByteArray()
+        videoBuffer.reset()
+        val track = videoTrack ?: return
+        track.sampleData(androidx.media3.common.util.ParsableByteArray(data), data.size)
+        track.sampleMetadata(
+            if (videoPtsUs == C.TIME_UNSET) 0 else videoPtsUs,
+            if (videoKeyFrame) C.BUFFER_FLAG_KEY_FRAME else 0,
+            data.size, 0, null)
+        videoPtsUs = C.TIME_UNSET
+        videoKeyFrame = false
+    }
+
+    private fun privatePayload(payload: ByteArray, pts: Long) {
+        if (payload.size < 4) return
+        val substream = payload[0].toInt() and 0xFF
+        if (substream !in 0x80..0x87) return // only Dolby; skip DTS/LPCM/subs
+        if (audioSubstream == -1) audioSubstream = substream
+        if (substream != audioSubstream) return // first Dolby track only
+        if (audioPtsUs == C.TIME_UNSET && pts != C.TIME_UNSET) audioPtsUs = pts
+        // Skip substream id + access-unit pointer header (4 bytes).
+        audioBuffer.write(payload, 4, payload.size - 4)
+        flushAudioFrames()
+    }
+
+    private fun flushAudioFrames() {
+        while (true) {
+            val data = audioBuffer.toByteArray()
+            // Find an AC3 syncword.
+            var start = -1
+            var i = 0
+            while (i + 1 < data.size) {
+                if ((data[i].toInt() and 0xFF) == 0x0B && (data[i + 1].toInt() and 0xFF) == 0x77) {
+                    start = i; break
+                }
+                i++
+            }
+            if (start == -1) {
+                // Keep a possible split syncword byte.
+                audioBuffer.reset()
+                if (data.isNotEmpty() && (data[data.size - 1].toInt() and 0xFF) == 0x0B) {
+                    audioBuffer.write(0x0B)
+                }
+                return
+            }
+            if (data.size - start < 7) {
+                audioBuffer.reset(); audioBuffer.write(data, start, data.size - start); return
+            }
+            val frameSize = ac3FrameSize(data, start)
+            if (frameSize <= 0) { // bad header: drop the syncword and resync
+                audioBuffer.reset(); audioBuffer.write(data, start + 2, data.size - start - 2); continue
+            }
+            if (data.size - start < frameSize) {
+                audioBuffer.reset(); audioBuffer.write(data, start, data.size - start); return
+            }
+            emitAudioFrame(data.copyOfRange(start, start + frameSize))
+            audioBuffer.reset()
+            audioBuffer.write(data, start + frameSize, data.size - start - frameSize)
+        }
+    }
+
+    private fun ac3FrameSize(data: ByteArray, offset: Int): Int {
+        val fscod = (data[offset + 4].toInt() shr 6) and 0x03
+        val frmsizecod = data[offset + 4].toInt() and 0x3F
+        if (fscod == 3 || frmsizecod >= 38) return -1
+        // Frame size in 16-bit words, by sample rate (48k, 44.1k, 32k).
+        val words48 = intArrayOf(64, 64, 80, 80, 96, 96, 112, 112, 128, 128, 160, 160,
+            192, 192, 224, 224, 256, 256, 320, 320, 384, 384, 448, 448, 512, 512,
+            640, 640, 768, 768, 896, 896, 1024, 1024, 1152, 1152, 1280, 1280)
+        val words = when (fscod) {
+            0 -> words48[frmsizecod]
+            1 -> (words48[frmsizecod] * 48000 / 44100 + 1) and 1.inv()
+            else -> words48[frmsizecod] * 3 / 2
+        }
+        return words * 2
+    }
+
+    private fun emitAudioFrame(frame: ByteArray) {
+        if (!audioFormatSent) {
+            audioFormatSent = true
+            val fscod = (frame[4].toInt() shr 6) and 0x03
+            val sampleRate = intArrayOf(48000, 44100, 32000)[fscod]
+            val acmod = (frame[6].toInt() shr 5) and 0x07
+            val channels = intArrayOf(2, 1, 2, 3, 3, 4, 4, 5)[acmod]
+            audioTrack?.format(androidx.media3.common.Format.Builder()
+                .setSampleMimeType(androidx.media3.common.MimeTypes.AUDIO_AC3)
+                .setSampleRate(sampleRate)
+                .setChannelCount(channels)
+                .build())
+        }
+        val track = audioTrack ?: return
+        track.sampleData(androidx.media3.common.util.ParsableByteArray(frame), frame.size)
+        track.sampleMetadata(
+            if (audioPtsUs == C.TIME_UNSET) 0 else audioPtsUs,
+            C.BUFFER_FLAG_KEY_FRAME, frame.size, 0, null)
+        if (audioPtsUs != C.TIME_UNSET) audioPtsUs += 32000 // 1536 samples at 48 kHz
+    }
+
+    private fun flushAudio() { flushAudioFrames() }
 }
