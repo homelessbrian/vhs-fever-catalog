@@ -249,6 +249,9 @@ private class DvdExtractor : androidx.media3.extractor.Extractor {
                 androidx.media3.extractor.SeekMap.SeekPoints(
                     androidx.media3.extractor.SeekPoint(0, 0))
         })
+        // Without this the period never finishes preparing and the player
+        // sits buffering without loading.
+        output.endTracks()
     }
 
     override fun seek(position: Long, timeUs: Long) {
