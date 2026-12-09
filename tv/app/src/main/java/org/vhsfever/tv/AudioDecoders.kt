@@ -63,7 +63,7 @@ class FeverRenderersFactory(context: Context) : NextRenderersFactory(context) {
         }
         return DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(enableFloatOutput)
-            .setAudioProcessors(mixer)
+            .setAudioProcessors(arrayOf(mixer))
             .build()
     }
 }
