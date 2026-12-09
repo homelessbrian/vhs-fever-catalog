@@ -391,19 +391,37 @@ private class DvdExtractor : androidx.media3.extractor.Extractor {
         }
     }
 
+    private var frameDurationUs = 41708L // 23.976 fps until sequence header says otherwise
+
     private fun videoPayload(payload: ByteArray, pts: Long) {
-        // A new picture start code means the buffered picture is complete.
+        // Split at picture start codes so each sample is one picture with
+        // its own timestamp; lumping pictures together plays as a slideshow.
+        var segmentStart = 0
         var i = 0
         while (i + 3 < payload.size) {
             if (payload[i].toInt() == 0 && payload[i + 1].toInt() == 0 &&
                 payload[i + 2].toInt() == 1) {
                 val code = payload[i + 3].toInt() and 0xFF
-                if (code == 0x00 && videoBuffer.size() > 0) flushVideo()
+                if (code == 0x00 && (videoBuffer.size() > 0 || i > segmentStart)) {
+                    videoBuffer.write(payload, segmentStart, i - segmentStart)
+                    flushVideo()
+                    segmentStart = i
+                    // This picture's time: the PES timestamp if it starts
+                    // this payload, else one frame after the previous.
+                    videoPtsUs = if (i == 0 && pts != C.TIME_UNSET) pts
+                        else lastVideoPtsUs + frameDurationUs
+                }
                 if (code == 0xB3 && i + 7 < payload.size) { // sequence header
                     width = ((payload[i + 4].toInt() and 0xFF) shl 4) or
                         ((payload[i + 5].toInt() shr 4) and 0x0F)
                     height = ((payload[i + 5].toInt() and 0x0F) shl 8) or
                         (payload[i + 6].toInt() and 0xFF)
+                    val rateCode = payload[i + 7].toInt() and 0x0F
+                    frameDurationUs = when (rateCode) {
+                        1 -> 41708L; 2 -> 41667L; 3 -> 40000L; 4 -> 33367L
+                        5 -> 33333L; 6 -> 20000L; 7 -> 16683L; 8 -> 16667L
+                        else -> frameDurationUs
+                    }
                     videoKeyFrame = true
                 }
                 if (code == 0xB8) videoKeyFrame = true // GOP header
@@ -411,9 +429,11 @@ private class DvdExtractor : androidx.media3.extractor.Extractor {
             } else i++
         }
         if (videoPtsUs == C.TIME_UNSET && pts != C.TIME_UNSET) videoPtsUs = pts
-        videoBuffer.write(payload)
+        videoBuffer.write(payload, segmentStart, payload.size - segmentStart)
         if (videoBuffer.size() > 2 * 1024 * 1024) flushVideo()
     }
+
+    private var lastVideoPtsUs = 0L
 
     private fun flushVideo() {
         if (videoBuffer.size() == 0) return
@@ -428,9 +448,11 @@ private class DvdExtractor : androidx.media3.extractor.Extractor {
         val data = videoBuffer.toByteArray()
         videoBuffer.reset()
         val track = videoTrack ?: return
+        val samplePts = if (videoPtsUs == C.TIME_UNSET) lastVideoPtsUs else videoPtsUs
+        lastVideoPtsUs = samplePts
         track.sampleData(androidx.media3.common.util.ParsableByteArray(data), data.size)
         track.sampleMetadata(
-            if (videoPtsUs == C.TIME_UNSET) 0 else videoPtsUs,
+            samplePts,
             if (videoKeyFrame) C.BUFFER_FLAG_KEY_FRAME else 0,
             data.size, 0, null)
         videoPtsUs = C.TIME_UNSET
