@@ -253,13 +253,14 @@ def interpret_filename(name: str) -> dict[str, Any]:
     if " " not in text and text.count(".") >= 2:
         text = text.replace(".", " ")
         flags.append("dotted_release_name")
-    scene_dvdrip = False
+    # Underscores count as word characters, so \b misses "DVDRIP_350MB";
+    # check for the rip marker whether or not the scene tags matched.
+    scene_dvdrip = bool(re.search(r"(?<![A-Za-z])DVDRip(?![A-Za-z])", text, re.I))
     if SCENE_TAGS.search(text):
         if re.search(r"WEB[-. ]?DL|WEBRip", text, re.I):
             media_raw_hint = "WEB"
         else:
             media_raw_hint = None
-        scene_dvdrip = bool(re.search(r"DVDRip", text, re.I))
         text = SCENE_TAGS.sub("", text).strip()
         flags.append("scene_style_encoding_tags_removed")
         if media_raw_hint:

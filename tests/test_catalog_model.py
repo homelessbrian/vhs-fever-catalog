@@ -60,6 +60,9 @@ class FilenameInterpretation(unittest.TestCase):
         self.assertEqual(i["media_format"], "DVD")
         self.assertIn("format_from_dvdrip_in_filename", i["flags"])
         self.assertNotIn("no_media_format_in_filename", i["flags"])
+        # Underscore-separated scene names: \b misses "DVDRIP_350MB".
+        i = interpret_filename("500.days.of.summer_[2009]_English_DVDRIP_350MB_www.MoviePARK.in.mkv")
+        self.assertEqual(i["media_format"], "DVD")
 
     def test_meaningful_parentheses_kept_as_title_qualifier(self):
         i = interpret_filename("101 Dalmatians (Live Action) (1997 VHS) (Version 2).mp4")

@@ -220,8 +220,11 @@ WORDS = [
     (r"\bwith (?:previews|trailers)\b|\bw/ ?previews\b", "With previews"), (r"\brental\b", "Rental copy"),
 ]
 MEDIA_WORDS = [(r"betamax|\bbeta\b", "Betamax"), (r"laser ?disc", "LaserDisc"), (r"\bvhs\b", "VHS"),
-               (r"\bdvd(?:rip)?\b", "DVD")]
-MEDIA_NAMES = {"BETAMAX": "Betamax", "LASERDISC": "LaserDisc", "VHS": "VHS", "DVD": "DVD"}
+               # Underscores count as word characters, so \b misses "DVDRIP_350MB".
+               (r"(?<![a-z])dvd(?:rip)?(?![a-z])", "DVD"),
+               (r"(?<![a-z])(?:blu[-._ ]?ray|bdrip|brrip)(?![a-z])", "Blu-ray")]
+MEDIA_NAMES = {"BETAMAX": "Betamax", "LASERDISC": "LaserDisc", "VHS": "VHS", "DVD": "DVD",
+               "BLU-RAY": "Blu-ray"}
 PAL_SPEED = 25 / 23.976     # UK tapes run about 4% fast
 
 

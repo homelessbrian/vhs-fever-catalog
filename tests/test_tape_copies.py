@@ -65,11 +65,13 @@ class NameMovieTest(unittest.TestCase):
         # is named DVD from the rip marker in its file name.
         files = [dict(f("a", "Casablanca (2000 DVD).mp4", year="2000"), media="DVD"),
                  dict(f("b", "Wild Boys of the Road (1933) dvdrip.mp4", year="1999"), media=None),
-                 dict(f("c", "Casablanca dvdrip.mp4", year="1999"), media=None)]
+                 dict(f("c", "Casablanca dvdrip.mp4", year="1999"), media=None),
+                 dict(f("d", "500.days.of.summer_[2009]_English_DVDRIP_350MB.mkv", year="2009"), media=None)]
         out = tc.name_movie(files, 84, "1942")["files"]
         self.assertEqual(out["a"]["lab"], "2000 DVD · Full screen")
         self.assertEqual(out["b"]["lab"], "1999 DVD · Full screen")
         self.assertEqual(out["c"]["lab"], "1999 DVD · Full screen")
+        self.assertEqual(out["d"]["lab"], "2009 DVD · Full screen")
 
     def test_no_sound_is_kept_last_and_hidden(self):
         files = [f("a", "X (1992 VHS).mp4"), f("s", "X (1992 VHS) (Version 1).mp4", sound="silent_audio")]
