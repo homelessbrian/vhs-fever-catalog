@@ -41,6 +41,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Save any crash so it can be shown (and screenshotted) on next launch.
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching {
+                File(filesDir, "crash.txt").writeText(
+                    android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL +
+                        " · Android " + android.os.Build.VERSION.RELEASE + "\n" +
+                        android.util.Log.getStackTraceString(error))
+            }
+            previous?.uncaughtException(thread, error)
+        }
         val m = model ?: AppModel(applicationContext).also { model = it }
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = C.gold, background = C.bg, surface = C.panel,
@@ -73,6 +84,36 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun App(m: AppModel, installApk: (File) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var crash by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(
+            runCatching { File(ctx.filesDir, "crash.txt").takeIf { it.exists() }?.readText() }.getOrNull())
+    }
+    crash?.let { text ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { },
+            title = { androidx.compose.material3.Text("The app crashed last time") },
+            text = {
+                androidx.compose.foundation.layout.Column(
+                    Modifier.fillMaxSize(0.9f).androidx.compose.foundation.verticalScroll(
+                        androidx.compose.foundation.rememberScrollState())) {
+                    androidx.compose.material3.Text(text, fontSize = androidx.compose.ui.unit.sp(11))
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                        as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("crash", text))
+                }) { androidx.compose.material3.Text("Copy") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    runCatching { File(ctx.filesDir, "crash.txt").delete() }; crash = null
+                }) { androidx.compose.material3.Text("Dismiss") }
+            },
+        )
+    }
     BackHandler(enabled = m.stack.size > 1) { m.back() }
     when (val s = m.stack.last()) {
         Screen.Queue -> QueueScreen(m)
