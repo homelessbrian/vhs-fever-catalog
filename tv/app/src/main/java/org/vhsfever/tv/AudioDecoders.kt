@@ -58,9 +58,23 @@ class FeverRenderersFactory(context: Context) : NextRenderersFactory(context) {
         // refuse to play at all. Mix surround down to stereo; stereo and
         // mono tapes pass through untouched.
         val mixer = ChannelMixingAudioProcessor()
-        for (channels in 3..8) {
+        // Media3's ready-made matrices stop at 6 channels; asking for 7 or 8
+        // throws and crashes the player on open. Supply those two by hand:
+        // front pair kept, center and surrounds folded in at -3 dB, LFE dropped.
+        for (channels in 3..6) {
             mixer.putChannelMixingMatrix(ChannelMixingMatrix.createForConstantPower(channels, 2))
         }
+        val c = 0.7071f
+        // 6.1: FL FR FC LFE BC SL SR
+        mixer.putChannelMixingMatrix(ChannelMixingMatrix(7, 2, floatArrayOf(
+            1f, 0f, c, 0f, 0.5f, c, 0f,
+            0f, 1f, c, 0f, 0.5f, 0f, c,
+        )))
+        // 7.1: FL FR FC LFE BL BR SL SR
+        mixer.putChannelMixingMatrix(ChannelMixingMatrix(8, 2, floatArrayOf(
+            1f, 0f, c, 0f, c, 0f, c, 0f,
+            0f, 1f, c, 0f, 0f, c, 0f, c,
+        )))
         return DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(enableFloatOutput)
             .setAudioProcessors(arrayOf(mixer))
