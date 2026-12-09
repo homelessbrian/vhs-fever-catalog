@@ -1,0 +1,6 @@
+# Batch 176: 4 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+barneys-dino-dancin-tunes-2000-2001-vhs-release
+g4tv.com-video16259
+sing-dance-with-barney-1999-2000-vhs-release
+g4tv.com-video16142
