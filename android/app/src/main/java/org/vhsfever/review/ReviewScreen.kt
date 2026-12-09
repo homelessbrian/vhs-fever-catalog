@@ -334,7 +334,14 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
                 .setRenderersFactory(FeverRenderersFactory(ctx).setEnableDecoderFallback(true)
                     .setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
                 .build()
-        }.getOrElse { ExoPlayer.Builder(ctx).build() }
+        }.getOrElse { error ->
+            // Record why the decoder failed so it can be shown on next launch.
+            runCatching {
+                java.io.File(ctx.filesDir, "crash.txt").writeText(
+                    "Software decoder failed to start:\n" + android.util.Log.getStackTraceString(error))
+            }
+            ExoPlayer.Builder(ctx).build()
+        }
     }
     DisposableEffect(player) {
         val l = object : Player.Listener {

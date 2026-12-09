@@ -100,11 +100,23 @@ class PlayerActivity : ComponentActivity() {
         // Hardware decoders first, except Dolby-class audio, which TVs claim
         // to handle and then fail on: that goes to the FFmpeg software
         // decoder (see AudioDecoders.kt).
-        player = ExoPlayer.Builder(this)
-            .setRenderersFactory(FeverRenderersFactory(this).setEnableDecoderFallback(true)
-                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
-            .setMediaSourceFactory(DefaultMediaSourceFactory(http))
-            .build()
+        // If the software decoder fails to start on this box, fall back to
+        // the plain player instead of crashing; record why for diagnosis.
+        player = runCatching {
+            ExoPlayer.Builder(this)
+                .setRenderersFactory(FeverRenderersFactory(this).setEnableDecoderFallback(true)
+                    .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
+                .setMediaSourceFactory(DefaultMediaSourceFactory(http))
+                .build()
+        }.getOrElse { error ->
+            runCatching {
+                java.io.File(filesDir, "decoder-error.txt").writeText(
+                    android.util.Log.getStackTraceString(error))
+            }
+            ExoPlayer.Builder(this)
+                .setMediaSourceFactory(DefaultMediaSourceFactory(http))
+                .build()
+        }
         // English sound first, even when it isn't the file's first track (e.g. a dubbed tape with the original second)
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setPreferredAudioLanguages("en")
