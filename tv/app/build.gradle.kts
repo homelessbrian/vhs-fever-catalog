@@ -8,7 +8,7 @@ fun envOr(name: String, fallback: String) = System.getenv(name)?.takeIf { it.isN
 
 android {
     namespace = "org.vhsfever.tv"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "org.vhsfever.tv"
         minSdk = 23
@@ -68,11 +68,11 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.tv:tv-material:1.0.0")
     implementation("androidx.activity:activity-compose:1.9.3")
-    implementation("androidx.media3:media3-exoplayer:1.7.1")
-    implementation("androidx.media3:media3-ui:1.7.1")
+    implementation("androidx.media3:media3-exoplayer:1.9.3")
+    implementation("androidx.media3:media3-ui:1.9.3")
     // Software decoders (Dolby AC3 and friends) for TVs whose hardware can't
     // decode them. The version pairs with the Media3 version above.
-    implementation("io.github.anilbeesetti:nextlib-media3ext:1.7.1-0.9.0")
+    implementation("io.github.anilbeesetti:nextlib-media3ext:1.9.3-0.12.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.palette:palette-ktx:1.0.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
