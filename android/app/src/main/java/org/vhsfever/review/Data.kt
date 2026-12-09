@@ -34,7 +34,9 @@ data class FileItem(
 ) {
     val isCopy get() = role == "archive_derivative"
     val ext get() = name.substringAfterLast('.', "").lowercase()
-    val phonePlayable get() = ext in setOf("mp4", "m4v", "mkv", "webm", "mov", "3gp", "ogv", "ts")
+    // No ogv: the Archive's OGV copies are Theora video, which neither the
+    // phone nor the software decoder can play; the MP4 copy is used instead.
+    val phonePlayable get() = ext in setOf("mp4", "m4v", "mkv", "webm", "mov", "3gp", "ts")
 }
 
 data class Movie(

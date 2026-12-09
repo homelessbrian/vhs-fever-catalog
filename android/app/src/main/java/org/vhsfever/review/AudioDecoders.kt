@@ -3,6 +3,9 @@ package org.vhsfever.review
 import android.content.Context
 import android.os.Handler
 import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.audio.ChannelMixingAudioProcessor
 import androidx.media3.common.audio.ChannelMixingMatrix
 import androidx.media3.common.util.UnstableApi
@@ -57,7 +60,7 @@ class FeverRenderersFactory(context: Context) : NextRenderersFactory(context) {
         // A decoded 5.1 soundtrack is six channels of PCM, which some TVs
         // refuse to play at all. Mix surround down to stereo; stereo and
         // mono tapes pass through untouched.
-        val mixer = ChannelMixingAudioProcessor()
+        val mixer = DownmixProcessor()
         // The mixer refuses any channel count it has no table for, so mono
         // and stereo need identity tables or every tape fails audio init.
         // Media3's ready-made downmix tables stop at 6 channels (asking for
@@ -84,4 +87,40 @@ class FeverRenderersFactory(context: Context) : NextRenderersFactory(context) {
             .setAudioProcessors(arrayOf(mixer))
             .build()
     }
+}
+
+/**
+ * Surround-to-stereo downmix that never refuses a tape: the channel mixer
+ * only accepts 16-bit PCM with a table for the channel count, and anything
+ * else (24-bit/float PCM, more than 8 channels) would fail audio init for
+ * the whole file. Those pass through untouched instead.
+ */
+@OptIn(UnstableApi::class)
+private class DownmixProcessor : BaseAudioProcessor() {
+    private val mixer = ChannelMixingAudioProcessor()
+    private var mixing = false
+
+    fun putChannelMixingMatrix(matrix: ChannelMixingMatrix) = mixer.putChannelMixingMatrix(matrix)
+
+    override fun onConfigure(input: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+        mixing = input.encoding == C.ENCODING_PCM_16BIT && input.channelCount in 1..8
+        return if (mixing) mixer.configure(input) else AudioProcessor.AudioFormat.NOT_SET
+    }
+
+    override fun queueInput(inputBuffer: java.nio.ByteBuffer) {
+        if (!mixing) {
+            val out = replaceOutputBuffer(inputBuffer.remaining())
+            out.put(inputBuffer)
+            out.flip()
+            return
+        }
+        mixer.queueInput(inputBuffer)
+        val mixed = mixer.output
+        val out = replaceOutputBuffer(mixed.remaining())
+        out.put(mixed)
+        out.flip()
+    }
+
+    override fun onFlush() { mixer.flush() }
+    override fun onReset() { mixer.reset(); mixing = false }
 }

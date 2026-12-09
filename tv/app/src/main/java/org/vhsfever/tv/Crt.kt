@@ -100,7 +100,10 @@ fun TapeVideo(tape: Tape, onShowing: (Boolean) -> Unit, onPosition: (Long) -> Un
     val showing by rememberUpdatedState(onShowing)
     val position by rememberUpdatedState(onPosition)
     val player = remember(tape.fileId) {
+        // Same decoders as the main player, or MPEG-2/Dolby tapes stay static here.
         ExoPlayer.Builder(ctx)
+            .setRenderersFactory(FeverRenderersFactory(ctx).setEnableDecoderFallback(true)
+                .setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultHttpDataSource.Factory()
                 .setUserAgent("VHS-FEVER-TV").setAllowCrossProtocolRedirects(true)))
             .build().apply { volume = 0f; repeatMode = Player.REPEAT_MODE_OFF }
