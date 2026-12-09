@@ -1,0 +1,69 @@
+package org.vhsfever.review
+
+import android.content.Context
+import android.os.Handler
+import androidx.annotation.OptIn
+import androidx.media3.common.audio.ChannelMixingAudioProcessor
+import androidx.media3.common.audio.ChannelMixingMatrix
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.audio.AudioRendererEventListener
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
+
+/**
+ * Soundtracks TVs claim to handle but then fail on: the box advertises a Dolby
+ * decoder, the player hands it the track, and creating the audio output fails
+ * ("audio init fail") — sometimes wedging sound for every app until a restart.
+ * Hiding the TV's own decoders for these formats sends them to the FFmpeg
+ * software decoder instead, which decodes to plain PCM the TV accepts.
+ * Everything else (AAC, MP3, Opus) still uses the TV's hardware.
+ */
+private val SOFTWARE_AUDIO = setOf(
+    "audio/ac3", "audio/eac3", "audio/eac3-joc",
+    "audio/vnd.dts", "audio/vnd.dts.hd", "audio/true-hd",
+)
+
+@OptIn(UnstableApi::class)
+class FeverRenderersFactory(context: Context) : NextRenderersFactory(context) {
+
+    override fun buildAudioRenderers(
+        context: Context,
+        extensionRendererMode: Int,
+        mediaCodecSelector: MediaCodecSelector,
+        enableDecoderFallback: Boolean,
+        audioSink: AudioSink,
+        eventHandler: Handler,
+        eventListener: AudioRendererEventListener,
+        out: ArrayList<Renderer>,
+    ) {
+        val selector = MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
+            if (mimeType in SOFTWARE_AUDIO) emptyList()
+            else mediaCodecSelector.getDecoderInfos(mimeType, requiresSecureDecoder, requiresTunnelingDecoder)
+        }
+        super.buildAudioRenderers(
+            context, extensionRendererMode, selector, enableDecoderFallback,
+            audioSink, eventHandler, eventListener, out,
+        )
+    }
+
+    override fun buildAudioSink(
+        context: Context,
+        enableFloatOutput: Boolean,
+        enableAudioTrackPlaybackParams: Boolean,
+    ): AudioSink {
+        // A decoded 5.1 soundtrack is six channels of PCM, which some TVs
+        // refuse to play at all. Mix surround down to stereo; stereo and
+        // mono tapes pass through untouched.
+        val mixer = ChannelMixingAudioProcessor()
+        for (channels in 3..8) {
+            mixer.putChannelMixingMatrix(ChannelMixingMatrix.createForConstantPower(channels, 2))
+        }
+        return DefaultAudioSink.Builder(context)
+            .setEnableFloatOutput(enableFloatOutput)
+            .setAudioProcessors(arrayOf(mixer))
+            .build()
+    }
+}

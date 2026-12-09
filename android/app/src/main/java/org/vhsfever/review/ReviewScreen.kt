@@ -325,7 +325,12 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
     // extra tap to scrub; Smaller shrinks it back to the strip. The Good/Bad
     // buttons sit in the pinned bottom bar, so they stay on screen either way.
     var expanded by remember(f.id) { mutableStateOf(true) }
-    val player = remember(f.id) { ExoPlayer.Builder(ctx).build() }
+    val player = remember(f.id) {
+        ExoPlayer.Builder(ctx)
+            .setRenderersFactory(FeverRenderersFactory(ctx).setEnableDecoderFallback(true)
+                .setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
+            .build()
+    }
     DisposableEffect(player) {
         val l = object : Player.Listener {
             override fun onPlayerError(e: PlaybackException) { error = "Can’t play this file on the phone (${e.errorCodeName})" }
