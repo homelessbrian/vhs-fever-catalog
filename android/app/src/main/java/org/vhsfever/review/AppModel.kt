@@ -32,7 +32,7 @@ sealed interface Screen {
 }
 
 enum class QueueMode(val label: String) {
-    REVIEW("To review"), SURE("Bot sure"), CLAUDE("Muse check"), DONE("Done"), ALL("All"),
+    REVIEW("To review"), SURE("Bot sure"), CLAUDE("Muse check"), SOBAD("So bad it's good"), DONE("Done"), ALL("All"),
     /** Adult tapes. Only there while the curtain is open; never in the other lists. */
     CURTAIN("Behind the curtain")
 }
@@ -55,6 +55,8 @@ class AppModel(private val ctx: Context) {
     var robot by mutableStateOf<Map<String, RobotGuess>>(emptyMap()); private set
     /** Muse's confident matches per file, for Brian to check (review/claude-check.json). */
     var claudePicks by mutableStateOf<Map<String, ClaudePick>>(emptyMap()); private set
+    /** So-bad-they're-good titles (review/so-bad.json), for their own tab. */
+    var soBad by mutableStateOf(SoBadList()); private set
     var loadStatus by mutableStateOf("Loading movies…"); private set
     /** "Built Nov 25, 7:02 PM · 6,500 Archive pages read". */
     var listInfo by mutableStateOf<String?>(prefs.getString("movies_list_info", null)); private set
@@ -168,6 +170,7 @@ class AppModel(private val ctx: Context) {
     init {
         loadLocalDecisions()
         loadLocalClaude()
+        loadLocalSoBad()
         loadJob = scope.launch { loadCatalog() }
         if (token.isNotBlank()) scope.launch { sync(); checkForUpdate(quiet = true) } else firstSyncDone = true
     }
@@ -480,6 +483,13 @@ class AppModel(private val ctx: Context) {
         return a != null && b != null && a != b
     }
 
+    fun isSoBad(f: FileItem): Boolean {
+        if (soBad.titles.isEmpty() && soBad.imdbIds.isEmpty()) return false
+        val movie = decisionFor(f)?.movie ?: f.botMovie ?: f.guess
+        if (movie?.imdbId != null && movie.imdbId in soBad.imdbIds) return true
+        return soBadKey(f.titleName) in soBad.titles || soBadKey(movie?.title) in soBad.titles
+    }
+
     private fun inMode(f: FileItem, mode: QueueMode): Boolean {
         val d = decisionFor(f)?.status
         val sure = robotFor(f)?.verdict == "good"
@@ -488,6 +498,7 @@ class AppModel(private val ctx: Context) {
             QueueMode.REVIEW -> d == null && !sure && !claude
             QueueMode.SURE -> d == null && sure
             QueueMode.CLAUDE -> d == null && claude
+            QueueMode.SOBAD -> isSoBad(f)
             QueueMode.DONE -> d != null
             QueueMode.ALL -> true
             QueueMode.CURTAIN -> f.adult && curtainOpen
@@ -624,6 +635,11 @@ class AppModel(private val ctx: Context) {
         if (f.exists()) runCatching { claudePicks = parseClaudeCheck(f.readText()) }
     }
 
+    private fun loadLocalSoBad() {
+        val f = File(ctx.filesDir, "so-bad.json")
+        if (f.exists()) runCatching { soBad = parseSoBad(f.readText()) }
+    }
+
     private fun loadLocalDecisions() {
         val p = listOf(localFile, File(ctx.filesDir, "decisions.json.bak"))
             .firstNotNullOfOrNull { f -> runCatching { parse(f.readText()) }.getOrNull() } ?: return
@@ -672,6 +688,20 @@ class AppModel(private val ctx: Context) {
                         runCatching { File(ctx.filesDir, "claude-check.json").writeText(fetched.text) }
                     }
                     prefs.edit().putString("claude_sha", fetched.sha).apply()
+                }
+            }
+        }
+        // The so-bad list rides along the same way.
+        scope.launch {
+            runCatching {
+                val known = prefs.getString("so_bad_sha", null)
+                val fetched = withContext(Dispatchers.IO) { gh.readSoBad(known) }
+                if (fetched != null && !fetched.unchanged && fetched.text != null) {
+                    soBad = withContext(Dispatchers.Default) { parseSoBad(fetched.text) }
+                    withContext(Dispatchers.IO) {
+                        runCatching { File(ctx.filesDir, "so-bad.json").writeText(fetched.text) }
+                    }
+                    prefs.edit().putString("so_bad_sha", fetched.sha).apply()
                 }
             }
         }

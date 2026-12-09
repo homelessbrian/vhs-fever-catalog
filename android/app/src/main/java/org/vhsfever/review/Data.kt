@@ -187,6 +187,24 @@ fun parseClaudeCheck(text: String): Map<String, ClaudePick> {
     return m
 }
 
+/** The so-bad-they're-good list (review/so-bad.json), matched by IMDb id or title. */
+data class SoBadList(val imdbIds: Set<String> = emptySet(), val titles: Set<String> = emptySet())
+
+fun soBadKey(title: String?): String =
+    (title ?: "").lowercase().replace(Regex("[^a-z0-9 ]"), " ").replace(Regex(" +"), " ").trim()
+        .removePrefix("the ")
+
+fun parseSoBad(text: String): SoBadList {
+    val imdb = HashSet<String>(); val titles = HashSet<String>()
+    val arr = JSONObject(text).optJSONArray("titles") ?: return SoBadList()
+    for (i in 0 until arr.length()) {
+        val o = arr.optJSONObject(i) ?: continue
+        o.optString("imdb_id").takeIf { it.isNotBlank() }?.let { imdb.add(it) }
+        soBadKey(o.optString("title")).takeIf { it.isNotBlank() }?.let { titles.add(it) }
+    }
+    return SoBadList(imdb, titles)
+}
+
 /** Reads the file line by line, so a big list never has to sit in memory as one piece of text. */
 fun parseRobotFile(f: java.io.File): Map<String, RobotGuess> = f.bufferedReader().useLines { parseRobotLines(it) }
 

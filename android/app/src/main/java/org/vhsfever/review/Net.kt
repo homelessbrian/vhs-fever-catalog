@@ -190,6 +190,9 @@ class GitHub(private val token: String) {
     /** Muse's confident matches (review/claude-check.json), or null when there is no such file yet. Read-only here. */
     fun readClaudeCheck(knownSha: String?): FetchedFile? = fetch("review/claude-check.json", knownSha)
 
+    /** The so-bad-they're-good list (review/so-bad.json), or null when there is no such file yet. Read-only here. */
+    fun readSoBad(knownSha: String?): FetchedFile? = fetch("review/so-bad.json", knownSha)
+
     /** Uploads the reviews; returns the file's new SHA. */
     fun writeDecisions(content: String, sha: String?): String? {
         ensureBranch()

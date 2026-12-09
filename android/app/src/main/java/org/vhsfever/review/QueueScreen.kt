@@ -103,8 +103,8 @@ fun ListStatusBar(m: AppModel) {
 fun QueueScreen(m: AppModel) {
     // Shelf moves for the tags below; the full box art load waits until the box art screen opens.
     LaunchedEffect(Unit) { m.boxArt.loadShelfMoves() }
-    val list = remember(m.files, m.decisions, m.audio, m.mode, m.search, m.englishOnly, m.foreign, m.robot, m.curtainOpen) { m.queue() }
-    val counts = remember(m.files, m.decisions, m.robot, m.englishOnly, m.foreign, m.curtainOpen) { QueueMode.entries.associateWith { m.count(it) } }
+    val list = remember(m.files, m.decisions, m.audio, m.mode, m.search, m.englishOnly, m.foreign, m.robot, m.curtainOpen, m.soBad) { m.queue() }
+    val counts = remember(m.files, m.decisions, m.robot, m.englishOnly, m.foreign, m.curtainOpen, m.soBad) { QueueMode.entries.associateWith { m.count(it) } }
     val (good, bad, total) = remember(m.files, m.decisions, m.audio, m.englishOnly, m.foreign, m.mode, m.curtainOpen) { m.progress() }
     Column(Modifier.fillMaxSize()) {
         ListStatusBar(m)
@@ -153,6 +153,8 @@ fun QueueScreen(m: AppModel) {
             if (m.mode == QueueMode.SURE) Text("The bot put these on the TV shelves by itself. Look one over any time, or mark it bad to take it off.",
                 color = C.muted, fontSize = 12.sp)
             if (m.mode == QueueMode.CLAUDE) Text("Muse matched these and is confident. Check each one: agree to put it on the shelves, or mark it bad.",
+                color = C.muted, fontSize = 12.sp)
+            if (m.mode == QueueMode.SOBAD) Text("So bad they're good, all in one place — decided or not. New finds land here as the bot brings them in.",
                 color = C.muted, fontSize = 12.sp)
             if (m.englishOnly && m.foreign.isNotEmpty()) Text("${m.foreign.size} files that look non-English are hidden.",
                 color = C.muted, fontSize = 12.sp)
