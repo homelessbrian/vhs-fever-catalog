@@ -57,11 +57,11 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
-    implementation("androidx.media3:media3-exoplayer:1.7.1")
-    implementation("androidx.media3:media3-ui:1.7.1")
+    implementation("androidx.media3:media3-exoplayer:1.9.3")
+    implementation("androidx.media3:media3-ui:1.9.3")
     // FFmpeg software decoding for formats phones can't play natively
     // (MPEG-2 video in DVD-rip MKVs, Dolby/DTS soundtracks), same as the TV app.
-    implementation("io.github.anilbeesetti:nextlib-media3ext:1.7.1-0.9.0")
+    implementation("io.github.anilbeesetti:nextlib-media3ext:1.9.3-0.12.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     // Streaming JSON reader for the movie list (com.google.gson.stream.JsonReader):
