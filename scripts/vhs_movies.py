@@ -74,6 +74,11 @@ def is_long_candidate(rec: dict[str, Any], by_hand: bool = False) -> bool:
     A DVD's .vob chunks are one film split by the disc authoring, not a split
     tape, so a multi-part dvd_release recording counts when the parts add up
     to a full film."""
+    # A hand-listed DVD ISO has no duration in the Archive metadata; the
+    # apps stream the feature from inside the disc image, so keep it.
+    if by_hand and any(str(x.get("original_name") or "").lower().endswith(".iso")
+                       for seg in rec.get("segments") or [] for x in seg.get("sources") or []):
+        return True
     return ((rec.get("duration_seconds") or 0) >= MIN_SECONDS
             and ((rec.get("part_count") or 1) == 1 or rec.get("catalog_category") == "dvd_release")
             and (by_hand or rec.get("catalog_category") not in DROP_CATEGORIES))

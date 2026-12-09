@@ -38,7 +38,7 @@ import tv_tapes
 SCHEMA_VERSION = 2
 
 VIDEO_EXTS = {".mp4", ".m4v", ".mpg", ".mpeg", ".avi", ".mkv", ".mov", ".wmv",
-              ".flv", ".webm", ".ogv", ".ts", ".vob", ".divx", ".3gp", ".mpeg4"}
+              ".flv", ".webm", ".ogv", ".ts", ".vob", ".divx", ".3gp", ".mpeg4", ".iso"}
 VIDEO_FORMATS = {"mpeg4", "h.264", "h.264 ia", "512kb mpeg4", "cinepack", "mpeg2", "mpeg1",
                  "ogg video", "matroska", "quicktime", "windows media", "flash video",
                  "divx", "avi", "webm"}
@@ -528,7 +528,7 @@ def _disc_image_only(files: list[dict[str, Any]]) -> tuple[bool, bool, bool]:
     if not (has_iso or has_dvd_zip):
         return has_iso, has_dvd_zip, False
     for f in files:
-        if not _is_video(f):
+        if not _is_video(f) or str(f.get("name") or "").lower().endswith(".iso"):
             continue
         dur = _num(f.get("length"))
         if dur is None or dur >= MIN_FILM_SECONDS:
