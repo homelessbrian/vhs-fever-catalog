@@ -8,7 +8,7 @@ fun envOr(name: String, fallback: String) = System.getenv(name)?.takeIf { it.isN
 
 android {
     namespace = "org.vhsfever.review"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "org.vhsfever.review"
         minSdk = 26
