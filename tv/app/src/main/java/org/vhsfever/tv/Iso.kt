@@ -9,6 +9,8 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.extractor.ts.PsExtractor
 import java.io.IOException
 
 // DVD ISO playback without downloading the disc: the Archive serves the ISO
@@ -26,7 +28,10 @@ fun isoMediaSource(url: String): MediaSource {
         .setConnectTimeoutMs(20000)
         .setReadTimeoutMs(30000)
     val item = MediaItem.Builder().setUri(url).setMimeType("video/mpeg").build()
-    return ProgressiveMediaSource.Factory(IsoDataSource.Factory(http))
+    // The feature inside a DVD is an MPEG program stream; say so directly
+    // instead of letting the player sniff every format it knows.
+    val extractors = ExtractorsFactory { arrayOf(PsExtractor()) }
+    return ProgressiveMediaSource.Factory(IsoDataSource.Factory(http), extractors)
         .createMediaSource(item)
 }
 
