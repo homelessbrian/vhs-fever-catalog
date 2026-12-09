@@ -134,6 +134,9 @@ def main() -> None:
     pick = pool[: a.size]
     if not pick:
         print("Nothing left to pick.")
+        if a.github_output:
+            with open(a.github_output, "a", encoding="utf-8") as fh:
+                fh.write("batch=\nwaiting=0\n")
         return
     n = 1 + max([int(m.group(1)) for f in bdir.glob("batch-*.txt") if (m := re.match(r"batch-(\d+)", f.stem))] or [0])
     out = bdir / f"batch-{n:03d}.txt"
