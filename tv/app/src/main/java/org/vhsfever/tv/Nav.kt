@@ -76,7 +76,12 @@ fun RowWithFocusPivot(pivotFraction: Float = 0.3f, content: @Composable () -> Un
         object : BringIntoViewSpec {
             override val scrollAnimationSpec = spring<Float>(stiffness = Spring.StiffnessMediumLow)
             override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
-                offset - containerSize * pivotFraction
+                // The pivot is for moving along the row. Vertically the box is tall against a
+                // short viewport; pivoting there too made the whole page jump up on Left/Right,
+                // revealing the shelf lip above. Vertically, only scroll if not fully visible.
+                if (size > containerSize * 0.25f) {
+                    if (offset >= 0f && offset + size <= containerSize) 0f else offset
+                } else offset - containerSize * pivotFraction
         }
     }
     CompositionLocalProvider(LocalBringIntoViewSpec provides spec, content = content)
