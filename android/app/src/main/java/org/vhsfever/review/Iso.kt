@@ -29,7 +29,7 @@ fun isoMediaSource(url: String): MediaSource {
     val item = MediaItem.Builder().setUri(url).setMimeType("video/mpeg").build()
     // The feature inside a DVD is an MPEG program stream; say so directly
     // instead of letting the player sniff every format it knows.
-    val extractors = ExtractorsFactory { arrayOf(androidx.media3.extractor.ts.PsExtractor()) }
+    val extractors = ExtractorsFactory { arrayOf(DvdExtractor(url)) }
     return ProgressiveMediaSource.Factory(IsoDataSource.Factory(http), extractors)
         .createMediaSource(item)
 }

@@ -66,7 +66,7 @@ class FeverRenderersFactory(context: Context) : NextRenderersFactory(context) {
         // phone, with no such decoder, plays the same disc smoothly via
         // FFmpeg). Hide the platform MPEG-2 decoder like Dolby audio.
         val selector = MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
-            if (mimeType == "video/mpeg2") emptyList()
+            if (mimeType == "video/mpeg2" && false) emptyList()
             else mediaCodecSelector.getDecoderInfos(mimeType, requiresSecureDecoder, requiresTunnelingDecoder)
         }
         super.buildVideoRenderers(
