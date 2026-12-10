@@ -509,9 +509,9 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
                 if (code == 0xB8) videoKeyFrame = true // GOP header
                 if (code == 0xB5 && i + 8 < payload.size &&
                     (payload[i + 4].toInt() shr 4 and 0x0F) == 8) {
-                    // Picture coding extension: repeat_first_field is bit 1
+                    // Picture coding extension: repeat_first_field is bit 5
                     // of byte 7 (after the start code).
-                    repeatFirstField = payload[i + 7].toInt() and 0x02 != 0
+                    repeatFirstField = payload[i + 7].toInt() and 0x20 != 0
                 }
                 i += 4
             } else i++
