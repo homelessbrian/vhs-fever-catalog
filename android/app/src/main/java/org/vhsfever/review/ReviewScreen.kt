@@ -99,7 +99,7 @@ fun ReviewScreen(m: AppModel, fileId: String) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (picking) BadReasons(m, f, onPick = { saveBad(listOf(it), "") }, onOther = { otherReason = "" },
                     onCancel = { picking = false })
-                else MovieCard(m, f) { m.open(Screen.MovieEdit(f.id)) }
+                else { MediaSwitch(m, f); MovieCard(m, f) { m.open(Screen.MovieEdit(f.id)) } }
             }
         }
         // ---- bottom bar
@@ -176,7 +176,10 @@ private fun FileLine(m: AppModel, f: FileItem) {
         val warn = listOfNotNull(
             m.foreignReason(f)?.let { "Non-English? $it" },
             // the bot's tape name says year, shape and sound; the uploader's "Version 2" says nothing
-            f.tapeName ?: listOfNotNull(f.versionLabel?.let { "“Version $it”" }, f.releaseYear?.let { "$it tape" }).joinToString(" · ").ifEmpty { null },
+            f.tapeName?.let { tn ->
+                val chosen = m.decisionFor(f)?.release?.media
+                if (chosen == null) tn else tn.replace(Regex("\\b(VHS|DVD|Blu-ray)\\b"), chosen)
+            } ?: listOfNotNull(f.versionLabel?.let { "“Version $it”" }, f.releaseYear?.let { "$it tape" }).joinToString(" · ").ifEmpty { null },
             mins(f.durationSec),
             when (d?.status) { "good" -> "Marked good"; "bad" -> "Marked bad: " + (d.reasons + listOfNotNull(d.otherReason.ifBlank { null })).joinToString(", "); else -> null },
         )
@@ -228,6 +231,32 @@ private fun VerdictLine(m: AppModel, f: FileItem) {
             Text(main, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             sub?.let { Text(it, color = C.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
+    }
+}
+
+
+/** VHS or DVD, switchable before marking good (Brian, 2026-12-10). Saved on the
+ *  file's decision; the bot names the tape from it on the next publish. */
+@Composable
+private fun MediaSwitch(m: AppModel, f: FileItem) {
+    val chosen = m.decisionFor(f)?.release?.media
+        ?: if (f.tapeName?.contains("DVD") == true) "DVD" else "VHS"
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Format", color = C.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        listOf("VHS", "DVD").forEach { media ->
+            val sel = chosen == media
+            Text(media, color = if (sel) Color(0xFF1A1206) else C.text, fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                    .background(if (sel) C.gold else C.panel)
+                    .border(1.dp, if (sel) C.gold else C.panel2, RoundedCornerShape(10.dp))
+                    .clickable {
+                        if (!sel) m.update(f.id) { it.copy(release = m.releaseFor(f).copy(media = media)) }
+                    }
+                    .padding(horizontal = 16.dp, vertical = 6.dp))
+        }
+        if (m.decisionFor(f)?.release?.media != null)
+            Text("your pick", color = C.muted, fontSize = 11.sp)
     }
 }
 

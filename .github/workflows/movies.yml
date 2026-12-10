@@ -224,7 +224,8 @@ jobs:
           mkdir -p prev/bot && touch prev/bot/picture-checks.jsonl
           python scripts/tape_copies.py measure --feed site/reviewer-feed.json --audio model/audio-checks.jsonl \
             --previous prev/bot/picture-checks.jsonl --output model/picture-checks.jsonl --workers 24 --budget-minutes 45
-          python scripts/tape_copies.py name --site site --audio model/audio-checks.jsonl --pictures model/picture-checks.jsonl
+          curl -sfL https://raw.githubusercontent.com/homelessbrian/vhs-fever-catalog/review-data/review/decisions.json -o decisions.json || echo '{}' > decisions.json
+          python scripts/tape_copies.py name --site site --audio model/audio-checks.jsonl --pictures model/picture-checks.jsonl --decisions decisions.json
           # What the bot remembers for next time, so nothing is searched or checked twice.
           mkdir -p site/bot
           cp model/titles.jsonl site/bot/titles.jsonl

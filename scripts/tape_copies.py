@@ -399,7 +399,8 @@ def name_movie(files: list[dict[str, Any]], runtime: int | None, film_year: str 
     return {"files": out, "note": note}
 
 
-def name_feed(feed: dict[str, Any], audio: dict[str, dict], pictures: dict[str, dict]) -> dict[str, int]:
+def name_feed(feed: dict[str, Any], audio: dict[str, dict], pictures: dict[str, dict],
+              media_picks: dict[str, str] | None = None) -> dict[str, int]:
     """Writes lab / tg / pk into every file of the movie list, and a length note on titles."""
     movies: dict[str, dict[str, Any]] = {}
     for t, e, r, _seg, x in feed_files(feed):
@@ -417,7 +418,7 @@ def name_feed(feed: dict[str, Any], audio: dict[str, dict], pictures: dict[str, 
             ty = ys[-1] if ys else None
         m["files"].append({
             "id": x["id"], "n": x["n"], "item": x["item"], "role": x.get("role"), "dur": x.get("dur"), "tg": x.get("tg"),
-            "media": (e or {}).get("media"), "tape_year": str(ty) if ty else None,
+            "media": (media_picks or {}).get(x["id"]) or (e or {}).get("media"), "tape_year": str(ty) if ty else None,
             # the recording's own notes; an edition's notes are everything any of its copies said
             "notes": list(r.get("notes") or []),
             "w": a.get("width"), "h": a.get("height"), "sound": a.get("verdict"), "ch": a.get("audio_channels"),
@@ -462,6 +463,7 @@ def main() -> None:
     n.add_argument("--site", required=True, help="folder with reviewer-feed.json and tv-feed.json")
     n.add_argument("--audio", required=True)
     n.add_argument("--pictures", required=True)
+    n.add_argument("--decisions", help="review decisions.json; Brian's VHS/DVD picks name the tape")
     a = ap.parse_args()
     if a.step == "measure":
         s = measure(Path(a.feed), Path(a.audio), Path(a.previous) if a.previous else None, Path(a.output),
@@ -472,7 +474,15 @@ def main() -> None:
         feed = json.loads((site / "reviewer-feed.json").read_text(encoding="utf-8"))
         audio = {x["file_id"]: x for x in read_jsonl(Path(a.audio))}
         pictures = {x["file_id"]: x for x in read_jsonl(Path(a.pictures))}
-        s = name_feed(feed, audio, pictures)
+        picks = {}
+        if a.decisions and Path(a.decisions).exists():
+            try:
+                dec = json.loads(Path(a.decisions).read_text(encoding="utf-8"))
+                picks = {fid: d["release"]["media"] for fid, d in (dec.get("files") or {}).items()
+                         if (d.get("release") or {}).get("media") in ("VHS", "DVD")}
+            except (ValueError, OSError):
+                picks = {}
+        s = name_feed(feed, audio, pictures, picks)
         (site / "reviewer-feed.json").write_text(json.dumps(feed, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         tv = vhs_movies.tv_feed(feed)
         for _t, _e, _r, _seg, x in feed_files(tv):
