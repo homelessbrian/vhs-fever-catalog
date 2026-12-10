@@ -526,7 +526,7 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
                         (payload[i + 6].toInt() and 0xFF)
                     val rateCode = payload[i + 7].toInt() and 0x0F
                     frameDurationUs = when (rateCode) {
-                        1 -> 41708L; 2 -> 41667L; 3 -> 40000L; 4 -> 33367L
+                        1 -> 41708L; 2 -> 41667L; 3 -> 40000L; 4 -> 41708L
                         5 -> 33333L; 6 -> 20000L; 7 -> 16683L; 8 -> 16667L
                         else -> frameDurationUs
                     }
