@@ -24,6 +24,7 @@ his final review and marks bad anything he doesn't want on the shelves.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -444,6 +445,55 @@ def hand_entry_for(title: dict[str, Any], entries: list[dict[str, Any]]) -> dict
     return None
 
 
+def ensure_hand_added(feed: dict[str, Any], entries: list[dict[str, Any]],
+                      cache: dict[str, Any], hand_tmdb: dict[str, int]) -> int:
+    """Every hand-added file ends up in the feed, whatever the pipeline did.
+
+    The rebuild has repeatedly dropped hand-added titles (disc images, pages
+    it failed to read), and each publish wiped them from both apps. So after
+    the feed is built, any listed file that is not in it is added back as its
+    own title, grouped by movie, waiting in review like any hand-added file.
+    Returns how many files were restored.
+    """
+    present = set()
+    for t in feed["titles"]:
+        for rec in t.get("un", []) + [r for e in t.get("eds", []) for r in e.get("recs", [])]:
+            for seg in rec.get("segs", []):
+                for x in seg.get("src", []):
+                    present.add((x.get("item"), hand_added.stem(x.get("n"))))
+    missing: dict[str, list[dict[str, Any]]] = {}
+    for e in entries:
+        if (e["page"], hand_added.stem(e["file"])) not in present:
+            missing.setdefault(e.get("imdb_id") or e["title"], []).append(e)
+    restored = 0
+    for group in missing.values():
+        first = group[0]
+        exact = cache.get(str(hand_tmdb.get(first.get("imdb_id"))))
+        srcs = []
+        for e in group:
+            restored += 1
+            iso = e["file"].lower().endswith(".iso")
+            srcs.append({
+                "id": "vhsf-program-" + hashlib.sha256(f"{e['page']}/{e['file']}".encode()).hexdigest()[:16],
+                "n": e["file"], "item": e["page"], "ok": True, "tg": "thand",
+                "lab": "DVD" if iso else "VHS", "role": "original",
+                "fmt": "ISO" if iso else "MPEG4", "dur": 7200,
+                "url": f"https://archive.org/download/{e['page']}/{urllib.parse.quote(e['file'])}",
+            })
+        title = {
+            "id": "vhsf-title-hand-test-" + hashlib.sha256(first["title"].encode()).hexdigest()[:12],
+            "t": (exact or {}).get("title") or first["title"], "raw": first["title"],
+            "genres": (exact or {}).get("genres") or [], "adult": False, "hand": True,
+            "un": [{"segs": [{"src": srcs}]}], "eds": [],
+            "cat": "manual_review", "tmdb": {"ceiling": None, "c": []},
+        }
+        if exact:
+            title["movie"] = dict(exact)
+            title["guess"] = dict(exact)
+        feed["titles"].append(title)
+    return restored
+
+
 def finish(model_dir: Path, sort_path: Path, audio_path: Path, out: Path, cache_path: Path | None,
            pages_read: int | None, imdb_cache_path: Path | None = None,
            overrides_path: Path | None = DEFAULT_OVERRIDES,
@@ -629,6 +679,9 @@ def finish(model_dir: Path, sort_path: Path, audio_path: Path, out: Path, cache_
                                  "runtime": exact.get("runtime")})
             elif not t.get("movie"):
                 t["t"] = mine["title"]
+    restored = ensure_hand_added(feed, hand_entries, cache, hand_tmdb)
+    if restored:
+        print(f"hand-added files restored to the feed: {restored}")
     feed["titles"].sort(key=lambda t: t["t"].casefold())
     feed["summary"] = {
         "pages_read": pages_read, "vhs_movies": len(feed["titles"]), "bot_sure": sure_titles,

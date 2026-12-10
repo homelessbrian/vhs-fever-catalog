@@ -71,3 +71,17 @@ class HandAdded(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EnsureHandAddedTest(unittest.TestCase):
+    def test_missing_hand_files_are_restored_grouped_by_movie(self):
+        import vhs_movies
+        feed = {"titles": [{"t": "X", "un": [{"segs": [{"src": [{"item": "p1", "n": "A.mp4"}]}]}], "eds": []}]}
+        entries = [
+            {"page": "p1", "file": "A.mp4", "title": "X", "imdb_id": "tt1"},
+            {"page": "p2", "file": "B.ISO", "title": "Y", "imdb_id": "tt2"},
+            {"page": "p2", "file": "C.ISO", "title": "Y", "imdb_id": "tt2"},
+        ]
+        self.assertEqual(vhs_movies.ensure_hand_added(feed, entries, {}, {}), 2)
+        self.assertEqual([t["t"] for t in feed["titles"]], ["X", "Y"])
+        self.assertEqual(len(feed["titles"][1]["un"][0]["segs"][0]["src"]), 2)
