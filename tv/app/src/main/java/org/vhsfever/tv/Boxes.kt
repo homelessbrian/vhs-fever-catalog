@@ -215,35 +215,49 @@ fun BoxSpine(t: Title, w: Dp, h: Dp, titleSize: Int = 22, modifier: Modifier = M
 }
 
 /**
- * The movie's title running down a spine: its TMDB title logo in the logo's own colours,
- * or, with no logo, the name in bold type that shrinks to fit (never cut off with "…").
- * [bg] is the spine colour behind the title: a logo that would vanish into it (white on a pale spine,
- * black on a black one) is printed in [ink] instead.
+ * The movie's title running down a spine: its TMDB title logo in the logo's own colours, or the name in
+ * type ([text], or bold type that shrinks to fit, never cut off with "…").
+ *
+ * A logo that's nearly square (a badge or a splat) comes out tiny turned sideways on a narrow spine, so
+ * those get the name in type instead, like a real spine. [bg] is the spine colour behind the title: a
+ * one-colour logo that would vanish into it (white on a pale spine, black on a black one) is printed in
+ * [ink]; a logo of several colours keeps them and gets a thin outline that stands out from the spine,
+ * instead of being flattened into a solid shape.
  */
 @Composable
 internal fun SpineTitle(t: Title, across: Float, titleSize: Int, maxLines: Int, bg: Color = Color(0xFF111111),
-                        ink: Color = Ink.CoverCream) {
+                        ink: Color = Ink.CoverCream, text: (@Composable () -> Unit)? = null) {
     val logo = t.art?.titleLogo
-    if (logo != null) {
-        val ctx = androidx.compose.ui.platform.LocalContext.current
-        val lums by androidx.compose.runtime.produceState<LogoInfo?>(LogoInk.cached(logo), logo) {
-            if (value == null) value = runCatching { LogoInk.load(ctx, logo) }.getOrNull()
-        }
-        val tint = lums?.let { LogoInk.tintFor(it, bg, ink) }
-        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            AsyncImage(model = logo, contentDescription = t.name, contentScale = ContentScale.Fit,
-                colorFilter = tint?.let { ColorFilter.tint(it) },
-                modifier = Modifier.requiredSize(maxHeight, maxWidth * across).graphicsLayer { rotationZ = 90f })
-        }
-    } else {
-        FitText(coverText(t).uppercase(), modifier = Modifier.sideways(), maxLines = maxLines, minScale = 0.4f,
+    val look = logo?.let { rememberLogoLook(it) }
+    val info = (look as? LogoLook.Known)?.info
+    if (logo == null || (info != null && info.aspect < SQUARISH)) {
+        if (text != null) text() else FitText(coverText(t).uppercase(), modifier = Modifier.sideways(), maxLines = maxLines, minScale = 0.4f,
             textAlign = TextAlign.Center, align = Alignment.Center,
             style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = titleSize.fs,
                 lineHeight = (titleSize * 1.08f).fs, letterSpacing = (titleSize * 0.04f).fs,
                 color = if (contrast(ink, bg) < 2.2f) inkFor(bg) else ink,
                 shadow = Shadow(Color(0xCC000000), Offset(0f, 2f), 3f)))
+        return
+    }
+    // still being looked at: leave the spot empty for a blink rather than show the wrong thing
+    if (look is LogoLook.Pending) return
+    val blends = info != null && LogoInk.blendsInto(info, bg)
+    val tint = if (blends && info!!.oneColour) (if (contrast(ink, bg) >= 3f) ink else inkFor(bg)) else null
+    val outline = if (blends && !info!!.oneColour) inkFor(bg) else null
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val m = Modifier.requiredSize(maxHeight, maxWidth * across).graphicsLayer { rotationZ = 90f }
+        if (outline != null) for ((dx, dy) in OUTLINE) AsyncImage(model = logo, contentDescription = null, contentScale = ContentScale.Fit,
+            colorFilter = ColorFilter.tint(outline), modifier = Modifier.offset((dx * 1.6f).px, (dy * 1.6f).px).then(m))
+        AsyncImage(model = logo, contentDescription = t.name, contentScale = ContentScale.Fit,
+            colorFilter = tint?.let { ColorFilter.tint(it) }, modifier = m)
     }
 }
+
+/** Logos narrower than this (width over height) count as square-ish: too small turned down a spine. */
+private const val SQUARISH = 2.2f
+
+/** The eight directions the outline copies sit in. */
+private val OUTLINE = listOf(1f to 0f, -1f to 0f, 0f to 1f, 0f to -1f, 0.7f to 0.7f, -0.7f to 0.7f, 0.7f to -0.7f, -0.7f to -0.7f)
 
 /**
  * A real barcode of [text] (Code 128), drawn to fill its box: bars run across a vertical one.
