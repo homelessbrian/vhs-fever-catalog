@@ -33,6 +33,16 @@ SHOWS = re.compile(
     r"little bill|dragon tales|miffy|babar|caillou|boohbah|yo gabba gabba|jay jay|bubble guppies|"
     r"super why|between the lions|puzzle place|winnie the pooh|pooh'?s|tigger|kids for character)(?!\w)", I)
 
+# Titles Brian moved from Animation to Kids himself (2026-12-09).
+BRIAN_MOVED = re.compile(
+    r"barbie (?:as rapunzel|in the nutcracker)|the land before time (?:vi|vii)\b|"
+    r"rugrats (?:go wild|in paris|tales from the crib)|the rugrats movie|"
+    r"rudolph (?:the red-nosed reindeer(?:: the movie| & the island)|and frosty)|"
+    r"the legend of frosty the snowman|mickey'?s (?:once upon a christmas|house of villains)|"
+    r"charlotte'?s web 2|casper'?s haunted christmas|dot and the (?:koala|whale)|"
+    r"gumby: the movie|a troll in central park|the brave little toaster goes to mars|"
+    r"lion of oz|the christmas story keepers|countdown to christmas|life with mickey", I)
+
 # Learning, singing and story tapes for the very young.
 LEARNING = re.compile(
     r"\b(?:abc'?s|alphabet|123'?s|numbers? (?:and|&) (?:letters|colou?rs|shapes)|colou?rs? (?:and|&) shapes|"
@@ -61,6 +71,8 @@ def reason(names: list[str], overview: str | None = None, genres: list[str] | No
     """Why a tape belongs on the Kids shelf, or None when it doesn't."""
     g = set(genres or [])
     text = " | ".join(str(n) for n in names if n)
+    if BRIAN_MOVED.search(text):
+        return "moved to Kids by Brian"
     m = SHOWS.search(text)
     if m:
         return f"kids' show ({m.group(0).lower()})"
