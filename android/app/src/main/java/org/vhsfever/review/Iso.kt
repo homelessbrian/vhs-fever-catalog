@@ -242,6 +242,20 @@ private class IsoDataSource(private val upstreamFactory: DataSource.Factory) : D
         val feature = sets.values.maxByOrNull { parts -> parts.sumOf { it.third.length } }!!
         val segments = feature.sortedBy { it.second }
             .map { it.third.sector * 2048 to it.third.length }
+        // Duration for the seek bar, from small head/tail reads only:
+        // big probes stall disc startup on slow connections.
+        try {
+            val head = fetchRange(uri, segments.first().first, 128 * 1024)
+            val last = segments.last()
+            val tailLength = minOf(256L * 1024, last.second)
+            val tail = fetchRange(uri, last.first + last.second - tailLength, tailLength)
+            val first = scanPtsUs(head, wantMax = false)
+            val end = scanPtsUs(tail, wantMax = true)
+            if (first != null && end != null && end > first) {
+                discDurationsUs[uri.toString()] = end - first
+            }
+        } catch (e: Exception) {
+        }
         return segments
     }
 }
@@ -304,7 +318,7 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
     // Own read buffer: the start-code scan reads a byte at a time, and
     // unbuffered that is a network read per byte — the player declares
     // itself stuck. Refill in large chunks instead.
-    private val readBuffer = ByteArray(256 * 1024)
+    private val readBuffer = ByteArray(1024 * 1024)
     private var readPos = 0
     private var readLimit = 0
     private var inputEnded = false
@@ -317,7 +331,7 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
             val n = input.read(readBuffer, readLimit, readBuffer.size - readLimit)
             if (n == C.RESULT_END_OF_INPUT) { inputEnded = true; break }
             readLimit += n
-            if (readLimit >= 64 * 1024) break
+            if (readLimit >= 512 * 1024) break
         }
         return readLimit > 0
     }
