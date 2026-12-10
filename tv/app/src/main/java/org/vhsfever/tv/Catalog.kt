@@ -168,7 +168,16 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
             !t.adult && !t.kids && y != null && y in 1970..1999 && t.poster != null
         }
         val ranked = era.filter { it.votes > 0 }.sortedByDescending { it.votes }
-        (if (ranked.size >= 12) ranked else era.sortedByDescending { it.tapes.size }).take(48)
+        // Until TMDB votes land in the feed, a hand-picked classics list stands in
+        // (copies-on-hand ranking just makes a Disney wall with a stray Scooby-Doo).
+        val picked = if (ranked.size >= 12) ranked else
+            era.filter { seriesKey(it.name) in WALL_CLASSICS }
+                .sortedBy { WALL_CLASSICS.indexOf(seriesKey(it.name)) }
+        // Collections sit together, in year order, at their best member's spot.
+        val best = picked.withIndex().groupBy { seriesKey(it.value.name) }
+            .mapValues { (_, v) -> v.minOf { it.index } }
+        picked.sortedWith(compareBy({ best[seriesKey(it.name)] ?: Int.MAX_VALUE },
+            { it.year?.take(4)?.toIntOrNull() ?: Int.MAX_VALUE })).take(48)
     }
 
     /** Cult favourites, going by TMDB's tags. Like the holiday racks, it's a display: the tape keeps its genre shelf. */
@@ -199,6 +208,23 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
         const val OTHER = "Other"
         const val CONTINUE_WATCHING = "Continue Watching"
         const val THE_WALL = "The Wall"
+
+        /** Series keys of the classics that stand in on The Wall until votes arrive. */
+        val WALL_CLASSICS = listOf(
+            "back to the future", "ghostbusters", "princess bride", "who framed roger rabbit",
+            "total recall", "star wars", "spaceballs", "home alone", "jurassic park", "toy story",
+            "thing", "nightmare on elm street", "friday the 13th", "re-animator",
+            "close encounters of the third kind", "robocop", "short circuit", "labyrinth",
+            "halloween", "evil dead", "they live", "trading places", "wayne's world",
+            "big trouble in little china", "karate kid", "revenge of the nerds",
+            "american werewolf in london", "videodrome", "return of the living dead",
+            "caddyshack", "bill & ted's excellent adventure", "ace ventura", "mask", "legend",
+            "young frankenstein", "blazing saddles", "fly", "big", "overboard", "sandlot",
+            "hook", "rocketeer", "dick tracy", "batteries not included", "last starfighter",
+            "monster squad", "night of the creeps", "maximum overdrive", "cujo", "carrie",
+            "near dark", "house", "lion king", "aladdin", "beauty and the beast",
+            "little mermaid", "jungle book", "robin hood", "mulan", "tarzan",
+        )
         const val MANAGERS_PICKS = "Manager's Picks"
         const val CULT_CLASSICS = "Cult Classics"
 
