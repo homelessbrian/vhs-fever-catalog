@@ -200,8 +200,9 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
 
         /**
          * Builds the shelf from the movie list and the saved review decisions. A file is on the
-         * shelf when Brian marked it good, or when the bot is sure about it ("ok") and Brian
-         * hasn't marked it bad. Several lists can be given (tests use this); a file in more
+         * shelf only when Brian marked it good (or asked for it by hand, tg "thand"): Bot sure
+         * titles wait in the review app for his approval, they do not shelve themselves.
+         * Several lists can be given (tests use this); a file in more
          * than one is only added once.
          */
         fun build(feeds: List<() -> String>, decisionsText: String): Catalog {
@@ -249,9 +250,9 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
                                 val id = src.optString("id")
                                 // The Archive's own copy is only a backup of the original, not a tape of its own.
                                 val hasOriginal = srcs.any { it.optString("role") != "archive_derivative" }
-                                val botSure = src.optBoolean("ok") && botMovie != null &&
+                                val byHand = src.str("tg") == "thand" && botMovie != null &&
                                     !(src.optString("role") == "archive_derivative" && hasOriginal)
-                                val d = good[id] ?: (if (botSure && id !in bad) JSONObject() else null) ?: continue
+                                val d = good[id] ?: (if (byHand && id !in bad) JSONObject() else null) ?: continue
                                 if (!seen.add(id)) continue
                                 val movie = d.optJSONObject("movie")
                                 val release = d.optJSONObject("release")
