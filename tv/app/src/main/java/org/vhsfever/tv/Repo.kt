@@ -15,7 +15,10 @@ import java.net.URL
 class Repo(private val ctx: Context) {
     private val repo = BuildConfig.REPO
     // The TV's own smaller copy of the movie list first; the full one only until the bot has made the small one.
+    // Contents API first: raw.githubusercontent can lag minutes behind a
+    // publish, which made refresh look broken right after a fix landed.
     private val feedUrls = listOf(
+        "https://api.github.com/repos/$repo/contents/tv-feed.json?ref=movies-data",
         "https://raw.githubusercontent.com/$repo/movies-data/tv-feed.json",
         "https://raw.githubusercontent.com/$repo/movies-data/reviewer-feed.json",
     )
@@ -80,7 +83,9 @@ class Repo(private val ctx: Context) {
 
     /** Saves a download to [dest], replacing it only once the whole file has arrived. False when it hadn't changed. */
     private fun download(url: String, dest: File, timeoutMs: Int = 120000): Boolean {
-        val c = open(url, "feed".takeIf { dest.exists() }, emptyMap(), timeoutMs) ?: return false
+        val c = open(url, "feed".takeIf { dest.exists() },
+            if (url.contains("api.github.com")) mapOf("Accept" to "application/vnd.github.raw") else emptyMap(),
+            timeoutMs) ?: return false
         val tmp = File(dest.parentFile, dest.name + ".part")
         c.inputStream.use { input -> tmp.outputStream().use { input.copyTo(it) } }
         if (!tmp.renameTo(dest)) { tmp.copyTo(dest, overwrite = true); tmp.delete() }
