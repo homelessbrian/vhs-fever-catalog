@@ -143,21 +143,22 @@ class WhatIsKept(unittest.TestCase):
         self.assertEqual([], vm.bot_sure(row(), title()))
         self.assertTrue(vm.bot_sure(row(), title(conf="likely")))
         self.assertTrue(vm.bot_sure(row(), title(conf=None)))
-        self.assertTrue(vm.bot_sure(row(format_confidence="low"), title()))
-        self.assertTrue(vm.bot_sure(row(verdict="review", verdict_why=["sound is maxed out"]), title()))
+        # A confident match alone is enough for Bot sure (Brian, 2026-12-09):
+        # unclear format and benign playback notes don't hold it back.
+        self.assertEqual([], vm.bot_sure(row(format_confidence="low"), title()))
+        self.assertEqual([], vm.bot_sure(row(verdict="review", verdict_why=["sound is maxed out"]), title()))
+        self.assertTrue(vm.bot_sure(row(verdict="review", verdict_why=["sound was silent in the spots checked"]), title()))
 
     def test_sure_dvd_is_bot_sure(self):
         # A sure DVD match waits in Bot sure like a VHS one; only an unclear
         # disc ("not clear it's a DVD") still waits for review.
         self.assertEqual([], vm.bot_sure(row(format="DVD"), title()))
-        worries = vm.bot_sure(row(format="DVD", format_confidence="low"), title())
-        self.assertIn("not clear it's a DVD", worries)
-        self.assertNotIn("not clear it's a VHS tape", worries)
+        self.assertEqual([], vm.bot_sure(row(format="DVD", format_confidence="low"), title()))
 
     def test_review_verdict_row_is_not_shelved(self):
         # A file the auto-sort left at verdict "review" never lands in
         # sure_files and never gets the feed's "ok": bot_sure worries about it.
-        held = row(verdict="review", verdict_why=["sound is maxed out"])
+        held = row(verdict="review", verdict_why=["sound was silent in the spots checked"])
         self.assertTrue(vm.bot_sure(held, title()))
 
     def test_grandfathered_sure_row_is_still_shelved(self):

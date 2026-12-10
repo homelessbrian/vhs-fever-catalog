@@ -343,10 +343,23 @@ def bot_sure(row: dict[str, Any], title: dict[str, Any] | None, is_adult: bool =
         worries.append("file name looks like a " + str(row["kind"]).replace("_", " ") + ", but TMDB says it's a film")
     if taped_off_tv(row.get("name") or ""):
         worries.append("file name looks taped off TV, but TMDB says it's a film")
-    if row["format_confidence"] != "high":
+    # A confident TMDB match is enough for Bot sure (Brian, 2026-12-09): format
+    # confidence and benign playback notes (odd codecs the MP4 copy covers, hot
+    # sound, not yet checked) don't hold it back. Real problems still do.
+    sure_match = conf == "sure" and cand.get("media_type") == "movie"
+    if row["format_confidence"] != "high" and not sure_match:
         worries.append("not clear it's a DVD" if row.get("format") == "DVD" else "not clear it's a VHS tape")
     if row["verdict"] != "good":
-        worries.append("; ".join(row.get("verdict_why") or []) or "sound or picture not checked")
+        why = row.get("verdict_why") or []
+        if sure_match:
+            benign = ("may not play on TV", "sound is maxed out", "not checked yet",
+                      "can't stream this file type", "plays through the Archive's MP4 copy",
+                      "not looked up on TMDB")
+            why = [w for w in why if not any(b in w for b in benign)]
+        if why:
+            worries.append("; ".join(why))
+        elif not sure_match:
+            worries.append("sound or picture not checked")
     return worries
 
 
