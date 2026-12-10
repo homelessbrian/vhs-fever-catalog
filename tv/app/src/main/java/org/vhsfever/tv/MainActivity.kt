@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
         val posterRepo = PosterRepo(applicationContext)
         val prefs = applicationContext.getSharedPreferences("store", Context.MODE_PRIVATE)
         Shelf.load(applicationContext)
+        Prefs.load(applicationContext)
         val dm = resources.displayMetrics
         Ui.fit(dm.widthPixels / dm.density, dm.heightPixels / dm.density)
         setContent { StoreTheme { App(repo, artRepo, boxRepo, posterRepo, posterColors, prefs) } }

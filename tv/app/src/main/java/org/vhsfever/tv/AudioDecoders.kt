@@ -30,7 +30,7 @@ private val SOFTWARE_AUDIO = setOf(
 )
 
 @OptIn(UnstableApi::class)
-class FeverRenderersFactory(context: Context) : NextRenderersFactory(context) {
+class FeverRenderersFactory(context: Context, private val downmix: Boolean = true) : NextRenderersFactory(context) {
 
     override fun buildAudioRenderers(
         context: Context,
@@ -107,7 +107,7 @@ class FeverRenderersFactory(context: Context) : NextRenderersFactory(context) {
         )))
         return DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(enableFloatOutput)
-            .setAudioProcessors(arrayOf(mixer))
+            .setAudioProcessors(if (downmix) arrayOf(mixer) else emptyArray())
             .build()
     }
 }

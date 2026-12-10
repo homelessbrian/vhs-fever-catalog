@@ -101,13 +101,15 @@ class PlayerActivity : ComponentActivity() {
         // to handle and then fail on: that goes to the FFmpeg software
         // decoder (see AudioDecoders.kt).
         player = ExoPlayer.Builder(this)
-            .setRenderersFactory(FeverRenderersFactory(this).setEnableDecoderFallback(true)
+            .setRenderersFactory(FeverRenderersFactory(this, downmix = !Prefs.bool(this, "surround", false)).setEnableDecoderFallback(true)
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
             .setMediaSourceFactory(DefaultMediaSourceFactory(http))
             .build()
         // English sound first, even when it isn't the file's first track (e.g. a dubbed tape with the original second)
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setPreferredAudioLanguages("en")
+            .setPreferredTextLanguages("en")
+            .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, !Prefs.bool(this, "subtitles", false))
             .build()
 
         // The picture is sized by us (aspect × zoom) and may be bigger than the screen; the frame crops it.
@@ -357,7 +359,7 @@ class PlayerActivity : ComponentActivity() {
         vcr.started = false
         if (isIsoUrl(urls[i])) player.setMediaSource(isoMediaSource(urls[i]))
         else player.setMediaItem(MediaItem.fromUri(urls[i]))
-        val pos = if (resume) prefs.getLong(fileId, 0L) else fromMs
+        val pos = if (resume && Prefs.bool(this, "resume", true)) prefs.getLong(fileId, 0L) else fromMs
         if (pos > 0) player.seekTo(pos)
         player.prepare()
         player.playWhenReady = true

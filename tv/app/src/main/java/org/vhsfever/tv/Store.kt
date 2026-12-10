@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.mutableIntStateOf
@@ -106,7 +107,6 @@ sealed interface Section {
     data object NewArrivals : Section
     data object Watchlist : Section
     data object Search : Section
-    data object Fireplace : Section
     data object Curtain : Section
     data object Settings : Section
 }
@@ -132,8 +132,6 @@ private val NAV = listOf(
     NavItem("New Arrivals", Section.NewArrivals, icon { moveTo(12f, 3f); verticalLineTo(7f); moveTo(12f, 17f); verticalLineTo(21f); moveTo(3f, 12f); horizontalLineTo(7f); moveTo(17f, 12f); horizontalLineTo(21f); moveTo(6f, 6f); lineTo(8.5f, 8.5f); moveTo(15.5f, 15.5f); lineTo(18f, 18f); moveTo(18f, 6f); lineTo(15.5f, 8.5f); moveTo(8.5f, 15.5f); lineTo(6f, 18f) }),
     NavItem("My Watchlist", Section.Watchlist, icon { moveTo(6f, 3f); horizontalLineTo(18f); verticalLineTo(21f); lineTo(12f, 17f); lineTo(6f, 21f); close() }),
     NavItem("Search", Section.Search, icon { moveTo(18f, 11f); arcTo(7f, 7f, 0f, true, true, 4f, 11f); arcTo(7f, 7f, 0f, true, true, 18f, 11f); moveTo(16.5f, 16.5f); lineTo(21f, 21f) }),
-    // A fireplace: a flame over a log.
-    NavItem("Digital Fireplace", Section.Fireplace, icon { moveTo(12f, 3f); curveTo(16f, 7f, 17f, 10f, 17f, 13f); arcTo(5f, 5f, 0f, false, true, 7f, 13f); curveTo(7f, 10.5f, 8.5f, 9f, 10f, 8f); curveTo(10f, 10f, 11f, 11f, 12f, 11.5f); curveTo(12.5f, 9f, 12.5f, 6f, 12f, 3f); moveTo(4f, 21f); horizontalLineTo(20f) }),
     // The back room: two curtain drapes hanging from a rod.
     NavItem("Red Curtain", Section.Curtain, icon { moveTo(3f, 4f); horizontalLineTo(21f); moveTo(5f, 4f); curveTo(5f, 11f, 7f, 16f, 11f, 20f); horizontalLineTo(5f); close(); moveTo(19f, 4f); curveTo(19f, 11f, 17f, 16f, 13f, 20f); horizontalLineTo(19f); close() }),
     NavItem("Settings", Section.Settings, icon { moveTo(15f, 12f); arcTo(3f, 3f, 0f, true, true, 9f, 12f); arcTo(3f, 3f, 0f, true, true, 15f, 12f); moveTo(12f, 2f); verticalLineTo(5f); moveTo(12f, 19f); verticalLineTo(22f); moveTo(2f, 12f); horizontalLineTo(5f); moveTo(19f, 12f); horizontalLineTo(22f); moveTo(5f, 5f); lineTo(7f, 7f); moveTo(17f, 17f); lineTo(19f, 19f); moveTo(19f, 5f); lineTo(17f, 7f); moveTo(7f, 17f); lineTo(5f, 19f) }),
@@ -198,12 +196,11 @@ fun StoreScreen(
             Section.Browse -> BrowseContent(catalog, restoreKey, onOpen)
             Section.Genres -> GenresContent(catalog, restoreGenre, onSection)
             is Section.Genre -> ShelfPage(section.name, catalog.shelfTitles(section.name), restoreKey, onOpen)
-            Section.NewArrivals -> ShelfPage("New Arrivals", catalog.newArrivals, restoreKey, onOpen, catalog::sectionOf)
+            Section.NewArrivals -> GridContent("New Arrivals", "Newest in the store", catalog.newArrivals, restoreKey, onOpen)
             Section.Watchlist -> GridContent("My Watchlist", "Saved for later",
                 catalog.titles.filter { it.key in watchlist }, restoreKey, onOpen,
                 empty = "Nothing saved yet. Press Watchlist on a movie page to keep it here.")
             Section.Search -> SearchContent(catalog, restoreKey, onOpen)
-            Section.Fireplace -> FireplaceContent(catalog, onOpen)
             Section.Curtain -> if (Curtain.open) {
                 Column(Modifier.fillMaxSize()) {
                     GridContent("Behind the Red Curtain", "Adults only, 18+", catalog.curtain, restoreKey, onOpen,
@@ -302,8 +299,8 @@ internal fun countText(n: Int) = "$n ${if (n == 1) "movie" else "movies"}"
 private const val HERO_H = 352f
 private const val PHOTO_SCALE = HERO_H / 1024f * 1.3f
 private const val HERO_W = 2448 * PHOTO_SCALE
-// the photo's right edge lines up with the screen's, so the whole TV shows
-private const val HERO_X = 1280 - HERO_W
+// pushed right past the screen edge, so the TV sits further right and the writing gets plain navy to sit on
+private const val HERO_X = 1280 - HERO_W + 120
 private const val PHOTO_X = 0f
 private const val PHOTO_Y = -10f
 private const val TV_X = PHOTO_X + 1559 * PHOTO_SCALE
@@ -414,8 +411,8 @@ private fun HeroPhoto(playing: Title?, posters: List<Title> = emptyList()) {
         // the navy washed the TV and counter blue and hazed the OPEN sign.
         // solid navy under the writing (no busy shelves behind the words), then a long fade into the store
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-            0f to Ink.NavyTop, 0.36f to Ink.NavyTop, 0.43f to Color(0xD90C1340), 0.5f to Color(0x8C0C1340),
-            0.56f to Color(0x400C1340), 0.62f to Color(0x000C1340))))
+            0f to Ink.NavyTop, 0.34f to Ink.NavyTop, 0.42f to Color(0xD90C1340), 0.5f to Color(0x8C0C1340),
+            0.58f to Color(0x400C1340), 0.66f to Color(0x000C1340))))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
             0.35f to Color(0x00080B22), 0.55f to Color(0x26080B22), 0.72f to Color(0x59080B22),
             0.86f to Color(0x99080B22), 0.95f to Color(0xCC080B22), 1f to Ink.Navy)))
@@ -507,7 +504,7 @@ private fun around(list: List<Title>, t: Title, n: Int = 3): List<Title> {
 @Composable
 private fun HeroInfo(t: Title?, label: String?, section: String? = null) {
     val wide = LocalStartPad.current < RAIL_SLIM
-    Column(Modifier.offset((LocalStartPad.current + 24).px, 50.px).width(if (wide) 560.px else 450.px).height(296.px)) {
+    Column(Modifier.offset((LocalStartPad.current + 24).px, 50.px).width(if (wide) 620.px else 500.px).height(296.px)) {
         if (label != null) Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 19.fs, color = Ink.Muted))
         if (t == null) return@Column
@@ -536,16 +533,16 @@ private fun HomeContent(catalog: Catalog, restoreKey: String?, onOpen: (Title) -
     val displays = remember(catalog) { catalog.displays() }
     val posters = remember(catalog) { wallPosters(catalog.titles) }
     val progressByKey = remember(continueWatching) { continueWatching.associate { it.first.key to it.second } }
-    val rows = remember(catalog, displays, continueWatching) {
+    val rows = remember(catalog, displays, continueWatching, Prefs.kidsSection, Prefs.holidayShelves) {
         buildList {
             // tapes part-watched sit right at the front of the store
             if (continueWatching.isNotEmpty()) add(Catalog.CONTINUE_WATCHING to continueWatching.map { it.first })
             // holiday displays go at the front of the store while they're up
             // holiday racks, Manager's Picks and Cult Classics go at the front of the store
-            for (d in displays) add(d)
+            for (d in displays) if (Prefs.holidayShelves || Holidays.ALL.none { it.name == d.first }) add(d)
             add("New Arrivals" to catalog.newArrivals.take(16))
             // Every genre gets its own shelf, biggest first.
-            for ((g, list) in catalog.genreShelves) add(g to list)
+            for ((g, list) in catalog.genreShelves) if (Prefs.kidsSection || g != "Kids") add(g to list)
         }.filter { it.second.isNotEmpty() }
     }
     val restoreRow = rows.indexOfFirst { r -> r.second.any { it.key == restoreKey } }
@@ -578,8 +575,7 @@ private fun HomeContent(catalog: Catalog, restoreKey: String?, onOpen: (Title) -
             rows.forEachIndexed { ri, (name, list) ->
                 item(key = "row-$name") {
                     Column(Modifier.padding(bottom = 4.px)) {
-                        // room under the shelf's name for the highlighted box to lift and grow without covering it
-                        Box(Modifier.padding(start = (LocalStartPad.current + 24).px, bottom = 16.px)) { RowHeader(name, list.size.takeIf { name != Catalog.CONTINUE_WATCHING }) }
+                        Box(Modifier.padding(start = (LocalStartPad.current + 24).px)) { RowHeader(name, list.size.takeIf { name != Catalog.CONTINUE_WATCHING }) }
                         // a real shelf: the wall behind the boxes, the boxes standing on the plank, the plank's front edge.
                         // Shelves stop at the menu's edge instead of sliding under it.
                         Box(Modifier.padding(start = LocalStartPad.current.px).fillMaxWidth().shelfWall()) {
@@ -690,10 +686,10 @@ private fun FocusedInfo(t: Title?) {
 @Composable
 private fun BoxGrid(titles: List<Title>, restoreKey: String?, onOpen: (Title) -> Unit, first: FocusRequester?, top: Int,
                     onFocused: (Title) -> Unit = {}, cell: Int = 150, boxW: Int = 112, boxH: Int = 198, cellH: Int = 262,
-                    jump: Pair<Int, String>? = null, startPad: Int = 20, endPad: Int = 40) {
+                    jump: Pair<Int, String>? = null) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // same count the grid works out: what's left after the menu and the padding, in [cell]-wide cells
-        val cols = (((maxWidth - LocalStartPad.current.px - (startPad + endPad).px) / cell.px).toInt()).coerceAtLeast(1)
+        val cols = (((maxWidth - LocalStartPad.current.px - 60.px) / cell.px).toInt()).coerceAtLeast(1)
         val fill = if (titles.isEmpty()) 0 else (cols - titles.size % cols) % cols
         // keep the shelf you're on lined up at the top, instead of a half-cut shelf above it
         val backTo = titles.indexOfFirst { it.key == restoreKey }
@@ -710,7 +706,7 @@ private fun BoxGrid(titles: List<Title>, restoreKey: String?, onOpen: (Title) ->
         }
         // The grid starts where the menu ends (not under it). Left from its first column goes to the menu (Nav.kt).
         LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize().padding(start = LocalStartPad.current.px).focusRestorer(), state = state,
-            contentPadding = PaddingValues(start = startPad.px, end = endPad.px, top = top.px, bottom = 40.px),
+            contentPadding = PaddingValues(start = 20.px, end = 40.px, top = top.px, bottom = 40.px),
             verticalArrangement = Arrangement.spacedBy(6.px)) {
             itemsIndexed(titles, key = { _, it -> it.key }) { i, t ->
                 GridShelf(cellH) {
@@ -816,15 +812,13 @@ private fun BrowseContent(catalog: Catalog, restoreKey: String?, onOpen: (Title)
 }
 
 /**
- * A genre's page (and New Arrivals): laid out like Home, with the store photo at the top, the highlighted
- * movie's trailer on its TV and its details beside it, then the shelf's name and its boxes on shelves
- * underneath — the same size boxes, spacing and full-width shelves as Home, so as many fit on a shelf.
+ * A genre's page: laid out like Home, with the store photo at the top, the highlighted movie's trailer on its
+ * TV and its details beside it, and the genre's boxes on shelves underneath.
  */
 @Composable
-private fun ShelfPage(name: String, titles: List<Title>, restoreKey: String?, onOpen: (Title) -> Unit,
-                      sectionOf: (Title) -> String = { name }) {
+private fun ShelfPage(genre: String, titles: List<Title>, restoreKey: String?, onOpen: (Title) -> Unit) {
     val first = remember { FocusRequester() }
-    LaunchedEffect(name) {
+    LaunchedEffect(genre) {
         if (restoreKey == null || titles.none { it.key == restoreKey })
             repeat(10) { if (runCatching { first.requestFocus() }.isSuccess) return@LaunchedEffect; delay(100) }
     }
@@ -832,17 +826,11 @@ private fun ShelfPage(name: String, titles: List<Title>, restoreKey: String?, on
     val posters = remember(titles) { wallPosters(titles) }
     Box(Modifier.fillMaxSize()) {
         HeroPhotoOf(hero, posters)
-        HeroInfoOf(hero, sectionOf) { name }
-        Column(Modifier.fillMaxSize().padding(top = 356.px)) {
-            // the shelf's name sits between the store photo and the boxes, as on Home, so the shelves
-            // start below the TV instead of over its bottom
-            Box(Modifier.padding(start = (LocalStartPad.current + 24).px)) { RowHeader(name, titles.size) }
-            if (titles.isEmpty()) Text("No tapes here yet.", modifier = Modifier.padding(start = (LocalStartPad.current + 24).px, top = 20.px),
+        HeroInfoOf(hero, { genre }) { "$genre shelf  ·  ${countText(titles.size)}" }
+        Box(Modifier.fillMaxSize().padding(top = 352.px)) {
+            if (titles.isEmpty()) Text("No tapes here yet.", modifier = Modifier.padding(start = (LocalStartPad.current + 20).px, top = 20.px),
                 style = TextStyle(fontFamily = Type.Barlow, fontSize = 22.fs, color = Ink.Body))
-            // Home's boxes (86 wide, 18 apart); each shelf is tall enough for the highlighted box to lift and grow
-            // without covering the shelf's name or the shelf above
-            BoxGrid(titles, restoreKey, onOpen, first, 0, onFocused = { hero.highlighted = it },
-                cell = 104, boxW = 86, boxH = 152, cellH = 200, startPad = 11, endPad = 0)
+            BoxGrid(titles, restoreKey, onOpen, first, 4, onFocused = { hero.highlighted = it })
         }
     }
 }
@@ -913,48 +901,84 @@ private fun SearchContent(catalog: Catalog, restoreKey: String?, onOpen: (Title)
 private fun SettingsContent(catalog: Catalog, status: String, onRefresh: () -> Unit, update: Updater.State, onCheckUpdate: () -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
-    val tapes = catalog.titles.sumOf { it.tapes.size }
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    var cleared by remember { mutableStateOf("") }
+    fun onOff(v: Boolean) = if (v) "On" else "Off"
     Column(Modifier.fillMaxSize()) {
-        SectionHeader("Settings", "Video Fever TV")
-        Column(Modifier.padding(start = (LocalStartPad.current + 20).px).width(700.px)) {
-            for ((k, v) in listOf(
-                "In the store" to "${catalog.titles.size} titles · $tapes tapes",
-                "Where the tapes come from" to "Files marked good in the review app",
-                "Box art" to "Real box scans (videotapes.io, Internet Archive) · btttr.cc posters for the rest, TMDB as backup",
-                "App version" to "Build ${Updater.currentBuild}",
-                "Updates" to when (update) {
-                    Updater.State.Idle -> "Checked automatically when the app opens"
-                    Updater.State.Checking -> "Checking…"
-                    Updater.State.UpToDate -> "Up to date"
-                    is Updater.State.Downloading -> "Downloading build ${update.build}… ${update.percent}%"
-                    is Updater.State.Ready -> "Build ${update.build} ready to install"
-                    is Updater.State.Failed -> update.message
-                },
-            )) {
-                Row(Modifier.fillMaxWidth().drawBehind {
-                    drawLine(Color(0x26F3F1EA), Offset(0f, size.height), Offset(size.width, size.height), 1f)
-                }.padding(vertical = 12.px), horizontalArrangement = Arrangement.spacedBy(16.px), verticalAlignment = Alignment.CenterVertically) {
-                    Text(k, style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 18.fs, color = Ink.Muted))
-                    Text(v, modifier = Modifier.weight(1f), style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium,
-                        fontSize = 21.fs, color = Color.White, textAlign = TextAlign.End))
+        SectionHeader("Settings", "Make the store yours")
+        Row(Modifier.padding(start = (LocalStartPad.current + 20).px, end = 40.px),
+            horizontalArrangement = Arrangement.spacedBy(56.px)) {
+            Column(Modifier.width(520.px)) {
+                SettingsGroup("The store")
+                SettingRow("Shelf style", Shelf.look.label + "  \u203a", first) { Shelf.next(ctx) }
+                SettingRow("Covers on the shelf", (if (Prefs.postersFirst) "Posters" else "Box art") + "  \u203a") {
+                    Prefs.set(ctx, "posters_first", !Prefs.postersFirst)
+                }
+                SettingRow("Kids section", onOff(Prefs.kidsSection)) { Prefs.set(ctx, "kids_section", !Prefs.kidsSection) }
+                SettingRow("Holiday shelves", onOff(Prefs.holidayShelves)) { Prefs.set(ctx, "holiday_shelves", !Prefs.holidayShelves) }
+                Spacer(Modifier.height(26.px))
+                SettingsGroup("Playback")
+                SettingRow("Pick up where you left off", onOff(Prefs.resume)) { Prefs.set(ctx, "resume", !Prefs.resume) }
+                SettingRow("Subtitles", onOff(Prefs.subtitles) + "  \u203a") { Prefs.set(ctx, "subtitles", !Prefs.subtitles) }
+                SettingRow("Sound", (if (Prefs.surround) "Surround" else "Stereo") + "  \u203a") {
+                    Prefs.set(ctx, "surround", !Prefs.surround)
                 }
             }
-            Spacer(Modifier.height(26.px))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.px)) {
-                GoldButton("Check for new tapes", Modifier.focusRequester(first), onRefresh)
-                OutlineButton("Check for app update", onClick = onCheckUpdate)
+            Column(Modifier.width(520.px)) {
+                SettingsGroup("Your library")
+                SettingRow("Check for new tapes", "") { onRefresh() }
+                SettingRow("Clear Continue Watching", "") {
+                    ctx.getSharedPreferences("positions", android.content.Context.MODE_PRIVATE).edit().clear().apply()
+                    cleared = "Continue Watching cleared"
+                }
+                SettingRow("Clear resume points", "") {
+                    ctx.getSharedPreferences("positions", android.content.Context.MODE_PRIVATE).edit().clear().apply()
+                    cleared = "Resume points cleared"
+                }
+                Spacer(Modifier.height(26.px))
+                SettingsGroup("App")
+                SettingRow("Check for app update", when (update) {
+                    Updater.State.Idle -> ""
+                    Updater.State.Checking -> "Checking\u2026"
+                    Updater.State.UpToDate -> "Up to date"
+                    is Updater.State.Downloading -> "Downloading ${update.percent}%"
+                    is Updater.State.Ready -> "Build ${update.build} ready"
+                    is Updater.State.Failed -> update.message
+                }) { onCheckUpdate() }
+                SettingRow("Version", "Build ${Updater.currentBuild}") {}
+                SettingRow("In the store", "${catalog.titles.size} titles") {}
             }
-            // cycles Wood → Black metal → Rental store blue
-            OutlineButton("Shelf style: ${Shelf.look.label}", Modifier.padding(top = 12.px), onClick = { Shelf.next(ctx) })
-            if (status.isNotBlank()) Text(status, modifier = Modifier.padding(top = 12.px),
-                style = TextStyle(fontFamily = Type.Barlow, fontSize = 17.fs, color = Ink.Gold))
-            Spacer(Modifier.height(28.px))
-            Text("Legal", style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 18.fs, color = Ink.Muted))
-            Text("Video Fever does not upload, host, or distribute any movies. Every title here is streamed from the Internet Archive (archive.org). All films remain the property of their respective rights holders. If a title is removed from the Archive, it disappears from here too.",
-                modifier = Modifier.padding(top = 8.px),
-                style = TextStyle(fontFamily = Type.Barlow, fontSize = 16.fs, lineHeight = 22.fs, color = Ink.Body))
         }
+        val note = listOf(status, cleared).firstOrNull { it.isNotBlank() } ?: ""
+        if (note.isNotBlank()) Text(note, modifier = Modifier.padding(start = (LocalStartPad.current + 20).px, top = 18.px),
+            style = TextStyle(fontFamily = Type.Barlow, fontSize = 17.fs, color = Ink.Gold))
+        Spacer(Modifier.weight(1f))
+        Text("Video Fever streams every title from the Internet Archive (archive.org) and does not upload, host, or distribute any movies. Films remain their rights holders' property; a title removed from the Archive disappears from here too.",
+            modifier = Modifier.padding(start = (LocalStartPad.current + 20).px, end = 40.px, bottom = 28.px),
+            style = TextStyle(fontFamily = Type.Barlow, fontSize = 15.fs, lineHeight = 20.fs, color = Ink.Muted))
+    }
+}
+
+@Composable
+private fun SettingsGroup(title: String) {
+    Text(title.uppercase(), modifier = Modifier.padding(bottom = 10.px),
+        style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Bold, fontSize = 16.fs, color = Ink.Gold))
+}
+
+@Composable
+private fun SettingRow(label: String, value: String, first: FocusRequester? = null, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth()
+        .then(if (first != null) Modifier.focusRequester(first) else Modifier)
+        .onFocusChanged { focused = it.isFocused }
+        .background(if (focused) Ink.Gold else Color.Transparent, RoundedCornerShape(10.px))
+        .clickable { onClick() }
+        .padding(horizontal = 14.px, vertical = 11.px),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 21.fs,
+            color = if (focused) Ink.Dark else Color.White))
+        if (value.isNotBlank()) Text(value, style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Bold,
+            fontSize = 21.fs, color = if (focused) Ink.Dark else Color.White))
     }
 }
 
