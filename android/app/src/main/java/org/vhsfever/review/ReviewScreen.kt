@@ -314,9 +314,17 @@ private fun Cell(label: String, selected: Boolean, guess: Boolean, onClick: () -
 fun VideoPlayer(m: AppModel, f: FileItem) {
     val ctx = LocalContext.current
     // Play the uploaded file when the phone can; otherwise use the Archive's MP4 copy of it.
-    val playable = remember(f.id) {
-        if (f.phonePlayable) f else f.copyIds.mapNotNull { m.byId[it] }.firstOrNull { it.phonePlayable } ?: f
+    // Versions to try in order: the file itself, then its copies. A file
+    // whose container the player rejects (e.g. a QuickTime .mov with a
+    // zero-size audio box) falls through to the Archive's MP4 copy instead
+    // of just failing; the "MP4 copy" label says which one is playing.
+    val candidates = remember(f.id) {
+        val copies = f.copyIds.mapNotNull { m.byId[it] }.filter { it.phonePlayable }
+        (listOf(f) + copies).filter { it.phonePlayable }.distinctBy { it.id }
+            .ifEmpty { listOf(f) }
     }
+    var candidateIndex by remember(f.id) { mutableStateOf(0) }
+    val playable = candidates[candidateIndex.coerceAtMost(candidates.lastIndex)]
     val sound = m.soundFor(f)
     var error by remember(f.id) { mutableStateOf<String?>(null) }
     var liveAudio by remember(f.id) { mutableStateOf<Boolean?>(null) }
@@ -334,7 +342,9 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
     }
     DisposableEffect(player) {
         val l = object : Player.Listener {
-            override fun onPlayerError(e: PlaybackException) { val cause = generateSequence(e.cause) { it.cause }.lastOrNull()
+            override fun onPlayerError(e: PlaybackException) {
+                if (candidateIndex < candidates.lastIndex) { candidateIndex++; return }
+                val cause = generateSequence(e.cause) { it.cause }.lastOrNull()
                 error = "Can’t play this file on the phone (${e.errorCodeName}" +
                     (cause?.let { ": ${it.javaClass.simpleName} ${it.message ?: ""}\n" +
                     it.stackTrace.take(6).joinToString("\n") { f -> "at ${f.className}.${f.methodName}:${f.lineNumber}" } } ?: "") + ")" }
@@ -343,7 +353,7 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
         player.addListener(l)
         onDispose { player.removeListener(l); player.release() }
     }
-    LaunchedEffect(f.id) {
+    LaunchedEffect(f.id, candidateIndex) {
         if (isIsoUrl(playable.url)) player.setMediaSource(isoMediaSource(playable.url))
         else player.setMediaItem(MediaItem.fromUri(playable.url))
         player.prepare(); player.play()
