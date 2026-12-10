@@ -9,7 +9,7 @@ class BotSureTest {
     private fun res(name: String) = javaClass.classLoader!!.getResource(name)!!.readText()
     private val noDecisions = """{"files":{}}"""
     // Snoopy, Come Home: the sample's one Bot sure title (original + Archive copy).
-    private val snoopy = listOf("vhsf-program-082d2cf929a94a0a", "vhsf-program-999fe451b7f30a5d")
+    private val snoopy = listOf("vhsf-program-082d2cf929a94a0a")
     private fun decisions(status: String) =
         """{"files":{""" + snoopy.joinToString(",") { "\"$it\":{\"status\":\"$status\"}" } + "}}"
 
