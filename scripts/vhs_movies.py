@@ -184,6 +184,43 @@ def tmdb_details(ids: list[int], cache: dict[str, Any], token: str | None, delay
     return calls
 
 
+def tmdb_search_hand(entries: list[dict[str, Any]], cache: dict[str, Any],
+                     token: str | None) -> dict[str, int]:
+    """TMDB id by exact title for hand-added entries with no IMDb id (Brian,
+    2026-12-10: hand-adds must auto-match). Exact normalized title only; the
+    most-voted exact hit wins. Cached in the TMDB cache under hand:<title>."""
+    def norm(x: str) -> str:
+        return re.sub(r"[^a-z0-9]", "", (x or "").lower())
+    out: dict[str, int] = {}
+    for e in entries:
+        if e.get("imdb_id") or not e.get("title"):
+            continue
+        title = e["title"]
+        key = "hand:" + norm(title)
+        if cache.get(key):
+            out[title] = cache[key]
+            continue
+        if not token:
+            continue
+        url = f"{TMDB}/search/movie?" + urllib.parse.urlencode(
+            {"query": title, "include_adult": "true", "language": "en-US"})
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}",
+                                                   "Accept": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                hits = json.load(r).get("results") or []
+        except Exception:  # noqa: BLE001 - leave it for the next run
+            continue
+        exact = [h for h in hits if norm(h.get("title") or "") == norm(title)
+                 or norm(h.get("original_title") or "") == norm(title)]
+        if exact:
+            best = max(exact, key=lambda h: h.get("vote_count") or 0)
+            out[title] = best["id"]
+            cache[key] = best["id"]
+        time.sleep(0.05)
+    return out
+
+
 def tmdb_find(imdb_ids: list[str], cache: dict[str, Any], token: str | None, delay: float = 0.05) -> dict[str, int]:
     """TMDB's movie id for each IMDb id (from the cache when it is there, else looked up). Misses are left out."""
     found = {v["imdb_id"]: int(k) for k, v in cache.items() if v.get("imdb_id") and str(k).isdigit()}
@@ -460,7 +497,8 @@ def hand_entry_for(title: dict[str, Any], entries: list[dict[str, Any]]) -> dict
 
 
 def ensure_hand_added(feed: dict[str, Any], entries: list[dict[str, Any]],
-                      cache: dict[str, Any], hand_tmdb: dict[str, int]) -> int:
+                      cache: dict[str, Any], hand_tmdb: dict[str, int],
+                      hand_by_title: dict[str, int] | None = None) -> int:
     """Every hand-added file ends up in the feed, whatever the pipeline did.
 
     The rebuild has repeatedly dropped hand-added titles (disc images, pages
@@ -482,7 +520,7 @@ def ensure_hand_added(feed: dict[str, Any], entries: list[dict[str, Any]],
     restored = 0
     for group in missing.values():
         first = group[0]
-        exact = cache.get(str(hand_tmdb.get(first.get("imdb_id"))))
+        exact = cache.get(str(hand_tmdb.get(first.get("imdb_id")) or (hand_by_title or {}).get(first.get("title"))))
         srcs = []
         for e in group:
             restored += 1
@@ -563,7 +601,8 @@ def finish(model_dir: Path, sort_path: Path, audio_path: Path, out: Path, cache_
     token = os.environ.get("TMDB_API_READ_ACCESS_TOKEN")
     hand_tmdb = tmdb_find(sorted({e["imdb_id"] for e in hand_entries if e.get("imdb_id")}), cache, token) \
         if hand_entries else {}
-    want = sorted(set(want) | set(hand_tmdb.values()))
+    hand_by_title = tmdb_search_hand(hand_entries, cache, token) if hand_entries else {}
+    want = sorted(set(want) | set(hand_tmdb.values()) | set(hand_by_title.values()))
     calls = tmdb_details(want, cache, token)
 
     # IMDb's genres for the same movies (see imdb_genres.py); TMDB's are the fallback.
@@ -682,10 +721,12 @@ def finish(model_dir: Path, sort_path: Path, audio_path: Path, out: Path, cache_
         mine = hand_entry_for(t, hand_entries)
         if mine:
             t["hand"] = True
-            exact = cache.get(str(hand_tmdb.get(mine.get("imdb_id"))))
+            exact = cache.get(str(hand_tmdb.get(mine.get("imdb_id")) or hand_by_title.get(mine.get("title"))))
             if exact and not t.get("movie"):
                 t["t"] = exact["title"] or mine["title"]
+                t["movie"] = dict(exact, genres=genres_of(exact))
                 t["guess"] = dict(exact, genres=genres_of(exact))
+                t["genres"] = genres_of(exact)
                 cands = t.setdefault("tmdb", {}).setdefault("c", [])
                 cands[:] = [c for c in cands if c.get("tmdb_id") != exact["tmdb_id"]]
                 cands.insert(0, {"tmdb_id": exact["tmdb_id"], "source": "IMDb id from the list added by hand",
@@ -694,7 +735,7 @@ def finish(model_dir: Path, sort_path: Path, audio_path: Path, out: Path, cache_
                                  "runtime": exact.get("runtime")})
             elif not t.get("movie"):
                 t["t"] = mine["title"]
-    restored = ensure_hand_added(feed, hand_entries, cache, hand_tmdb)
+    restored = ensure_hand_added(feed, hand_entries, cache, hand_tmdb, hand_by_title)
     if restored:
         print(f"hand-added files restored to the feed: {restored}")
     feed["titles"].sort(key=lambda t: t["t"].casefold())
