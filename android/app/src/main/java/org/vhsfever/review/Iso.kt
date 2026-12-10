@@ -478,6 +478,8 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
     private var frameDurationUs = 41708L // 23.976 fps until sequence header says otherwise
     private var repeatFirstField = false
     private var gopBaseUs = C.TIME_UNSET
+    private var lastAnchorPtsUs = C.TIME_UNSET
+    private var picturesSinceAnchor = 0
     private var prevTemporalRef = -1
 
     private fun videoPayload(payload: ByteArray, pts: Long) {
@@ -506,6 +508,19 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
                         ((payload[i + 4].toInt() and 0xFF) shl 2) or
                             ((payload[i + 5].toInt() shr 6) and 0x03) else -1
                     if (pts != C.TIME_UNSET && !pesPtsUsed && tr >= 0) {
+                        // Film discs say 29.97 in the header but store
+                        // 23.976 pictures; derive the real frame duration
+                        // from anchor spacing over pictures counted.
+                        if (lastAnchorPtsUs != C.TIME_UNSET && picturesSinceAnchor >= 8) {
+                            val per = (pts - lastAnchorPtsUs) / picturesSinceAnchor
+                            val known = longArrayOf(41708, 41667, 40000, 33367, 33333, 20000, 16683)
+                            val best = known.minByOrNull { kotlin.math.abs(it - per) }
+                            if (best != null && kotlin.math.abs(best - per) < 1500) {
+                                frameDurationUs = best
+                            }
+                        }
+                        lastAnchorPtsUs = pts
+                        picturesSinceAnchor = 0
                         gopBaseUs = pts - tr * frameDurationUs
                     } else if (tr >= 0 && prevTemporalRef >= 0 && tr < prevTemporalRef - 8) {
                         // New GOP: it starts one frame after the last picture shown.
@@ -516,6 +531,7 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
                     else if (pts != C.TIME_UNSET && !pesPtsUsed) pts
                     else lastVideoPtsUs + frameDurationUs
                     if (tr >= 0) prevTemporalRef = tr
+                    picturesSinceAnchor++
                     pesPtsUsed = true
                     repeatFirstField = false
                 }
@@ -526,7 +542,7 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
                         (payload[i + 6].toInt() and 0xFF)
                     val rateCode = payload[i + 7].toInt() and 0x0F
                     frameDurationUs = when (rateCode) {
-                        1 -> 41708L; 2 -> 41667L; 3 -> 40000L; 4 -> 41708L
+                        1 -> 41708L; 2 -> 41667L; 3 -> 40000L; 4 -> 33367L
                         5 -> 33333L; 6 -> 20000L; 7 -> 16683L; 8 -> 16667L
                         else -> frameDurationUs
                     }
