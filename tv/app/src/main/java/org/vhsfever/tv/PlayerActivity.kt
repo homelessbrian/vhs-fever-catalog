@@ -101,6 +101,10 @@ class PlayerActivity : ComponentActivity() {
         // to handle and then fail on: that goes to the FFmpeg software
         // decoder (see AudioDecoders.kt).
         player = ExoPlayer.Builder(this)
+            .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                .setBufferDurationsMs(30000, 120000, 2500, 5000)
+                .setPrioritizeTimeOverSizeThresholds(true)
+                .build())
             .setRenderersFactory(FeverRenderersFactory(this, downmix = !Prefs.bool(this, "surround", false)).setEnableDecoderFallback(true)
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
             .setMediaSourceFactory(DefaultMediaSourceFactory(http))
