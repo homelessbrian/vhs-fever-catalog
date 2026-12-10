@@ -501,7 +501,7 @@ def _is_video(f: dict[str, Any]) -> bool:
     return str(f.get("format") or "").casefold() in VIDEO_FORMATS
 
 
-DISC_IMAGE_ONLY_REASON = "disc image only — the app can't play it"
+DISC_IMAGE_ONLY_REASON = "disc image in a zip only — the app can't unpack it"
 # A video file shorter than this is a clip or a disc menu, not the film
 # (auto_sort treats anything under 3 minutes as a clip, not a full program).
 MIN_FILM_SECONDS = 3 * 60
@@ -525,7 +525,9 @@ def _disc_image_only(files: list[dict[str, Any]]) -> tuple[bool, bool, bool]:
     has_iso = any(n.endswith(".iso") for n in names)
     has_dvd_zip = any(n.endswith(".zip") and ("iso" in n or "dvd" in n or "video_ts" in n)
                       for n in names)
-    if not (has_iso or has_dvd_zip):
+    # A bare ISO plays in the app now (streamed disc directory + VOBs);
+    # only a zip-wrapped disc image is still unplayable.
+    if has_iso or not has_dvd_zip:
         return has_iso, has_dvd_zip, False
     for f in files:
         if not _is_video(f) or str(f.get("name") or "").lower().endswith(".iso"):
