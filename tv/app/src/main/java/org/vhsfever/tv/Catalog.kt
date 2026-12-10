@@ -207,7 +207,7 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
     companion object {
         const val OTHER = "Other"
         const val CONTINUE_WATCHING = "Continue Watching"
-        const val THE_WALL = "The Wall"
+        const val THE_WALL = "Top Rentals"
 
         /** Series keys of the classics that stand in on The Wall until votes arrive. */
         val WALL_CLASSICS = listOf(
