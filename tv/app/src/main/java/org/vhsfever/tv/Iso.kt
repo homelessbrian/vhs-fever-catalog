@@ -242,20 +242,6 @@ private class IsoDataSource(private val upstreamFactory: DataSource.Factory) : D
         val feature = sets.values.maxByOrNull { parts -> parts.sumOf { it.third.length } }!!
         val segments = feature.sortedBy { it.second }
             .map { it.third.sector * 2048 to it.third.length }
-        // Duration for the seek bar: first and last timestamps on the disc.
-        try {
-            val head = fetchRange(uri, segments.first().first, 512 * 1024)
-            val last = segments.last()
-            val tailLength = minOf(2L * 1024 * 1024, last.second)
-            val tail = fetchRange(uri, last.first + last.second - tailLength, tailLength)
-            val first = scanPtsUs(head, wantMax = false)
-            val end = scanPtsUs(tail, wantMax = true)
-            if (first != null && end != null && end > first) {
-                discDurationsUs[uri.toString()] = end - first
-            }
-        } catch (e: Exception) {
-            // Seeking just stays approximate without a duration.
-        }
         return segments
     }
 }
