@@ -466,11 +466,13 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
     }
 
     private var frameDurationUs = 41708L // 23.976 fps until sequence header says otherwise
+    private var repeatFirstField = false
 
     private fun videoPayload(payload: ByteArray, pts: Long) {
         // Split at picture start codes so each sample is one picture with
         // its own timestamp; lumping pictures together plays as a slideshow.
         var segmentStart = 0
+        var pesPtsUsed = false
         var i = 0
         while (i + 3 < payload.size) {
             if (payload[i].toInt() == 0 && payload[i + 1].toInt() == 0 &&
@@ -480,10 +482,16 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
                     videoBuffer.write(payload, segmentStart, i - segmentStart)
                     flushVideo()
                     segmentStart = i
-                    // This picture's time: the PES timestamp if it starts
-                    // this payload, else one frame after the previous.
-                    videoPtsUs = if (i == 0 && pts != C.TIME_UNSET) pts
-                        else lastVideoPtsUs + frameDurationUs
+                    // This picture's time: the PES timestamp belongs to the
+                    // first picture starting in this payload (headers may
+                    // precede it), else one frame after the previous.
+                    // Pulldown discs repeat a field, stretching some
+                    // pictures by half a frame.
+                    val stretch = if (repeatFirstField) frameDurationUs / 2 else 0L
+                    videoPtsUs = if (pts != C.TIME_UNSET && !pesPtsUsed) pts
+                        else lastVideoPtsUs + frameDurationUs + stretch
+                    pesPtsUsed = true
+                    repeatFirstField = false
                 }
                 if (code == 0xB3 && i + 7 < payload.size) { // sequence header
                     width = ((payload[i + 4].toInt() and 0xFF) shl 4) or
@@ -499,6 +507,12 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
                     videoKeyFrame = true
                 }
                 if (code == 0xB8) videoKeyFrame = true // GOP header
+                if (code == 0xB5 && i + 8 < payload.size &&
+                    (payload[i + 4].toInt() shr 4 and 0x0F) == 8) {
+                    // Picture coding extension: repeat_first_field is bit 1
+                    // of byte 7 (after the start code).
+                    repeatFirstField = payload[i + 7].toInt() and 0x02 != 0
+                }
                 i += 4
             } else i++
         }
