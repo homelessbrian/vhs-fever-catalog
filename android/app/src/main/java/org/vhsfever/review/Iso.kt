@@ -188,29 +188,39 @@ private class IsoDataSource(private val upstreamFactory: DataSource.Factory) : D
             ((b[off + 2].toLong() and 0xFF) shl 16) or ((b[off + 3].toLong() and 0xFF) shl 24)
 
     private fun scanPtsUs(data: ByteArray, wantMax: Boolean): Long? {
+        // Walk pack/PES structure properly: scanning raw bytes finds fake
+        // start codes inside picture data with garbage timestamps, which
+        // made discs report 25+ hour durations.
         var result: Long? = null
         var i = 0
         while (i + 14 < data.size) {
-            if (data[i].toInt() == 0 && data[i + 1].toInt() == 0 &&
-                data[i + 2].toInt() == 1) {
-                val streamId = data[i + 3].toInt() and 0xFF
-                if ((streamId in 0xE0..0xEF || streamId == 0xBD) &&
-                    (data[i + 7].toInt() shr 6 and 0x03) != 0) {
-                    val b = i + 9
-                    val pts = ((data[b].toLong() and 0x0E) shl 29) or
-                        ((data[b + 1].toLong() and 0xFF) shl 22) or
-                        ((data[b + 2].toLong() and 0xFE) shl 14) or
-                        ((data[b + 3].toLong() and 0xFF) shl 7) or
-                        ((data[b + 4].toLong() and 0xFE) shr 1)
-                    val us = pts * 100 / 9
-                    result = when {
-                        result == null -> us
-                        wantMax -> maxOf(result, us)
-                        else -> minOf(result, us)
-                    }
+            if (!(data[i].toInt() == 0 && data[i + 1].toInt() == 0 &&
+                    data[i + 2].toInt() == 1)) { i++; continue }
+            val streamId = data[i + 3].toInt() and 0xFF
+            if (streamId == 0xBA) {
+                i += 14 + (data[i + 13].toInt() and 0x07)
+                continue
+            }
+            val length = ((data[i + 4].toInt() and 0xFF) shl 8) or
+                (data[i + 5].toInt() and 0xFF)
+            if (length == 0) { i += 4; continue }
+            if ((streamId in 0xE0..0xEF || streamId == 0xBD) &&
+                i + 14 < data.size &&
+                (data[i + 7].toInt() shr 6 and 0x03) != 0) {
+                val b = i + 9
+                val pts = ((data[b].toLong() and 0x0E) shl 29) or
+                    ((data[b + 1].toLong() and 0xFF) shl 22) or
+                    ((data[b + 2].toLong() and 0xFE) shl 14) or
+                    ((data[b + 3].toLong() and 0xFF) shl 7) or
+                    ((data[b + 4].toLong() and 0xFE) shr 1)
+                val us = pts * 100 / 9
+                result = when {
+                    result == null -> us
+                    wantMax -> maxOf(result, us)
+                    else -> minOf(result, us)
                 }
-                i += 4
-            } else i++
+            }
+            i += 6 + length
         }
         return result
     }
