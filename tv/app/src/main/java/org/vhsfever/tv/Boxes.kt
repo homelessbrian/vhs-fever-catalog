@@ -226,7 +226,7 @@ internal fun SpineTitle(t: Title, across: Float, titleSize: Int, maxLines: Int, 
     val logo = t.art?.titleLogo
     if (logo != null) {
         val ctx = androidx.compose.ui.platform.LocalContext.current
-        val lums by androidx.compose.runtime.produceState(LogoInk.cached(logo), logo) {
+        val lums by androidx.compose.runtime.produceState<FloatArray?>(LogoInk.cached(logo), logo) {
             if (value == null) value = runCatching { LogoInk.load(ctx, logo) }.getOrNull()
         }
         val tint = lums?.let { LogoInk.tintFor(it, bg, ink) }
