@@ -522,7 +522,9 @@ class AppModel(private val ctx: Context) {
         }
     }
 
-    private val order = compareBy<FileItem>({ it.titleName.lowercase() }, { it.titleId }, { it.releaseYear ?: "9999" }, { it.name })
+    // Newest additions first (Brian's ask), then alphabetical for everything older.
+    private val order = compareByDescending<FileItem> { it.added }
+        .thenBy { it.titleName.lowercase() }.thenBy { it.titleId }.thenBy { it.releaseYear ?: "9999" }.thenBy { it.name }
 
     fun queue(): List<FileItem> {
         val q = search.trim().lowercase()

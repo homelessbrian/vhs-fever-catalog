@@ -487,7 +487,7 @@ def ensure_hand_added(feed: dict[str, Any], entries: list[dict[str, Any]],
             "t": (exact or {}).get("title") or first["title"], "raw": first["title"],
             "genres": (exact or {}).get("genres") or [], "adult": False, "hand": True,
             "un": [{"segs": [{"src": srcs}]}], "eds": [],
-            "cat": "manual_review", "tmdb": {"ceiling": None, "c": []},
+            "cat": "manual_review", "added": first.get("added"), "tmdb": {"ceiling": None, "c": []},
         }
         if exact:
             title["movie"] = dict(exact)

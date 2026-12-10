@@ -29,6 +29,7 @@ data class FileItem(
     val adult: Boolean = false,     // adult tape: only shown behind the red curtain
     val tapeName: String? = null,   // the bot's name for the tape this file is ("1992 VHS · Full screen")
     val tapeRank: Int? = null,      // the bot's order for the movie: lowest plays first
+    val added: String = "",          // when it was added to the catalog (hand-adds), for newest-first queues
     var copyIds: List<String> = emptyList(),   // Archive copies made from this file
     var originalId: String? = null,            // for a copy: the file it was made from
 ) {
@@ -314,6 +315,7 @@ private fun parseTitle(r: com.google.gson.stream.JsonReader, out: MutableList<Fi
     var guess: Movie? = null
     var genres: List<String> = emptyList()
     var adult = false
+    var added = ""
     val segments = ArrayList<SegFiles>()
     r.beginObject()
     while (r.hasNext()) {
@@ -326,6 +328,7 @@ private fun parseTitle(r: com.google.gson.stream.JsonReader, out: MutableList<Fi
             "guess" -> guess = parseBotMovie(r)
             "genres" -> genres = r.readStrings()
             "adult" -> adult = r.nextBooleanOrFalse()
+            "added" -> added = r.nextStringOrEmpty()
             "eds" -> {
                 if (r.peek() == com.google.gson.stream.JsonToken.BEGIN_ARRAY) {
                     r.beginArray()
@@ -353,7 +356,7 @@ private fun parseTitle(r: com.google.gson.stream.JsonReader, out: MutableList<Fi
                 versionLabel = seg.versionLabel, titleId = titleId, titleName = titleName, rawName = raw,
                 editionId = seg.editionId, releaseYear = seg.releaseYear, editionNotes = seg.editionNotes,
                 tmdbCeiling = ceiling, suggestions = suggestions, botMovie = botMovie, guess = guess,
-                genres = genres, botSure = pf.botSure, adult = adult, tapeName = pf.tapeName, tapeRank = pf.tapeRank,
+                genres = genres, botSure = pf.botSure, adult = adult, tapeName = pf.tapeName, tapeRank = pf.tapeRank, added = added,
             )
         }
         val originals = built.filter { !it.isCopy }
