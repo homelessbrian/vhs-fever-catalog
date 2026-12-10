@@ -102,7 +102,7 @@ class PlayerActivity : ComponentActivity() {
         // decoder (see AudioDecoders.kt).
         player = ExoPlayer.Builder(this)
             .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
-                .setBufferDurationsMs(30000, 120000, 2500, 5000)
+                .setBufferDurationsMs(15000, 60000, 1500, 3000)
                 .setPrioritizeTimeOverSizeThresholds(true)
                 .build())
             .setRenderersFactory(FeverRenderersFactory(this, downmix = !Prefs.bool(this, "surround", false)).setEnableDecoderFallback(true)
