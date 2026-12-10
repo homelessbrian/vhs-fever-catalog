@@ -378,7 +378,7 @@ def clean_title(text: str) -> str:
 
 
 # What the TV app reads from the movie list; everything else is only for the review app.
-_TV_TITLE = ("id", "t", "adult", "genres", "kids")
+_TV_TITLE = ("id", "t", "adult", "genres", "kids", "hand")
 _TV_MOVIE = ("tmdb_id", "title", "year", "poster", "overview", "backdrop")
 _TV_GUESS = ("tmdb_id", "title", "release_date", "poster", "overview", "media_type")
 _TV_SRC = ("id", "ok", "role", "n", "item", "dur", "url", "fmt", "lab", "tg", "pk", "hide")

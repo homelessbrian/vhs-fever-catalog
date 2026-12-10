@@ -382,7 +382,8 @@ def name_movie(files: list[dict[str, Any]], runtime: int | None, film_year: str 
         order = 0
         for r in tp:
             for f in r["files"]:
-                out[f["id"]] = {"lab": label, "tg": tg, "pk": rank * 1000 + order}
+                keep_tg = f.get("tg") if str(f.get("tg") or "").startswith("thand") else tg
+                out[f["id"]] = {"lab": label, "tg": keep_tg, "pk": rank * 1000 + order}
                 if tp[0]["silent"]:
                     out[f["id"]]["hide"] = True   # no sound: kept, but not listed when there's another tape
                 order += 1
@@ -415,7 +416,7 @@ def name_feed(feed: dict[str, Any], audio: dict[str, dict], pictures: dict[str, 
             ys = YEAR.findall(x["n"])
             ty = ys[-1] if ys else None
         m["files"].append({
-            "id": x["id"], "n": x["n"], "item": x["item"], "role": x.get("role"), "dur": x.get("dur"),
+            "id": x["id"], "n": x["n"], "item": x["item"], "role": x.get("role"), "dur": x.get("dur"), "tg": x.get("tg"),
             "media": (e or {}).get("media"), "tape_year": str(ty) if ty else None,
             # the recording's own notes; an edition's notes are everything any of its copies said
             "notes": list(r.get("notes") or []),
