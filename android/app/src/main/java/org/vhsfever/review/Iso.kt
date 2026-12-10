@@ -453,6 +453,8 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
 
     private var frameDurationUs = 41708L // 23.976 fps until sequence header says otherwise
     private var repeatFirstField = false
+    private var gopBaseUs = C.TIME_UNSET
+    private var prevTemporalRef = -1
 
     private fun videoPayload(payload: ByteArray, pts: Long) {
         // Split at picture start codes so each sample is one picture with
@@ -468,14 +470,23 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
                     videoBuffer.write(payload, segmentStart, i - segmentStart)
                     flushVideo()
                     segmentStart = i
-                    // This picture's time: the PES timestamp belongs to the
-                    // first picture starting in this payload (headers may
-                    // precede it), else one frame after the previous.
-                    // Pulldown discs repeat a field, stretching some
-                    // pictures by half a frame.
-                    val stretch = if (repeatFirstField) frameDurationUs / 2 else 0L
-                    videoPtsUs = if (pts != C.TIME_UNSET && !pesPtsUsed) pts
-                        else lastVideoPtsUs + frameDurationUs + stretch
+                    // Pictures arrive in decode order (B-frames out of
+                    // display order), so time each by its temporal
+                    // reference within the GOP, anchored to PES timestamps.
+                    val tr = if (i + 5 < payload.size)
+                        ((payload[i + 4].toInt() and 0xFF) shl 2) or
+                            ((payload[i + 5].toInt() shr 6) and 0x03) else -1
+                    if (pts != C.TIME_UNSET && !pesPtsUsed && tr >= 0) {
+                        gopBaseUs = pts - tr * frameDurationUs
+                    } else if (tr >= 0 && prevTemporalRef >= 0 && tr < prevTemporalRef - 8) {
+                        // New GOP: it starts one frame after the last picture shown.
+                        gopBaseUs = lastVideoPtsUs + frameDurationUs - tr * frameDurationUs
+                    }
+                    videoPtsUs = if (tr >= 0 && gopBaseUs != C.TIME_UNSET)
+                        gopBaseUs + tr * frameDurationUs
+                    else if (pts != C.TIME_UNSET && !pesPtsUsed) pts
+                    else lastVideoPtsUs + frameDurationUs
+                    if (tr >= 0) prevTemporalRef = tr
                     pesPtsUsed = true
                     repeatFirstField = false
                 }
