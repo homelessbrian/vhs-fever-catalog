@@ -85,3 +85,8 @@ class EnsureHandAddedTest(unittest.TestCase):
         self.assertEqual(vhs_movies.ensure_hand_added(feed, entries, {}, {}), 2)
         self.assertEqual([t["t"] for t in feed["titles"]], ["X", "Y"])
         self.assertEqual(len(feed["titles"][1]["un"][0]["segs"][0]["src"]), 2)
+        # The hand marker must survive into the TV feed, or the TV hides
+        # restored titles as unapproved Bot sure.
+        tv = vhs_movies.tv_feed(feed)
+        self.assertTrue(tv["titles"][1]["hand"])
+        self.assertTrue(tv["titles"][1]["un"][0]["segs"][0]["src"][0]["tg"].startswith("thand"))
