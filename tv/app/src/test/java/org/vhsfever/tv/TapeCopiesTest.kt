@@ -20,7 +20,7 @@ class TapeCopiesTest {
           {"segs":[{"src":[${src("c1", "g2", 1000, "1992 VHS · Zoomed")}]}]},
           {"segs":[{"src":[${src("d1", "g3", 2000, "1992 VHS · Full screen · No sound", hide = true)}]}]}
         ]}]}]}"""
-    private val none = """{"files":{}}"""
+    private val none = """{"files":{"a1":{"status":"good"},"c1":{"status":"good"}}}"""
 
     @Test fun copiesOfOneRecordingAreOneTapeWithBackups() {
         val t = Catalog.build(feed, none).titles.single()
@@ -42,7 +42,7 @@ class TapeCopiesTest {
     }
 
     @Test fun aCopyMarkedBadIsNotABackup() {
-        val d = """{"files":{"b1":{"status":"bad","reasons":["Won’t play"]}}}"""
+        val d = """{"files":{"a1":{"status":"good"},"b1":{"status":"bad","reasons":["Won’t play"]}}}"""
         val ids = Catalog.build(feed, d).titles.single().tapes[0].sources.map { it.id }
         assertFalse("b1" in ids)
     }
@@ -50,6 +50,6 @@ class TapeCopiesTest {
     @Test fun aSilentTapeIsListedWhenItIsTheOnlyOne() {
         val only = """{"titles":[{"id":"t1","t":"X","movie":{"tmdb_id":1,"title":"X"},
             "un":[{"segs":[{"src":[${src("d1", "g3", 0, "VHS · No sound", hide = true)}]}]}]}]}"""
-        assertEquals(1, Catalog.build(only, none).titles.single().tapes.size)
+        assertEquals(1, Catalog.build(only, """{"files":{"d1":{"status":"good"}}}""").titles.single().tapes.size)
     }
 }

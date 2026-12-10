@@ -20,7 +20,7 @@ class BotSureTest {
                 val segs = un.getJSONObject(j).getJSONArray("segs")
                 for (k in 0 until segs.length()) {
                     val src = segs.getJSONObject(k).getJSONArray("src")
-                    for (n in 0 until src.length()) ids += src.getJSONObject(n).getString("id")
+                    for (n in 0 until src.length()) if (src.getJSONObject(n).optBoolean("ok")) ids += src.getJSONObject(n).getString("id")
                 }
             }
         }
@@ -51,7 +51,7 @@ class BotSureTest {
                 val segs = un.getJSONObject(j).optJSONArray("segs") ?: continue
                 for (k in 0 until segs.length()) {
                     val src = segs.getJSONObject(k).optJSONArray("src") ?: continue
-                    for (n in 0 until src.length()) ids += src.getJSONObject(n).getString("id")
+                    for (n in 0 until src.length()) if (src.getJSONObject(n).optBoolean("ok")) ids += src.getJSONObject(n).getString("id")
                 }
             }
         }
