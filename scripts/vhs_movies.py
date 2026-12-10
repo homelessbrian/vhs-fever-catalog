@@ -475,7 +475,8 @@ def ensure_hand_added(feed: dict[str, Any], entries: list[dict[str, Any]],
             iso = e["file"].lower().endswith(".iso")
             srcs.append({
                 "id": "vhsf-program-" + hashlib.sha256(f"{e['page']}/{e['file']}".encode()).hexdigest()[:16],
-                "n": e["file"], "item": e["page"], "ok": True, "tg": "thand",
+                "n": e["file"], "item": e["page"], "ok": True,
+                "tg": "thand-" + hashlib.sha256(first["title"].encode()).hexdigest()[:8],
                 "lab": "DVD" if iso else "VHS", "role": "original",
                 "fmt": "ISO" if iso else "MPEG4", "dur": 7200,
                 "url": f"https://archive.org/download/{e['page']}/{urllib.parse.quote(e['file'])}",

@@ -250,7 +250,7 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
                                 val id = src.optString("id")
                                 // The Archive's own copy is only a backup of the original, not a tape of its own.
                                 val hasOriginal = srcs.any { it.optString("role") != "archive_derivative" }
-                                val byHand = src.str("tg") == "thand" && botMovie != null &&
+                                val byHand = src.str("tg")?.startsWith("thand") == true && botMovie != null &&
                                     !(src.optString("role") == "archive_derivative" && hasOriginal)
                                 val d = good[id] ?: (if (byHand && id !in bad) JSONObject() else null) ?: continue
                                 if (!seen.add(id)) continue
