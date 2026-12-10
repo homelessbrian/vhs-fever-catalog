@@ -30,6 +30,7 @@ data class FileItem(
     val tapeName: String? = null,   // the bot's name for the tape this file is ("1992 VHS · Full screen")
     val tapeRank: Int? = null,      // the bot's order for the movie: lowest plays first
     val added: String = "",          // when it was added to the catalog (hand-adds), for newest-first queues
+    val hand: Boolean = false,       // added by hand (Muse/Brian): waits in Bot sure, not To review
     var copyIds: List<String> = emptyList(),   // Archive copies made from this file
     var originalId: String? = null,            // for a copy: the file it was made from
 ) {
@@ -316,6 +317,7 @@ private fun parseTitle(r: com.google.gson.stream.JsonReader, out: MutableList<Fi
     var genres: List<String> = emptyList()
     var adult = false
     var added = ""
+    var hand = false
     val segments = ArrayList<SegFiles>()
     r.beginObject()
     while (r.hasNext()) {
@@ -329,6 +331,7 @@ private fun parseTitle(r: com.google.gson.stream.JsonReader, out: MutableList<Fi
             "genres" -> genres = r.readStrings()
             "adult" -> adult = r.nextBooleanOrFalse()
             "added" -> added = r.nextStringOrEmpty()
+            "hand" -> hand = r.nextBooleanOrFalse()
             "eds" -> {
                 if (r.peek() == com.google.gson.stream.JsonToken.BEGIN_ARRAY) {
                     r.beginArray()
@@ -356,7 +359,7 @@ private fun parseTitle(r: com.google.gson.stream.JsonReader, out: MutableList<Fi
                 versionLabel = seg.versionLabel, titleId = titleId, titleName = titleName, rawName = raw,
                 editionId = seg.editionId, releaseYear = seg.releaseYear, editionNotes = seg.editionNotes,
                 tmdbCeiling = ceiling, suggestions = suggestions, botMovie = botMovie, guess = guess,
-                genres = genres, botSure = pf.botSure, adult = adult, tapeName = pf.tapeName, tapeRank = pf.tapeRank, added = added,
+                genres = genres, botSure = pf.botSure, adult = adult, tapeName = pf.tapeName, tapeRank = pf.tapeRank, added = added, hand = hand,
             )
         }
         val originals = built.filter { !it.isCopy }

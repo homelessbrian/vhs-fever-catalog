@@ -509,7 +509,7 @@ class AppModel(private val ctx: Context) {
 
     private fun inMode(f: FileItem, mode: QueueMode): Boolean {
         val d = decisionFor(f)?.status
-        val sure = robotFor(f)?.verdict == "good"
+        val sure = robotFor(f)?.verdict == "good" || f.hand
         val claude = claudeFor(f) != null
         return when (mode) {
             QueueMode.REVIEW -> d == null && !sure && !claude
