@@ -211,7 +211,7 @@ class MergeFragment(unittest.TestCase):
                              "display_title": "Casablanca",
                              "tmdb": {"status": "one_likely_candidate", "confidence": "likely"}}],
             "dropped": [{"archive_identifier": "iso-only-a", "archive_title": "Iso Only",
-                         "reason": "disc image only — the app can't play it"}],
+                         "reason": "disc image in a zip only — the app can't unpack it"}],
         }
 
     def slice_b(self):
@@ -229,7 +229,7 @@ class MergeFragment(unittest.TestCase):
                              "display_title": "Bambi",
                              "tmdb": {"status": "one_likely_candidate", "confidence": "sure"}}],
             "dropped": [{"archive_identifier": "iso-only-b", "archive_title": "Iso Only B",
-                         "reason": "disc image only — the app can't play it"}],
+                         "reason": "disc image in a zip only — the app can't unpack it"}],
         }
 
     def test_first_slice_creates_the_committed_data(self):
