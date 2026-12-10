@@ -156,7 +156,7 @@ def tmdb_details(ids: list[int], cache: dict[str, Any], token: str | None, delay
     """Fills cache[str(id)] for every id not looked up yet. Returns lookups made."""
     calls = 0
     for i in ids:
-        if not token or (str(i) in cache and "imdb_id" in cache[str(i)]):
+        if not token or (str(i) in cache and "votes" in cache[str(i)]):
             continue
         url = f"{TMDB}/movie/{i}?" + urllib.parse.urlencode({"language": "en-US"})
         req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}", "Accept": "application/json"})
@@ -179,6 +179,7 @@ def tmdb_details(ids: list[int], cache: dict[str, Any], token: str | None, delay
             "poster": IMG + "w342" + d["poster_path"] if d.get("poster_path") else None,
             "backdrop": IMG + "w780" + d["backdrop_path"] if d.get("backdrop_path") else None,
             "overview": (d.get("overview") or "")[:600] or None,
+            "votes": d.get("vote_count") or 0,
         }
     return calls
 
@@ -379,7 +380,7 @@ def clean_title(text: str) -> str:
 
 # What the TV app reads from the movie list; everything else is only for the review app.
 _TV_TITLE = ("id", "t", "adult", "genres", "kids", "hand")
-_TV_MOVIE = ("tmdb_id", "title", "year", "poster", "overview", "backdrop")
+_TV_MOVIE = ("tmdb_id", "title", "year", "poster", "overview", "backdrop", "votes")
 _TV_GUESS = ("tmdb_id", "title", "release_date", "poster", "overview", "media_type")
 _TV_SRC = ("id", "ok", "role", "n", "item", "dur", "url", "fmt", "lab", "tg", "pk", "hide")
 

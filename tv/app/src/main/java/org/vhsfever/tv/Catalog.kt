@@ -61,6 +61,7 @@ data class Title(
     val kids: Boolean = false,       // the bot says it is for small children: it sits on the Kids shelf
     val managerPick: Boolean = false, // Brian hand-picked it in the review app for Manager's Picks
     val shelfMove: String? = null,    // the shelf Brian moved it to in the review app: wins over the bot's shelf
+    val votes: Int = 0,               // TMDB vote count: how well-known it is, for The Wall
 ) {
     /** The one store section this tape sits in (like a real rental store, never two). */
     val section: String by lazy { shelfMove?.takeIf { it in STORE_SHELVES }
@@ -159,11 +160,23 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
     /** Brian's hand-picked tapes (marked in the review app). A pick still sits on its own genre shelf too. */
     val managerPicks: List<Title> by lazy { titles.filter { it.managerPick } }
 
+    /** The Wall: the well-known VHS-era titles face-out at the front, like a real store's wall.
+     *  Ranked by TMDB votes; until votes land in the feed, era titles with posters stand in. */
+    val theWall: List<Title> by lazy {
+        val era = titles.filter { t ->
+            val y = t.year?.take(4)?.toIntOrNull()
+            !t.adult && !t.kids && y != null && y in 1970..1999 && t.poster != null
+        }
+        val ranked = era.filter { it.votes > 0 }.sortedByDescending { it.votes }
+        (if (ranked.size >= 12) ranked else era.sortedByDescending { it.tapes.size }).take(48)
+    }
+
     /** Cult favourites, going by TMDB's tags. Like the holiday racks, it's a display: the tape keeps its genre shelf. */
     val cultClassics: List<Title> by lazy { titles.filter { isCultClassic(it) } }
 
     /** The tapes on a genre shelf, or on a display (holiday, Manager's Picks, Cult Classics) when [name] is one. */
     fun shelfTitles(name: String): List<Title> = when (name) {
+        THE_WALL -> theWall
         MANAGERS_PICKS -> managerPicks
         CULT_CLASSICS -> cultClassics
         else -> {
@@ -174,7 +187,8 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
 
     /** The displays at the front of the store right now: holidays first, then Manager's Picks and Cult Classics. */
     fun displays(today: java.time.LocalDate = java.time.LocalDate.now()): List<Pair<String, List<Title>>> =
-        holidayShelves(today).map { it.first.name to it.second } +
+        listOf(THE_WALL to theWall).filter { it.second.isNotEmpty() } +
+            holidayShelves(today).map { it.first.name to it.second } +
             listOf(MANAGERS_PICKS to managerPicks, CULT_CLASSICS to cultClassics).filter { it.second.isNotEmpty() }
 
     /** The holiday displays up right now (about 3 weeks before each holiday to a week after), nearest first. */
@@ -184,6 +198,7 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
     companion object {
         const val OTHER = "Other"
         const val CONTINUE_WATCHING = "Continue Watching"
+        const val THE_WALL = "The Wall"
         const val MANAGERS_PICKS = "Manager's Picks"
         const val CULT_CLASSICS = "Cult Classics"
 
@@ -297,7 +312,7 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
                                     year = botMovie.str("year"), poster = botMovie.str("poster"), suggested = false,
                                     overview = botMovie.str("overview"), shelf = shelf,
                                     tmdbId = botMovie.optInt("tmdb_id"), tmdbType = "movie",
-                                    genres = feedGenres, backdrop = botMovie.str("backdrop"),
+                                    genres = feedGenres, backdrop = botMovie.str("backdrop"), votes = botMovie.optInt("votes"),
                                 ) else Meta(
                                     key = "title:" + t.optString("id"), name = candidate?.str("title") ?: cleanName(t.optString("t")),
                                     year = candidate?.str("release_date")?.take(4), poster = candidate?.str("poster"),
@@ -350,6 +365,7 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
                     searchYear = searchQuery(metas.firstNotNullOfOrNull { it.feedName } ?: best.name).second,
                     adult = metas.any { it.adult },
                     kids = metas.any { it.kids },
+                    votes = metas.maxOfOrNull { it.votes } ?: 0,
                     managerPick = list.any { it.first.fileId in picks },
                 )
             }.flatMap(::splitFormats).sortedBy { sortKey(it.name) }
@@ -381,6 +397,7 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
             val backdrop: String? = null,
             val adult: Boolean = false,
             val kids: Boolean = false,
+            val votes: Int = 0,
         )
 
         fun tapeLabel(media: String?, year: String?, version: String?, notes: List<String>): String {
