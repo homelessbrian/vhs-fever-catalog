@@ -474,7 +474,12 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
         // Split at picture start codes so each sample is one picture with
         // its own timestamp; lumping pictures together plays as a slideshow.
         var segmentStart = 0
-        var pesPtsUsed = false
+        // A PES timestamp belongs to the picture that starts the payload.
+        // Most payloads continue a picture from the previous PES, and
+        // anchoring to those timestamps makes frame times jump around.
+        var pesPtsUsed = !(payload.size > 3 && payload[0].toInt() == 0 &&
+            payload[1].toInt() == 0 && payload[2].toInt() == 1 &&
+            (payload[3].toInt() and 0xFF) in intArrayOf(0x00, 0xB3, 0xB8))
         var i = 0
         while (i + 3 < payload.size) {
             if (payload[i].toInt() == 0 && payload[i + 1].toInt() == 0 &&
