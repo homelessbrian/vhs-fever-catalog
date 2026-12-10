@@ -112,7 +112,9 @@ fun TapeVideo(tape: Tape, onShowing: (Boolean) -> Unit, onPosition: (Long) -> Un
     DisposableEffect(tape.fileId) {
         val startMs = previewStartMs(tape)
         var source = 0
-        player.setMediaItem(MediaItem.fromUri(tape.sources.first().url), startMs)
+        val first = tape.sources.first().url
+        if (isIsoUrl(first)) player.setMediaSource(isoMediaSource(first), startMs)
+        else player.setMediaItem(MediaItem.fromUri(first), startMs)
         player.prepare()
         player.playWhenReady = true
         val l = object : Player.Listener {
@@ -120,7 +122,9 @@ fun TapeVideo(tape: Tape, onShowing: (Boolean) -> Unit, onPosition: (Long) -> Un
             override fun onPlayerError(error: PlaybackException) {
                 showing(false)
                 val next = tape.sources.getOrNull(++source) ?: return
-                player.setMediaItem(MediaItem.fromUri(next.url), startMs); player.prepare()
+                if (isIsoUrl(next.url)) player.setMediaSource(isoMediaSource(next.url), startMs)
+                else player.setMediaItem(MediaItem.fromUri(next.url), startMs)
+                player.prepare()
             }
         }
         player.addListener(l)
