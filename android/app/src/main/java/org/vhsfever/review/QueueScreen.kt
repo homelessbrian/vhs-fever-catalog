@@ -139,7 +139,7 @@ fun QueueScreen(m: AppModel) {
                 IconButton(onClick = { m.open(Screen.Settings) }) { Icon(Icons.Filled.Settings, "Settings", tint = C.text) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("Tonight's pile", !m.showLibrary, { m.showLibrary = false })
+                Chip("Tonight's pile", !m.showLibrary && m.pile == null, { m.showLibrary = false; m.pile = null })
                 Chip("Library", m.showLibrary, { m.showLibrary = true; m.pile = null; if (m.mode !in listOf(QueueMode.DONE, QueueMode.ALL)) m.mode = QueueMode.DONE })
             }
             if (!m.showLibrary && m.pile == null) {
@@ -181,8 +181,7 @@ fun QueueScreen(m: AppModel) {
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else {
                 if (m.pile != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("‹ Piles", color = C.gold, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { m.pile = null }.padding(6.dp))
+                    Chip("‹ All piles", false, { m.pile = null })
                     Text(m.pile!!.label + " · ${list.size}", color = C.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
                 OutlinedTextField(value = m.search, onValueChange = { m.search = it }, singleLine = true,
