@@ -223,9 +223,13 @@ class PlayerActivity : ComponentActivity() {
 
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                val cause = generateSequence(error.cause) { it.cause }.lastOrNull()
-                tryNext("${error.errorCodeName.removePrefix("ERROR_CODE_").lowercase().replace('_', ' ')}" +
-                    (cause?.let { ": ${it.javaClass.simpleName} ${it.message ?: ""}" } ?: ""))
+                val msg = generateSequence(error.cause) { it.cause }.mapNotNull { it.message }.joinToString(" ")
+                tryNext(when {
+                    "403" in msg -> "the Archive refused it (403) — it may have been removed"
+                    "404" in msg -> "it's gone from the Archive (404)"
+                    error.errorCodeName.contains("IO") -> "the Archive didn't answer"
+                    else -> "it won't play on this TV"
+                })
             }
             override fun onRenderedFirstFrame() { vcr.started = true }
             override fun onTracksChanged(tracks: Tracks) {
