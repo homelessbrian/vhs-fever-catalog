@@ -167,7 +167,7 @@ fun App(repo: Repo, artRepo: ArtRepo, boxRepo: BoxArtRepo, posterRepo: PosterRep
         activity?.lifecycle?.addObserver(obs)
         onDispose { activity?.lifecycle?.removeObserver(obs) }
     }
-    val continueWatching = remember(catalog, resumeTick) {
+    val continueWatching = remember(catalog, resumeTick, Prefs.positionsTick) {
         val pos = ctx.getSharedPreferences("positions", Context.MODE_PRIVATE).all
             .mapNotNull { (k, v) -> (v as? Long)?.let { k to it } }.toMap()
         catalog?.continueWatching(

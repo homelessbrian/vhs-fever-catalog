@@ -10,6 +10,7 @@ object Prefs {
     var postersFirst by mutableStateOf(false)   // covers: false = real box art, true = posters
     var kidsSection by mutableStateOf(true)
     var holidayShelves by mutableStateOf(true)
+    var positionsTick by mutableStateOf(0)  // bumped when resume points are cleared
     var resume by mutableStateOf(true)          // pick up where you left off
     var subtitles by mutableStateOf(false)
     var surround by mutableStateOf(false)       // false = stereo downmix, true = original channels

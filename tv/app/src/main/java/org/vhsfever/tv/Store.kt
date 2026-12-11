@@ -941,11 +941,11 @@ private fun SettingsContent(catalog: Catalog, status: String, onRefresh: () -> U
                 SettingsGroup("Your library")
                 SettingRow("Check for new tapes", "") { onRefresh() }
                 SettingRow("Clear Continue Watching", "") {
-                    ctx.getSharedPreferences("positions", android.content.Context.MODE_PRIVATE).edit().clear().apply()
+                    ctx.getSharedPreferences("positions", android.content.Context.MODE_PRIVATE).edit().clear().commit(); Prefs.positionsTick++
                     cleared = "Continue Watching cleared"
                 }
                 SettingRow("Clear resume points", "") {
-                    ctx.getSharedPreferences("positions", android.content.Context.MODE_PRIVATE).edit().clear().apply()
+                    ctx.getSharedPreferences("positions", android.content.Context.MODE_PRIVATE).edit().clear().commit(); Prefs.positionsTick++
                     cleared = "Resume points cleared"
                 }
                 Spacer(Modifier.height(26.px))
