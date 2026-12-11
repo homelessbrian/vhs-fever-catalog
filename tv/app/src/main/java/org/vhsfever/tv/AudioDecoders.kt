@@ -108,9 +108,7 @@ class FeverRenderersFactory(context: Context, private val downmix: Boolean = tru
         // Even with surround on, some boxes (AM9 Pro) refuse a 5.1 PCM
         // AudioTrack and the disc never starts. Ask the box first: if it
         // can't open 5.1 PCM, downmix anyway so 5.1 discs still play.
-        val model = (android.os.Build.MODEL + " " + android.os.Build.MANUFACTURER).lowercase()
-        val surroundOk = "am9" !in model && "ugoos" !in model &&
-            android.media.AudioTrack.getMinBufferSize(
+        val surroundOk = android.media.AudioTrack.getMinBufferSize(
             48000, android.media.AudioFormat.CHANNEL_OUT_5POINT1,
             android.media.AudioFormat.ENCODING_PCM_16BIT) > 0
         return DefaultAudioSink.Builder(context)

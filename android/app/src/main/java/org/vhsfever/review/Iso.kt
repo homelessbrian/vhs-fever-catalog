@@ -1026,7 +1026,22 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
             val fscod = (frame[4].toInt() shr 6) and 0x03
             val sampleRate = intArrayOf(48000, 44100, 32000)[fscod]
             val acmod = (frame[6].toInt() shr 5) and 0x07
-            val channels = intArrayOf(2, 1, 2, 3, 3, 4, 4, 5)[acmod]
+            // lfeon follows acmod plus optional mix-level fields; 5.1 is
+            // acmod 7 (5 channels) + LFE = 6. Reporting 5 made the audio
+            // sink configure an invalid layout and hang on some boxes.
+            var bit = 6 * 8 + 3
+            fun bits(n: Int): Int {
+                var v = 0
+                repeat(n) {
+                    v = (v shl 1) or ((frame[bit / 8].toInt() shr (7 - bit % 8)) and 1); bit++
+                }
+                return v
+            }
+            if (acmod and 0x01 != 0 && acmod != 0x01) bits(2)
+            if (acmod and 0x04 != 0) bits(2)
+            if (acmod == 0x02) bits(2)
+            val lfe = bits(1)
+            val channels = intArrayOf(2, 1, 2, 3, 3, 4, 4, 5)[acmod] + lfe
             audioTrack?.format(androidx.media3.common.Format.Builder()
                 .setSampleMimeType(androidx.media3.common.MimeTypes.AUDIO_AC3)
                 .setSampleRate(sampleRate)
