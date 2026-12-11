@@ -94,14 +94,17 @@ data class Movie(
 data class ReleaseInfo(
     val media: String? = null, val year: String? = null, val region: String? = null,
     val distributor: String? = null, val notes: String? = null,
+    /** True only when Brian tapped a format himself; auto-saved defaults are not his pick. */
+    val mediaExplicit: Boolean = false,
 ) {
     fun toJson(): JSONObject = JSONObject().put("media", media).put("year", year).put("region", region)
         .put("distributor", distributor).put("notes", notes)
+        .apply { if (mediaExplicit) put("media_explicit", true) }
 
     companion object {
         fun fromJson(o: JSONObject?): ReleaseInfo? = o?.let {
             ReleaseInfo(it.optStringOrNull("media"), it.optStringOrNull("year"), it.optStringOrNull("region"),
-                it.optStringOrNull("distributor"), it.optStringOrNull("notes"))
+                it.optStringOrNull("distributor"), it.optStringOrNull("notes"), it.optBoolean("media_explicit"))
         }
     }
 }

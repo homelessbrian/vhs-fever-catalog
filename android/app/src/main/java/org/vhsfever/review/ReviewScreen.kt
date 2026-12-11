@@ -127,6 +127,22 @@ fun ReviewScreen(m: AppModel, fileId: String) {
                 TitleLine(m, f)
                 MediaSwitch(m, f)
                 CoverStrip(m, f)
+                if (d?.status == "good") {
+                    var showShelf by remember(fileId) { mutableStateOf(false) }
+                    val key = m.movieFor(f).first?.tmdbId?.let { "tmdb:$it" } ?: "title:${f.titleId}"
+                    Text("Shelf: " + (m.boxArt.shelfMoves[key] ?: m.genresFor(f).firstOrNull() ?: "bot's shelf") + "  ·  change ›",
+                        color = C.gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { showShelf = true }.padding(6.dp))
+                    if (showShelf) ShelfPicker(m, key, m.boxArt.shelfMoves[key]) { showShelf = false }
+                }
+                Text("← swipe Bad · swipe Good →", color = C.muted, fontSize = 11.sp,
+                    modifier = Modifier.align(Alignment.CenterHorizontally))
+            }
+        }
+        // ---- bottom bar
+        Column(Modifier.background(C.bg).padding(horizontal = 12.dp).padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Match / cover always visible above Bad/Good — never below the fold.
+            if (!picking) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val needsMatch = m.matchState(f) != "matched"
                     Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(12.dp))
@@ -144,20 +160,7 @@ fun ReviewScreen(m: AppModel, fileId: String) {
                         }, contentAlignment = Alignment.Center) {
                         Text("Choose / edit cover", color = C.text, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
                 }
-                if (d?.status == "good") {
-                    var showShelf by remember(fileId) { mutableStateOf(false) }
-                    val key = m.movieFor(f).first?.tmdbId?.let { "tmdb:$it" } ?: "title:${f.titleId}"
-                    Text("Shelf: " + (m.boxArt.shelfMoves[key] ?: m.genresFor(f).firstOrNull() ?: "bot's shelf") + "  ·  change ›",
-                        color = C.gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { showShelf = true }.padding(6.dp))
-                    if (showShelf) ShelfPicker(m, key, m.boxArt.shelfMoves[key]) { showShelf = false }
-                }
-                Text("← swipe Bad · swipe Good →", color = C.muted, fontSize = 11.sp,
-                    modifier = Modifier.align(Alignment.CenterHorizontally))
             }
-        }
-        // ---- bottom bar
-        Column(Modifier.background(C.bg).padding(horizontal = 12.dp).padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = { picking = !picking }, shape = RoundedCornerShape(14.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, C.bad),
@@ -256,22 +259,30 @@ private fun CoverStrip(m: AppModel, f: FileItem) {
     val front = shown?.thumb ?: poster
     val back = m.boxArt.backs[key]?.thumb ?: shown?.takeIf { it.kind == "wrap" || it.hasBack }?.thumb
     val spine = m.boxArt.spines[key]?.first?.thumb ?: shown?.takeIf { it.kind == "wrap" }?.thumb
+    // A wrap is back | spine | front in one picture (front | spine | back
+    // when flipped): each panel crops to its own part instead of showing
+    // the whole wrap three times.
+    val wrap = shown?.kind == "wrap"
+    val flipped = shown?.let { m.boxArt.isFlipped(key, it) } == true
+    val frontAlign = if (!wrap) Alignment.Center else if (flipped) Alignment.CenterStart else Alignment.CenterEnd
+    val backAlign = if (back != shown?.thumb || !wrap) Alignment.Center
+        else if (flipped) Alignment.CenterEnd else Alignment.CenterStart
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SectionLabel(if (shown != null) "Cover" else "Cover — poster (no box yet)")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CoverPanel(front, "FRONT", Modifier.weight(1.4f))
-            CoverPanel(spine, "SPINE", Modifier.weight(0.45f))
-            CoverPanel(back, "BACK", Modifier.weight(1.4f))
+            CoverPanel(front, "FRONT", Modifier.weight(1.4f), frontAlign)
+            CoverPanel(spine, "SPINE", Modifier.weight(0.45f), Alignment.Center)
+            CoverPanel(back, "BACK", Modifier.weight(1.4f), backAlign)
         }
     }
 }
 
 @Composable
-private fun CoverPanel(url: String?, label: String, modifier: Modifier) {
+private fun CoverPanel(url: String?, label: String, modifier: Modifier, alignment: Alignment = Alignment.Center) {
     Box(modifier.height(190.dp).clip(RoundedCornerShape(10.dp)).background(C.panel2)
         .border(1.dp, C.line, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
         if (url != null) AsyncImage(model = url, contentDescription = label,
-            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            contentScale = ContentScale.Crop, alignment = alignment, modifier = Modifier.fillMaxSize())
         Text(label, color = if (url != null) Color.White else C.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.align(Alignment.BottomCenter).clip(RoundedCornerShape(6.dp))
                 .background(Color(0x99000000)).padding(horizontal = 7.dp, vertical = 2.dp))
@@ -363,17 +374,23 @@ private fun VerdictLine(m: AppModel, f: FileItem) {
  *  file's decision; the bot names the tape from it on the next publish. */
 @Composable
 private fun MediaSwitch(m: AppModel, f: FileItem) {
-    val chosen = m.decisionFor(f)?.release?.media
-        ?: when {
-            f.tapeName?.contains("Blu-ray") == true -> "Blu-ray"
-            f.name.endsWith(".iso", true) || f.tapeName?.contains("DVD") == true -> "DVD"
-            else -> "VHS"
-        }
+    val saved = m.decisionFor(f)?.release
+    val isIso = f.name.endsWith(".iso", true)
+    // An .iso is a DVD. A VHS value auto-saved before that was understood
+    // (it showed as "your pick" when Brian never picked it) is ignored and
+    // migrated; only a format Brian taps himself (mediaExplicit) sticks.
+    val chosen = when {
+        saved?.media != null && (saved.mediaExplicit || !(isIso && saved.media == "VHS")) -> saved.media
+        f.tapeName?.contains("Blu-ray") == true && !isIso -> "Blu-ray"
+        isIso || f.tapeName?.contains("DVD") == true -> "DVD"
+        else -> "VHS"
+    }
     // Save the shown format right away, so going off to pick a match and
-    // coming back doesn't reset it to VHS.
+    // coming back doesn't reset it. Auto-saves are not marked as his pick.
     LaunchedEffect(f.id) {
-        if (m.decisionFor(f)?.release?.media == null)
-            m.update(f.id) { it.copy(release = m.releaseFor(f).copy(media = chosen)) }
+        val cur = m.decisionFor(f)?.release
+        if (cur?.media == null || (isIso && cur.media == "VHS" && !cur.mediaExplicit))
+            m.update(f.id) { it.copy(release = m.releaseFor(f).copy(media = chosen, mediaExplicit = false)) }
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Format", color = C.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -385,11 +402,11 @@ private fun MediaSwitch(m: AppModel, f: FileItem) {
                     .background(if (sel) C.gold else C.panel)
                     .border(1.dp, if (sel) C.gold else C.panel2, RoundedCornerShape(10.dp))
                     .clickable {
-                        if (!sel) m.update(f.id) { it.copy(release = m.releaseFor(f).copy(media = media)) }
+                        if (!sel) m.update(f.id) { it.copy(release = m.releaseFor(f).copy(media = media, mediaExplicit = true)) }
                     }
                     .padding(horizontal = 16.dp, vertical = 6.dp))
         }
-        if (m.decisionFor(f)?.release?.media != null)
+        if (m.decisionFor(f)?.release?.mediaExplicit == true)
             Text("your pick", color = C.muted, fontSize = 11.sp)
     }
 }

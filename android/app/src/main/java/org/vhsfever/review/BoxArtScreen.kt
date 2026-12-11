@@ -198,7 +198,7 @@ fun BoxArtPickScreen(m: AppModel, key: String) {
                     "Spine on the front or back? Tap that picture, then “Use as spine”." else "", color = C.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp))
                 // straighten up the box that's showing: spine lines and trimmed edges
                 if (b.shown(t) != null && picked != "none") TextButton(onClick = { m.open(Screen.BoxAlign(key)) }) {
-                    Text("Line up this box (spine and edges)", color = C.gold)
+                    Text("Edit lineup — spine and edges", color = C.gold)
                 }
                 b.spines[key]?.let { (sp, _) ->
                     TextButton(onClick = { m.open(Screen.BoxSpine(key, sp.id)) }) { Text("Change where the spine is", color = C.gold) }
@@ -281,6 +281,7 @@ fun BoxArtPickScreen(m: AppModel, key: String) {
                 Text(c.why.joinToString(" · "), color = C.muted, fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { b.pick(key, c.id, c.takeIf { it.source == "manual" }); big = null; m.open(Screen.BoxAlign(key)) }) { Text("Use as front", color = C.gold) }
+                    if (isFront) TextButton(onClick = { big = null; m.open(Screen.BoxAlign(key)) }) { Text("Edit lineup", color = C.gold) }
                     if (c.kind != "wrap" && !isFront) TextButton(onClick = { b.setBack(key, c); big = null }) { Text("Use as back", color = C.gold) }
                     // mark the spine on this picture (a spine scanned attached to the front or the back)
                     if (c.kind != "wrap") TextButton(onClick = { big = null; m.open(Screen.BoxSpine(key, c.id)) }) { Text("Use as spine", color = C.gold) }

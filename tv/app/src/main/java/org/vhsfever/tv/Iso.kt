@@ -551,6 +551,7 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
     private val spuBuffer = java.io.ByteArrayOutputStream()
     private var spuPtsUs = C.TIME_UNSET
     private var firstPtsUs = C.TIME_UNSET
+    private var lastRelUs = C.TIME_UNSET
     private var width = 0
     private var height = 0
     private var videoFormatSent = false
@@ -579,6 +580,7 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
         publishSubtitle(url, null)
         videoPtsUs = C.TIME_UNSET; audioPtsUs = C.TIME_UNSET
         firstPtsUs = C.TIME_UNSET
+        lastRelUs = C.TIME_UNSET
         seekTimeUs = timeUs
         lastVideoPtsUs = timeUs
     }
@@ -640,8 +642,25 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
 
     private fun relative(pts: Long): Long {
         if (firstPtsUs == C.TIME_UNSET) firstPtsUs = pts - seekTimeUs
+        val wrap = (1L shl 33) * 100 / 9 // 33-bit PTS wraps every ~26.5 hours
         var rel = pts - firstPtsUs
-        if (rel < 0) rel += (1L shl 33) * 100 / 9 // 33-bit PTS wrap
+        // Only a jump of more than half the wrap period is a real wrap.
+        // A stream whose first timestamp is a little earlier than the one
+        // that anchored us (audio/subtitle PES, B-frames) is a small
+        // negative, not +26.5 hours — that was the 26:30:44 timer.
+        if (rel < -wrap / 2) rel += wrap
+        else if (rel > wrap / 2) rel -= wrap
+        if (rel < 0) rel = 0
+        // DVD timestamps can reset at a cell/title boundary. If time jumps
+        // backwards by more than a few seconds, rebase so playback time
+        // keeps moving forward from where it was instead of restarting.
+        if (lastRelUs != C.TIME_UNSET && rel < lastRelUs - 5_000_000) {
+            firstPtsUs -= lastRelUs - rel
+            rel = lastRelUs
+        }
+        if (rel > lastRelUs) lastRelUs = rel
+        // Never report past the disc's measured length.
+        discDurationsUs[url]?.let { if (it > 0 && rel > it) rel = it }
         return rel
     }
 
