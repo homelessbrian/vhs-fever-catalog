@@ -317,7 +317,10 @@ def name_movie(files: list[dict[str, Any]], runtime: int | None, film_year: str 
         rep = next((f for f in fs if f.get("boxes")), fs[0])
         words = [lab for pat, lab in WORDS
                  if all(re.search(pat, f["n"] + " " + " ".join(f["notes"]), I) for f in fs)]
-        media = next((MEDIA_NAMES.get(f["media"]) for f in fs if f.get("media") in MEDIA_NAMES), None) or next(
+        # A disc image is a DVD, whatever the name says (Return of the King
+        # ISOs were named VHS because nothing in the file name said DVD).
+        media = "DVD" if any(f["n"].lower().endswith(".iso") for f in fs) else \
+            next((MEDIA_NAMES.get(f["media"]) for f in fs if f.get("media") in MEDIA_NAMES), None) or next(
             (lab for pat, lab in MEDIA_WORDS if re.search(pat, rep["n"], I)), "VHS")
         ca, fa = picture_shape(rep.get("boxes"), rep["w"], rep["h"])
         pal = rep["h"] == 576 or rep["w"] == 768 or "UK" in words

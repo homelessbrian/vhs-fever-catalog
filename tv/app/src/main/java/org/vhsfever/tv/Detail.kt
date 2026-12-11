@@ -301,7 +301,9 @@ fun tapeName(t: Title, i: Int): String {
 /** What one file of a tape is called: the upload itself, or the Archive's converted copy of it. */
 fun sourceLabel(tape: Tape, i: Int): String {
     val s = tape.sources.getOrNull(i) ?: return "Version ${i + 1}"
+    val disc = Regex("(?i)(?:_D|DISC[ _-]?)(\\d+)").find(s.name)?.groupValues?.get(1)
     val kind = when {
+        disc != null && s.name.endsWith(".iso", true) -> "Disc $disc"
         s.isArchiveCopy -> "Archive's converted copy"
         s.id == tape.fileId -> "Original file"
         else -> "Another copy"

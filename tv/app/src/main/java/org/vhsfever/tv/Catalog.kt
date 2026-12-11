@@ -300,7 +300,8 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
                                 // Unassigned recordings have no edition to carry the format, but the
                                 // bot's tape name says it ("1977 DVD · Full screen") — believe that,
                                 // so a DVD gets the disc loading animation and a DVD case, not VHS.
-                                val media = release?.str("media") ?: ed?.str("media")
+                                val media = if (srcs.any { it.optString("n").endsWith(".iso", true) }) "DVD"
+                                    else release?.str("media") ?: ed?.str("media")
                                     ?: src.str("lab")?.let { MEDIA_WORD.find(it)?.value }
                                 val year = release?.str("year") ?: ed?.str("year")
                                 val shelf = SHELF
@@ -450,7 +451,9 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
                 val extra = backups.flatMap { orderSources("", listOf(it)) }.partition { !it.name.lowercase().endsWith(".ogv") }
                 val sources = (listOf(lead) + ms.filter { it !== lead }).flatMap { it.sources } + extra.first + extra.second
                 lead.copy(
-                    label = names[g] ?: lead.label,
+                    label = (names[g] ?: lead.label).let {
+                        if (sources.any { s -> s.name.endsWith(".iso", true) }) it.replace("VHS", "DVD") else it
+                    },
                     sources = sources.distinctBy { it.url },
                     pinnedAt = ms.mapNotNull { it.pinnedAt }.maxOrNull(),
                     hidden = ms.all { it.hidden },

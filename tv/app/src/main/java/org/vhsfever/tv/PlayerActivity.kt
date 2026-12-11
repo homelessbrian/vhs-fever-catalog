@@ -40,6 +40,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -62,6 +63,12 @@ class PlayerActivity : ComponentActivity() {
     private lateinit var fileId: String
     private lateinit var urls: List<String>
     private lateinit var formats: List<String>
+    private var names: List<String> = emptyList()
+    /** Multi-disc set: source indexes that are Disc 1, 2, ... in order (empty = not a set). */
+    private var discs: List<Int> = emptyList()
+    private var discPos = 0
+    private var changingDisc = androidx.compose.runtime.mutableStateOf<Pair<Int, Int>?>(null)
+    private var startWatchdog: kotlinx.coroutines.Job? = null
     private var index = 0
     private val problems = mutableListOf<String>()
     private var videoCheckDone = false
@@ -75,7 +82,9 @@ class PlayerActivity : ComponentActivity() {
     private val look = LoadingLook.entries.random()
     /** A DVD gets a disc instead: the tray sliding out, or the disc spinning up. */
     private val discLook = DiscLook.entries.random()
-    private val dvd by lazy { intent.getBooleanExtra("dvd", false) }
+    private val dvdBase by lazy { intent.getBooleanExtra("dvd", false) }
+    private val dvd get() = dvdBase || urls.getOrNull(index)?.let { isIsoUrl(it) } == true ||
+        names.any { it.endsWith(".iso", true) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -84,6 +93,12 @@ class PlayerActivity : ComponentActivity() {
         fileId = intent.getStringExtra("fileId") ?: ""
         urls = intent.getStringArrayListExtra("urls") ?: arrayListOf()
         formats = intent.getStringArrayListExtra("formats") ?: arrayListOf()
+        names = intent.getStringArrayListExtra("names") ?: arrayListOf()
+        discs = names.withIndex().mapNotNull { (i, n) ->
+            if (!n.endsWith(".iso", true)) null
+            else Regex("(?i)(?:_D|DISC[ _-]?)(\\d+)").find(n)?.groupValues?.get(1)?.toIntOrNull()?.let { it to i }
+        }.sortedBy { it.first }.map { it.second }.takeIf { it.size > 1 } ?: emptyList()
+        discPos = discs.indexOf(0).takeIf { it >= 0 } ?: 0
         val dm = resources.displayMetrics
         Ui.fit(dm.widthPixels / dm.density, dm.heightPixels / dm.density)
 
@@ -144,7 +159,9 @@ class PlayerActivity : ComponentActivity() {
                     // full screen until the first picture, then a small tape whenever it stops to load more
                     val starting = !vcr.started && !vcr.gaveUp
                     val cover by animateFloatAsState(if (starting) 1f else 0f, tween(if (starting) 0 else 450), label = "loading")
-                    if (cover > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = cover }) { if (dvd) DiscLoadingScreen(discLook) else LoadingScreen(look) }
+                    val change = changingDisc.value
+                    if (change != null) DiscChangeScreen(change.first, change.second, discs.size)
+                    else if (cover > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = cover }) { if (dvd) DiscLoadingScreen(discLook) else LoadingScreen(look) }
                     else if (vcr.loading && !vcr.ended && !vcr.stopped && !vcr.gaveUp) { if (dvd) BufferingDisc() else BufferingTape() }
                     // the tape counter
                     LaunchedEffect(Unit) {
@@ -198,12 +215,27 @@ class PlayerActivity : ComponentActivity() {
                 vcr.ended = state == Player.STATE_ENDED
                 if (state == Player.STATE_READY) banner.visibility = View.GONE
                 if (state == Player.STATE_ENDED) {
-                    prefs.edit().remove(fileId).remove("$fileId:dur").remove("$fileId:at").apply(); vcr.show("eject")
+                    if (discs.isNotEmpty() && discPos + 1 < discs.size && changingDisc.value == null) {
+                        // next disc of the set: swap animation, then play it
+                        val from = discPos + 1; discPos++
+                        changingDisc.value = from to discPos + 1
+                        prefs.edit().putInt("$fileId:disc", discPos).putLong(fileId, 0L).apply()
+                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                            changingDisc.value = null
+                            start(discs[discPos], resume = false)
+                        }, 3700)
+                    } else {
+                        prefs.edit().remove(fileId).remove("$fileId:dur").remove("$fileId:at").remove("$fileId:disc").apply(); vcr.show("eject")
+                    }
                 }
             }
         })
         val from = intent.getLongExtra("startMs", -1L)
-        if (from >= 0) start(0, resume = false, fromMs = from) else start(0, resume = true)
+        if (from >= 0) start(0, resume = false, fromMs = from)
+        else if (discs.isNotEmpty() && Prefs.bool(this, "resume", true)) {
+            discPos = prefs.getInt("$fileId:disc", 0).coerceIn(0, discs.size - 1)
+            start(discs[discPos], resume = true)
+        } else start(0, resume = true)
         vcr.show("pause")
     }
 
@@ -367,15 +399,26 @@ class PlayerActivity : ComponentActivity() {
         if (pos > 0) player.seekTo(pos)
         player.prepare()
         player.playWhenReady = true
+        // Stuck-loading watchdog: a disc/file that never draws a frame shouldn't
+        // sit on the loading screen forever — say so and try the next copy.
+        startWatchdog?.cancel()
+        val startedIndex = i
+        startWatchdog = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+            delay(30000)
+            if (!vcr.started && !vcr.gaveUp && index == startedIndex) {
+                tryNext("still loading after 30 seconds")
+            }
+        }
     }
 
     private fun tryNext(reason: String) {
         problems += (if (index == 0) "The tape" else "Backup copy $index") + ": $reason"
         val pos = player.currentPosition
-        if (index + 1 < urls.size) {
+        val next = (index + 1 until urls.size).firstOrNull { it !in discs || it == index }
+        if (next != null) {
             showBanner("Couldn’t play that file ($reason).\nTrying another version…")
             Toast.makeText(this, "Switching to backup copy", Toast.LENGTH_SHORT).show()
-            start(index + 1, resume = false)
+            start(next, resume = false)
             if (pos > 0) player.seekTo(pos)
         } else {
             player.stop()
@@ -391,7 +434,7 @@ class PlayerActivity : ComponentActivity() {
         super.onPause()
         if (player.playbackState != Player.STATE_ENDED && player.currentPosition > 30_000) {
             // where you stopped, how long the tape is, and when — the store's Continue Watching shelf uses all three
-            val e = prefs.edit().putLong(fileId, player.currentPosition)
+            val e = prefs.edit().putLong(fileId, player.currentPosition).putInt("$fileId:disc", discPos)
                 .putLong("$fileId:at", System.currentTimeMillis())
             player.duration.takeIf { it != C.TIME_UNSET && it > 0 }?.let { e.putLong("$fileId:dur", it) }
             e.apply()
@@ -419,6 +462,7 @@ class PlayerActivity : ComponentActivity() {
                 .putExtra("dvd", tape.media == "DVD")
                 .putStringArrayListExtra("urls", ArrayList(ordered.map { it.url }))
                 .putStringArrayListExtra("formats", ArrayList(ordered.map { it.format }))
+                .putStringArrayListExtra("names", ArrayList(ordered.map { it.name }))
         }
     }
 }

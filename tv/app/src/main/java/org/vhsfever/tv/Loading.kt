@@ -67,11 +67,11 @@ private val TapeDark = Color(0xFF3E2412)
 private val Shell = Brush.verticalGradient(listOf(Color(0xFF22232B), Color(0xFF121319)))
 
 /** Pixels per mockup pixel on this screen. */
-@Composable internal fun unitPx(): Float = with(LocalDensity.current) { 1.px.toPx() }
+@Composable private fun unitPx(): Float = with(LocalDensity.current) { 1.px.toPx() }
 
 /** The 1280×720 mockup canvas, centred on the screen. */
 @Composable
-internal fun Mockup(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+private fun Mockup(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(Modifier.size(1280.px, 720.px), content = content)
     }
@@ -83,7 +83,7 @@ private fun InfiniteTransition.loop(ms: Int, label: String) =
     animateFloat(0f, 1f, infiniteRepeatable(tween(ms, easing = LinearEasing)), label = label)
 
 /** Navy store background with the faint light in the middle. */
-internal fun Modifier.storeGlow(y: Float = .4f) = drawBehind {
+private fun Modifier.storeGlow(y: Float = .4f) = drawBehind {
     drawRect(Ink.Navy)
     drawRect(Brush.radialGradient(listOf(Ink.NavyTop, Ink.Navy), Offset(size.width / 2, size.height * y), size.maxDimension * .55f))
 }
@@ -573,5 +573,97 @@ fun BufferingDisc() {
         Blinking("LOADING", "…", TextStyle(fontFamily = Type.Vt, fontSize = 24.fs, letterSpacing = 4f.fs, color = Color.White,
             shadow = Shadow(Color.Black, Offset(2f, 2f), 0f)), { blink < .5f },
             Modifier.align(Alignment.TopCenter).padding(top = 434.px))
+    }
+}
+
+/**
+ * Between discs of a multi-disc set: the same DVD player as the loading screen,
+ * tray sliding out with the finished disc, that disc lifting away, the next disc
+ * dropping in, tray closing. One pass, about 3.6 seconds.
+ */
+@Composable
+fun DiscChangeScreen(fromDisc: Int, toDisc: Int, totalDiscs: Int) {
+    val anim = rememberInfiniteTransition(label = "disc-change")
+    val blink by anim.loop(1000, "blink")
+    val on = { blink < .5f }
+    var started by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { started = true }
+    val t by androidx.compose.animation.core.animateFloatAsState(
+        if (started) 1f else 0f,
+        androidx.compose.animation.core.tween(3600, easing = LinearEasing), label = "change")
+    val p = unitPx()
+    fun ease(x: Float) = x.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+    val out = when {
+        t < .22f -> ease(t / .22f)
+        t < .78f -> 1f
+        else -> 1f - ease((t - .78f) / .22f)
+    }
+    // finished disc lifts away .30-.48, next disc drops in .52-.70
+    val lift = ease((t - .30f) / .18f)
+    val drop = ease((t - .52f) / .18f)
+    Box(Modifier.fillMaxSize().storeGlow()) {
+        Mockup {
+            Blinking(if (t < .78f) "OPEN " else "CLOSE ", "▶", vt(44f), on,
+                Modifier.padding(start = 44.px, top = 34.px))
+            Text("DVD", modifier = Modifier.align(Alignment.TopEnd).padding(end = 44.px, top = 38.px),
+                style = vt(30f, Color.White))
+            // tray first, so the player body hides it when shut (same as Tray)
+            Box(Modifier.offset(450.px, (160f + 200f * out).px).size(380.px, 200.px)
+                .shadow(18.px, RoundedCornerShape(bottomStart = 10.px, bottomEnd = 10.px))
+                .background(Brush.verticalGradient(listOf(Color(0xFF2E3039), Color(0xFF1C1D24))),
+                    RoundedCornerShape(bottomStart = 10.px, bottomEnd = 10.px))) {
+                Box(Modifier.align(Alignment.Center).size(176.px).background(Color(0xFF14151B), CircleShape))
+                if (lift < 1f) Disc(168f, { 0f }, Modifier.align(Alignment.Center)
+                    .graphicsLayer {
+                        translationY = -90f * lift * p; alpha = 1f - lift
+                        val s = 1f + lift * .18f; scaleX = s; scaleY = s
+                    })
+                if (drop > 0f) Disc(168f, { 0f }, Modifier.align(Alignment.Center)
+                    .graphicsLayer {
+                        translationY = -90f * (1f - drop) * p; alpha = drop
+                        val s = 1f + (1f - drop) * .18f; scaleX = s; scaleY = s
+                    })
+                val shown = if (drop > 0f) toDisc else fromDisc
+                Text("DISC $shown", modifier = Modifier.align(Alignment.Center)
+                    .offset(y = 62.px)
+                    .graphicsLayer { alpha = if (drop > 0f) drop else 1f - lift },
+                    style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold,
+                        fontSize = 17.fs, letterSpacing = 3f.fs, color = Ink.Dark))
+            }
+            val body = RoundedCornerShape(12.px)
+            Box(Modifier.offset(240.px, 150.px).size(800.px, 210.px).shadow(30.px, body)
+                .background(Brush.verticalGradient(listOf(Color(0xFF3A3E4A), Color(0xFF23252E), Color(0xFF1A1C24))), body)) {
+                Canvas(Modifier.offset(40.px, 30.px).size(260.px, 120.px)) {
+                    var y = 0f
+                    while (y < size.height) { drawRect(Color(0xFF15161C), Offset(0f, y), Size(size.width, 5f * p)); y += 14f * p }
+                }
+                Column(Modifier.offset(340.px, 40.px)) {
+                    Text("VIDEO FEVER", style = TextStyle(fontFamily = Type.Bowlby, fontSize = 26.fs, color = Ink.Cream))
+                    Text("DVD VIDEO PLAYER", modifier = Modifier.padding(top = 4.px),
+                        style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Medium,
+                            fontSize = 12.fs, letterSpacing = 3f.fs, color = Color(0xFF9AA0AE)))
+                }
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(44.px)
+                    .background(Brush.verticalGradient(listOf(Color(0xFF4A4E5A), Color(0xFF2A2D36))),
+                        RoundedCornerShape(bottomStart = 12.px, bottomEnd = 12.px))) {
+                    Box(Modifier.offset(206.px, 14.px).size(388.px, 10.px)
+                        .background(Color(0xFF07080B), RoundedCornerShape(3.px)))
+                    val glow = TextStyle(fontFamily = Type.Vt, fontSize = 24.fs, color = Cyan,
+                        shadow = Shadow(Cyan, Offset.Zero, 10f * p))
+                    Box(Modifier.align(Alignment.CenterEnd).padding(end = 30.px).size(130.px, 32.px)
+                        .background(Color(0xFF05060A), RoundedCornerShape(5.px)),
+                        contentAlignment = Alignment.Center) {
+                        Text(if (t < .78f) "OPEN" else "READ", style = glow,
+                            modifier = Modifier.graphicsLayer { alpha = if (t < .78f || on()) 1f else .35f })
+                    }
+                    Canvas(Modifier.align(Alignment.CenterStart).padding(start = 30.px).size(12.px)) {
+                        drawCircle(Color(0x6633FF88), size.minDimension); drawCircle(Color(0xFF33FF88))
+                    }
+                }
+            }
+            Caption(600, "Insert Disc $toDisc",
+                "Disc $fromDisc of $totalDiscs finished — swapping discs", on)
+        }
+        Scanlines(anim)
     }
 }
