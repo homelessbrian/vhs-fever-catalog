@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
@@ -251,14 +252,16 @@ private fun TitleLine(m: AppModel, f: FileItem) {
             color = C.text, fontSize = Type.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
             val (label, color) = when {
-                d?.status == "good" -> "Approved" to C.good
-                d?.status == "bad" -> "Marked bad" to C.bad
-                state == "matched" -> "Matched" to C.good
-                state == "check" -> "Check match" to C.warn
-                else -> "Not matched" to C.notMatched
+                d?.status == "good" -> "APPROVED" to C.good
+                d?.status == "bad" -> "MARKED BAD" to C.bad
+                state == "matched" -> "MATCHED" to C.good
+                state == "check" -> "CHECK MATCH" to C.warn
+                else -> "NOT MATCHED" to C.notMatched
             }
+            // Match state as a clerk's stamp, not a pill.
             Text(label, color = color, fontSize = Type.bodySmall, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clip(RoundedCornerShape(Radius.md)).border(1.dp, color, RoundedCornerShape(Radius.md))
+                modifier = Modifier.graphicsLayer { rotationZ = -2f }
+                    .border(2.dp, color, RoundedCornerShape(Radius.xs))
                     .padding(horizontal = Space.xs, vertical = Space.xxs))
             val shelf = if (d?.status == "good") {
                 val key = movie?.tmdbId?.let { "tmdb:$it" } ?: "title:${f.titleId}"
@@ -271,7 +274,6 @@ private fun TitleLine(m: AppModel, f: FileItem) {
                 m.foreignReason(f)?.let { "Non-English? $it" },
             ).joinToString(" · "), color = C.muted, fontSize = Type.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (f.name != f.titleName) Text(f.name, color = C.muted, fontSize = Type.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -310,7 +312,9 @@ private fun CoverStrip(m: AppModel, f: FileItem) {
     val coverSequel = sequelOf(listOfNotNull(shown?.itemTitle, shown?.label).joinToString(" "))
     val titleSequel = sequelOf(movie?.title ?: f.titleName)
     val coverMismatch = shown != null && coverSequel != null && coverSequel != titleSequel
-    Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+    Column(Modifier.clickable {
+        if (m.boxArt.titles.any { it.key == key }) m.open(Screen.BoxArtPick(key)) else m.open(Screen.BoxArt)
+    }, verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
         if (coverMismatch) Text("⚠ Cover may be the wrong movie — it looks like part $coverSequel",
             color = C.warn, fontSize = Type.body, fontWeight = FontWeight.Bold)
         SectionLabel(when {
@@ -378,7 +382,7 @@ private fun CropPanel(img: ImageBitmap, x: Pair<Float, Float>, y0: Float, y1: Fl
     val sw = ((x.second - x.first) * img.width).roundToInt().coerceIn(1, img.width - sx)
     val sy = (y0 * img.height).roundToInt().coerceIn(0, img.height - 1)
     val sh = ((y1 - y0) * img.height).roundToInt().coerceIn(1, img.height - sy)
-    Box(modifier.height(190.dp).clip(RoundedCornerShape(Radius.md)).background(C.panel2)
+    Box(modifier.height(150.dp).clip(RoundedCornerShape(Radius.md)).background(C.panel2)
         .border(1.dp, C.line, RoundedCornerShape(Radius.md)), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             // fill the panel, cropping the overflow evenly (panel shape differs from cut shape)
@@ -396,7 +400,7 @@ private fun CropPanel(img: ImageBitmap, x: Pair<Float, Float>, y0: Float, y1: Fl
 
 @Composable
 private fun CoverPanel(url: String?, label: String, modifier: Modifier, alignment: Alignment = Alignment.Center) {
-    Box(modifier.height(190.dp).clip(RoundedCornerShape(Radius.md)).background(C.panel2)
+    Box(modifier.height(150.dp).clip(RoundedCornerShape(Radius.md)).background(C.panel2)
         .border(1.dp, C.line, RoundedCornerShape(Radius.md)), contentAlignment = Alignment.Center) {
         if (url != null) CoverImage(url, Modifier.fillMaxSize(), alignment = alignment)
         Text(label, color = if (url != null) Color.White else C.muted, fontSize = Type.bodySmall, fontWeight = FontWeight.Bold,
@@ -715,7 +719,7 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
     }
     Column {
         Box(Modifier.fillMaxWidth().background(Color.Black), contentAlignment = Alignment.Center) {
-            Box(Modifier.heightIn(max = 210.dp).aspectRatio(16f / 9f)) {
+            Box(Modifier.heightIn(max = 180.dp).aspectRatio(16f / 9f)) {
                 AndroidView(factory = { PlayerView(it).apply { this.player = player; useController = true } },
                     update = { it.player = player }, modifier = Modifier.fillMaxSize())
                 discSub?.let { ds ->
@@ -743,7 +747,13 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
                 }
             }
         }
-        if (titles.size > 1) Row(Modifier.fillMaxWidth().background(C.panel)
+        var discOpen by remember(f.id) { mutableStateOf(false) }
+        if (titles.size > 1 || discTracks.size > 1 || subTracks.isNotEmpty())
+            Row(Modifier.fillMaxWidth().background(C.panel).padding(horizontal = Space.xs, vertical = Space.xxs)) {
+                VfLinkButton(if (discOpen) "Disc ▾" else "Disc ▸  episodes · audio · subtitles",
+                    onClick = { discOpen = !discOpen }, background = C.panel2)
+            }
+        if (discOpen && titles.size > 1) Row(Modifier.fillMaxWidth().background(C.panel)
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = Space.xs, vertical = Space.xxs),
             horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
@@ -759,7 +769,7 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
                 })
             }
         }
-        if (discTracks.size > 1) Row(Modifier.fillMaxWidth().background(C.panel)
+        if (discOpen && discTracks.size > 1) Row(Modifier.fillMaxWidth().background(C.panel)
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = Space.xs, vertical = Space.xxs),
             horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
@@ -776,7 +786,7 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
                 })
             }
         }
-        if (subTracks.isNotEmpty()) Row(Modifier.fillMaxWidth().background(C.panel)
+        if (discOpen && subTracks.isNotEmpty()) Row(Modifier.fillMaxWidth().background(C.panel)
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = Space.xs, vertical = Space.xxs),
             horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {

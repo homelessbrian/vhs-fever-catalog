@@ -246,7 +246,7 @@ fun BoxAlignScreen(m: AppModel, key: String, spineFrom: String? = null) {
                     // a wrap scanned front | spine | back: swap which side is the front
                     if (!spineMode && a.folds != null) Chip("Flip front and back", a.flip == true, { a = a.copy(flip = a.flip != true) })
                 }
-                SectionLabel("How it will look")
+                SectionLabel("Exact TV cut — front · spine · back")
                 Row(Modifier.fillMaxWidth().height(170.dp), horizontalArrangement = Arrangement.spacedBy(Space.xs, Alignment.CenterHorizontally)) {
                     val f = a.folds
                     if (f != null) {

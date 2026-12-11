@@ -180,7 +180,7 @@ fun BoxArtPickScreen(m: AppModel, key: String) {
                     picked == "none" -> "Showing the TMDB poster. Tap a box to use it instead."
                     picked != null -> "Showing your pick. Tap another box to change it."
                     onTv != null -> "Showing the box on the TV now. Tap another to change it."
-                    t.sure -> "The bot picked the box marked BOT. Tap any box to use it instead."
+                    t.sure -> "Best pick is highlighted. Tap any box to use it."
                     listed.isEmpty() -> "No boxes found yet — the TV shows the TMDB poster. Try searching below."
                     else -> "The bot isn't sure. Tap the right box — a full wrap gives the TV a real back and spine too."
                 } + if (listed.any { it.kind != "wrap" }) " Two pictures? Tap the front, then “Use as the back” on the other. " +
@@ -195,7 +195,7 @@ fun BoxArtPickScreen(m: AppModel, key: String) {
             } }
             if (tab == 0) items(listed, key = { it.id }) { c ->
                 val chosen = picked == c.id || (picked == null && onTv == c.id)
-                ArtCard(c, chosen = chosen, bot = t.botPick == c.id && t.sure, onTv = onTv == c.id, flipped = b.isFlipped(key, c),
+                ArtCard(c, chosen = chosen || (t.botPick == c.id && t.sure), bot = t.botPick == c.id && t.sure, onTv = onTv == c.id, flipped = b.isFlipped(key, c),
                     isBack = b.backs[key]?.id == c.id, isSpine = b.spines[key]?.first?.id == c.id,
                     onPick = { if (!chosen) { b.pick(key, c.id, c.takeIf { it.source == "manual" }); m.showToast("Cover saved"); m.back() } }, onLook = { big = c },
                     onBack = if (chosen || c.kind == "wrap") null else ({ b.setBack(key, if (b.backs[key]?.id == c.id) null else c) }))

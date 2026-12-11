@@ -32,6 +32,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,7 +61,7 @@ fun MovieScreen(m: AppModel, fileId: String) {
     val (current, _) = m.movieFor(f)
     val rel0 = m.releaseFor(f)
     var chosen by remember(fileId) { mutableStateOf(current) }
-    var query by remember(fileId) { mutableStateOf(f.titleName) }
+    var query by remember(fileId) { mutableStateOf(current?.takeIf { !it.isManual && !it.isNoMatch }?.title ?: f.suggestions.firstOrNull()?.title ?: f.titleName) }
     var results by remember(fileId) { mutableStateOf(f.suggestions) }
     var searching by remember { mutableStateOf(false) }
     var searchError by remember { mutableStateOf<String?>(null) }
@@ -88,6 +89,7 @@ fun MovieScreen(m: AppModel, fileId: String) {
         }
     }
 
+    LaunchedEffect(fileId) { if (query.isNotBlank()) runSearch() }
     fun loadDetails(mv: Movie) {
         if (details.containsKey(mv.key)) return
         details[mv.key] = null
@@ -159,7 +161,7 @@ fun MovieScreen(m: AppModel, fileId: String) {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.md))
                     .background(if (isChosen) C.chosenBg else C.panel)
                     .border(1.dp, if (isChosen) C.good else C.line, RoundedCornerShape(Radius.md))
-                    .clickable { expanded = if (open) null else rowKey; if (!open) loadDetails(mv) }.padding(Space.xs),
+                    .clickable { pick(mv) }.padding(Space.xs),
                     verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), modifier = Modifier.alpha(if (mv.tooNew) 0.65f else 1f)) {
                         Box(Modifier.size(if (open) 70.dp else 46.dp, if (open) 105.dp else 69.dp).clip(RoundedCornerShape(Radius.xs)).background(C.panel2)) {
@@ -170,6 +172,7 @@ fun MovieScreen(m: AppModel, fileId: String) {
                             Text(listOfNotNull(mv.year, mv.genres.take(3).joinToString(" · ").ifEmpty { null }).joinToString(" · "),
                                 color = C.muted, fontSize = Type.bodySmall)
                             if (mv.tooNew) Text("Too new for a ${ceiling ?: ""} tape", color = C.bad, fontSize = Type.bodySmall)
+                            Text(if (idx == 0) "Best guess — tap to use" else "Tap to use", color = C.good, fontSize = Type.bodySmall, fontWeight = FontWeight.Bold)
                             if (open && !mv.overview.isNullOrBlank()) Text(mv.overview, color = C.muted, fontSize = Type.bodySmall, maxLines = 4, overflow = TextOverflow.Ellipsis)
                         }
                     }
