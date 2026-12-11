@@ -135,8 +135,8 @@ fun BoxAlignScreen(m: AppModel, key: String, spineFrom: String? = null) {
                 else "Drag the blue lines in to trim any border around the front. Pinch to zoom in.", color = C.muted, fontSize = Type.body)
             val img = bmp
             if (img == null) {
-                if (loadError != null) ErrorState(loadError, Modifier.fillMaxWidth())
-                else LoadingState("Loading the picture…", Modifier.fillMaxWidth())
+                loadError?.let { ErrorState(it, Modifier.fillMaxWidth())
+                } ?: LoadingState("Loading the picture…", Modifier.fillMaxWidth())
             }
             else {
                 val state = rememberUpdatedState(a)
