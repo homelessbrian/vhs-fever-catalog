@@ -241,6 +241,12 @@ private fun VerdictLine(m: AppModel, f: FileItem) {
 private fun MediaSwitch(m: AppModel, f: FileItem) {
     val chosen = m.decisionFor(f)?.release?.media
         ?: if (f.name.endsWith(".iso", true) || f.tapeName?.contains("DVD") == true) "DVD" else "VHS"
+    // Save the shown format right away, so going off to pick a match and
+    // coming back doesn't reset it to VHS.
+    LaunchedEffect(f.id) {
+        if (m.decisionFor(f)?.release?.media == null)
+            m.update(f.id) { it.copy(release = m.releaseFor(f).copy(media = chosen)) }
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Format", color = C.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         listOf("VHS", "DVD").forEach { media ->
