@@ -2,6 +2,7 @@ package org.vhsfever.review
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,7 +52,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import coil.imageLoader
+import coil.request.ImageRequest
+import coil.request.SuccessResult
+import kotlin.math.roundToInt
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -266,7 +275,12 @@ private fun TitleLine(m: AppModel, f: FileItem) {
     }
 }
 
-/** Front / spine / back at a glance. Poster front when there's no box; labeled placeholders when missing. */
+/**
+ * Front / spine / back at a glance, cut exactly as the TV box will be:
+ * Brian's saved line-up (folds, trim, rotate, flip) when there is one,
+ * else the bot's detected folds, else standard sleeve proportions
+ * (labeled an estimate). Poster front when there's no box.
+ */
 @Composable
 private fun CoverStrip(m: AppModel, f: FileItem) {
     val (movie, _) = m.movieFor(f)
@@ -275,24 +289,96 @@ private fun CoverStrip(m: AppModel, f: FileItem) {
     val shown = t?.let { m.boxArt.shown(it) }
     val pick = m.boxArt.posterPicks[key]
     val poster = pick?.let { if (it.startsWith("https://")) it else "https://image.tmdb.org/t/p/w342$it" } ?: movie?.poster
-    val front = shown?.thumb ?: poster
-    val back = m.boxArt.backs[key]?.thumb ?: shown?.takeIf { it.kind == "wrap" || it.hasBack }?.thumb
-    val spine = m.boxArt.spines[key]?.first?.thumb ?: shown?.takeIf { it.kind == "wrap" }?.thumb
-    // A wrap is back | spine | front in one picture (front | spine | back
-    // when flipped): each panel crops to its own part instead of showing
-    // the whole wrap three times.
+    val saved = shown?.let { m.boxArt.adjustFor(key, it) }
     val wrap = shown?.kind == "wrap"
-    val flipped = shown?.let { m.boxArt.isFlipped(key, it) } == true
-    val frontAlign = if (!wrap) Alignment.Center else if (flipped) Alignment.CenterStart else Alignment.CenterEnd
-    val backAlign = if (back != shown?.thumb || !wrap) Alignment.Center
-        else if (flipped) Alignment.CenterEnd else Alignment.CenterStart
+    val folds = saved?.folds ?: if (wrap) shown?.folds ?: (0.442f to 0.558f) else null
+    val estimate = shown != null && wrap && saved?.folds == null && shown.folds == null
+    val a = (saved ?: Adjust(shown?.sleeve ?: "", folds)).let {
+        it.copy(folds = folds, flip = it.flip ?: shown?.let { c -> m.boxArt.isFlipped(key, c) })
+    }
+    val bmp = rememberCoverBitmap(shown?.url, a.rotate)
+    val spinePick = m.boxArt.spines[key]
+    val spineBmp = rememberCoverBitmap(spinePick?.first?.url, spinePick?.second?.rotate ?: 0)
+    val backPick = m.boxArt.backs[key]
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        SectionLabel(if (shown != null) "Cover" else "Cover — poster (no box yet)")
+        SectionLabel(when {
+            shown == null -> "Cover — poster (no box yet)"
+            estimate -> "Cover — estimated cut, line it up to be sure"
+            else -> "Cover — as it will look on the TV"
+        })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CoverPanel(front, "FRONT", Modifier.weight(1.4f), frontAlign)
-            CoverPanel(spine, "SPINE", Modifier.weight(0.45f), Alignment.Center)
-            CoverPanel(back, "BACK", Modifier.weight(1.4f), backAlign)
+            // FRONT
+            when {
+                shown != null && bmp != null && folds != null ->
+                    CropPanel(bmp, if (a.flip == true) a.left to folds.first else folds.second to a.right,
+                        a.top, a.bottom, "FRONT", Modifier.weight(1.4f))
+                shown != null && bmp != null ->
+                    CropPanel(bmp, a.left to a.right, a.top, a.bottom, "FRONT", Modifier.weight(1.4f))
+                else -> CoverPanel(shown?.thumb ?: poster, "FRONT", Modifier.weight(1.4f))
+            }
+            // SPINE: Brian's marked spine wins, else the wrap's fold strip
+            when {
+                spinePick != null && spineBmp != null ->
+                    CropPanel(spineBmp, spinePick.second.left to spinePick.second.right,
+                        spinePick.second.top, spinePick.second.bottom, "SPINE", Modifier.weight(0.45f))
+                shown != null && bmp != null && folds != null ->
+                    CropPanel(bmp, folds, a.top, a.bottom, "SPINE", Modifier.weight(0.45f))
+                else -> CoverPanel(spinePick?.first?.thumb, "SPINE", Modifier.weight(0.45f))
+            }
+            // BACK: separate back picture wins, else the wrap's other side
+            when {
+                backPick != null -> CoverPanel(backPick.thumb, "BACK", Modifier.weight(1.4f))
+                shown != null && bmp != null && folds != null ->
+                    CropPanel(bmp, if (a.flip == true) folds.second to a.right else a.left to folds.first,
+                        a.top, a.bottom, "BACK", Modifier.weight(1.4f))
+                shown?.hasBack == true -> CoverPanel(shown.thumb, "BACK", Modifier.weight(1.4f))
+                else -> CoverPanel(null, "BACK", Modifier.weight(1.4f))
+            }
         }
+    }
+}
+
+/** Load a cover picture (turned as lined up) for exact panel crops. */
+@Composable
+private fun rememberCoverBitmap(url: String?, rotate: Int): ImageBitmap? {
+    val ctx = LocalContext.current
+    var bmp by remember(url, rotate) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(url, rotate) {
+        bmp = null
+        if (url == null) return@LaunchedEffect
+        val r = ctx.imageLoader.execute(
+            ImageRequest.Builder(ctx).data(url).allowHardware(false).size(1200).build())
+        val orig = ((r as? SuccessResult)?.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+        bmp = orig?.let { o ->
+            if (rotate == 0) o.asImageBitmap()
+            else android.graphics.Bitmap.createBitmap(o, 0, 0, o.width, o.height,
+                android.graphics.Matrix().apply { postRotate(rotate.toFloat()) }, true).asImageBitmap()
+        }
+    }
+    return bmp
+}
+
+/** One exact cut piece of the cover picture, same fractions the box job cuts for the TV. */
+@Composable
+private fun CropPanel(img: ImageBitmap, x: Pair<Float, Float>, y0: Float, y1: Float,
+                      label: String, modifier: Modifier) {
+    val sx = (x.first * img.width).roundToInt().coerceIn(0, img.width - 1)
+    val sw = ((x.second - x.first) * img.width).roundToInt().coerceIn(1, img.width - sx)
+    val sy = (y0 * img.height).roundToInt().coerceIn(0, img.height - 1)
+    val sh = ((y1 - y0) * img.height).roundToInt().coerceIn(1, img.height - sy)
+    Box(modifier.height(190.dp).clip(RoundedCornerShape(10.dp)).background(C.panel2)
+        .border(1.dp, C.line, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            // fill the panel, cropping the overflow evenly (panel shape differs from cut shape)
+            val scale = maxOf(size.width / sw, size.height / sh)
+            val dw = (sw * scale).roundToInt(); val dh = (sh * scale).roundToInt()
+            drawImage(img, srcOffset = IntOffset(sx, sy), srcSize = IntSize(sw, sh),
+                dstOffset = IntOffset(((size.width - dw) / 2).roundToInt(), ((size.height - dh) / 2).roundToInt()),
+                dstSize = IntSize(dw, dh))
+        }
+        Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.align(Alignment.BottomCenter).clip(RoundedCornerShape(6.dp))
+                .background(Color(0x99000000)).padding(horizontal = 7.dp, vertical = 2.dp))
     }
 }
 
