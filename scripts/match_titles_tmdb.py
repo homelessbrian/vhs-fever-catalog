@@ -40,8 +40,10 @@ API = "https://api.themoviedb.org/3"
 # tie-break also covers a perfect (≥0.95) leader whose runner-up is no
 # credible rival (see title_search._credible_rival). Version 10: a year
 # dotted onto the end of the name ("Disco Godfather.1979", DVD-rip style)
-# is dropped before searching, so those titles are searched again.
-MATCHER_VERSION = 10
+# is dropped before searching, so those titles are searched again. Version 11:
+# series-looking titles ("Series One To Three", box sets) are searched on TMDB
+# TV by cleaned series name, so TV DVDs match the show.
+MATCHER_VERSION = 11
 KEEP_STATUSES = {"one_likely_candidate", "one_likely_episode", "skipped_tape_opening",
                  "skipped_commercial_or_promo", "skipped_not_english", "skipped_adult"}
 # File names that are a piece of a tape, not the film itself: the Archive
@@ -336,7 +338,11 @@ def main() -> None:
         res = title_search.search(query, find=raw_find("movie"), **common)
         if res["confidence"] in {"none", "weak"}:
             # TV specials and video collections of shows live under TV on TMDB.
-            tv = title_search.search(query, find=raw_find("tv"), max_tries=3, **common)
+            # Series DVDs ("The Mighty Boosh Series One To Three (DVD ISOs)")
+            # search by cleaned series name; never overrides a confident movie.
+            sq = title_search.series_query(query)
+            tv_query = sq["name"] if sq["looks_like_series"] else query
+            tv = title_search.search(tv_query, find=raw_find("tv"), max_tries=3, **common)
             order = ["none", "weak", "several", "likely", "sure"]
             if order.index(tv["confidence"]) > order.index(res["confidence"]):
                 tv["tried"] = res["tried"] + tv["tried"]

@@ -105,8 +105,8 @@ object Tmdb {
     }
 
     /** Every English or wordless poster TMDB has for a movie, English first, best liked first. */
-    fun posters(id: Int): List<Poster> {
-        val o = JSONObject(Http.request("$API/movie/$id/images?include_image_language=en,null", headers = auth))
+    fun posters(id: Int, type: String = "movie"): List<Poster> {
+        val o = JSONObject(Http.request("$API/${if (type == "tv") "tv" else "movie"}/$id/images?include_image_language=en,null", headers = auth))
         return o.optJSONArray("posters").objects().mapNotNull { p ->
             val path = p.optStringOrNull("file_path") ?: return@mapNotNull null
             Poster(path, p.optStringOrNull("iso_639_1"), p.optInt("vote_count"), p.optDouble("vote_average", 0.0),
@@ -119,11 +119,12 @@ object Tmdb {
     data class Summary(val title: String, val year: String?, val poster: String?, val overview: String?, val runtime: Int?,
                        val director: String?, val cast: List<String>, val genres: List<String>, val imdbId: String?)
 
-    fun summary(id: Int): Summary {
-        val o = JSONObject(Http.request("$API/movie/$id?append_to_response=credits", headers = auth))
-        val credits = o.optJSONObject("credits")
+    fun summary(id: Int, type: String = "movie"): Summary {
+        val kind = if (type == "tv") "tv" else "movie"
+        val o = JSONObject(Http.request("$API/$kind/$id?append_to_response=${if (kind == "tv") "aggregate_credits" else "credits"}", headers = auth))
+        val credits = o.optJSONObject("credits") ?: o.optJSONObject("aggregate_credits")
         return Summary(
-            o.optStringOrNull("title") ?: "", o.optStringOrNull("release_date")?.take(4),
+            o.optStringOrNull("title") ?: o.optStringOrNull("name") ?: "", (o.optStringOrNull("release_date") ?: o.optStringOrNull("first_air_date"))?.take(4),
             o.optStringOrNull("poster_path")?.let { "https://image.tmdb.org/t/p/w342$it" }, o.optStringOrNull("overview"),
             o.optInt("runtime").takeIf { it > 0 },
             credits?.optJSONArray("crew").objects().firstOrNull { it.optString("job") == "Director" }?.optStringOrNull("name"),
@@ -138,7 +139,8 @@ object Tmdb {
     /** IMDb link, runtime, genres and physical (VHS/DVD) release dates by country. */
     fun details(m: Movie): Details {
         if (m.source != "tmdb" || m.tmdbId == 0) return Details(m.imdbId, null, m.genres, emptyList())
-        val o = JSONObject(Http.request("$API/movie/${m.tmdbId}?append_to_response=release_dates,external_ids", headers = auth))
+        val kind = if (m.type == "tv") "tv" else "movie"
+        val o = JSONObject(Http.request("$API/$kind/${m.tmdbId}?append_to_response=${if (kind == "tv") "external_ids" else "release_dates,external_ids"}", headers = auth))
         val imdb = o.optJSONObject("external_ids")?.optStringOrNull("imdb_id") ?: o.optStringOrNull("imdb_id")
         val physical = mutableListOf<Pair<String, String>>()
         for (c in o.optJSONObject("release_dates")?.optJSONArray("results").objects()) {

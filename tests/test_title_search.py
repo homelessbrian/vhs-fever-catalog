@@ -421,3 +421,22 @@ class MatcherEightTests(unittest.TestCase):
         cands = [dict(title="The Keegans", release_date="1976-05-03", popularity=5, tmdb_id=1)]
         ranked = ts.rank("The Keegans TV Movie", cands, ceiling=None, hint_year=1976, minutes=20)
         assert ts.confidence(ranked, 20) != "sure"
+
+
+class SeriesQuery(unittest.TestCase):
+    def test_mighty_boosh_range_title_season_from_file(self):
+        sq = ts.series_query("The Mighty Boosh Series One To Three (DVD ISOs)",
+                             "THE_MIGHTY_BOOSH_S1_DVD1.iso")
+        self.assertEqual(sq, {"name": "The Mighty Boosh", "season": 1, "looks_like_series": True})
+        sq = ts.series_query("The Mighty Boosh Series One To Three (DVD ISOs)",
+                             "THE_MIGHTY_BOOSH_S2_DVD1.iso")
+        self.assertEqual(sq["season"], 2)
+
+    def test_single_series_and_box_set(self):
+        self.assertEqual(ts.series_query("Fawlty Towers Series 2")["season"], 2)
+        sq = ts.series_query("Blackadder: The Complete Series Box Set")
+        self.assertTrue(sq["looks_like_series"])
+        self.assertIn("Blackadder", sq["name"])
+
+    def test_movie_title_is_not_a_series(self):
+        self.assertFalse(ts.series_query("Ghostbusters II")["looks_like_series"])

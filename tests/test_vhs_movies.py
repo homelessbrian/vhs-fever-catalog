@@ -295,3 +295,68 @@ class TvFeed(unittest.TestCase):
 
     def test_archive_url_encodes_like_the_tv(self):
         self.assertEqual(vm.archive_url("item", "A B/[c] é.mp4"), "https://archive.org/download/item/A%20B/%5Bc%5D%20%C3%A9.mp4")
+
+
+class TvSeriesMatching(unittest.TestCase):
+    def _mock_tmdb(self, responses):
+        """Patch urlopen: responses maps URL substring -> JSON dict."""
+        import io, json as _json
+        from unittest import mock
+        def fake(req, timeout=30):
+            url = req.full_url
+            for frag, payload in responses.items():
+                if frag in url:
+                    return io.BytesIO(_json.dumps(payload).encode())
+            return io.BytesIO(b'{"results": []}')
+        return mock.patch.object(vm.urllib.request, "urlopen", fake)
+
+    def test_hand_series_matches_tv_with_season(self):
+        entries = [{"page": "boosh", "file": "THE_MIGHTY_BOOSH_S1_DVD1.iso",
+                    "title": "The Mighty Boosh Series One To Three (DVD ISOs)"}]
+        cache = {}
+        with self._mock_tmdb({
+            "/search/movie": {"results": [{"id": 1, "title": "The Mighty Boosh", "vote_count": 5}]},
+            "/search/tv": {"results": [{"id": 4209, "name": "The Mighty Boosh", "vote_count": 100}]},
+        }):
+            out = vm.tmdb_search_hand(entries, cache, "token")
+        match = out[("boosh", "the_mighty_boosh_s1_dvd1")]
+        self.assertEqual(match, {"kind": "tv", "tmdb_id": 4209, "season": 1})
+
+    def test_exact_movie_never_overridden_by_tv(self):
+        entries = [{"page": "p", "file": "Show Series 1.iso", "title": "Show Series 1"}]
+        with self._mock_tmdb({
+            "/search/movie": {"results": [{"id": 7, "title": "Show Series 1", "vote_count": 3}]},
+            "/search/tv": {"results": [{"id": 8, "name": "Show", "vote_count": 999}]},
+        }):
+            out = vm.tmdb_search_hand(entries, {}, "token")
+        self.assertEqual(list(out.values())[0]["kind"], "movie")
+
+    def test_ambiguous_tv_stays_unmatched(self):
+        entries = [{"page": "p", "file": "Boosh S1.iso", "title": "Boosh Series 1"}]
+        with self._mock_tmdb({
+            "/search/tv": {"results": [{"id": 8, "name": "The Mighty Boosh", "vote_count": 999}]},
+        }):
+            out = vm.tmdb_search_hand(entries, {}, "token")
+        self.assertEqual(out, {})
+
+    def test_tv_details_season_poster_and_episodes(self):
+        cache = {}
+        with self._mock_tmdb({
+            "/tv/4209/season/1": {"name": "Series 1", "poster_path": "/s1.jpg",
+                                  "episodes": [{"episode_number": 1, "name": "Killeroo"},
+                                               {"episode_number": 2, "name": "Mutants"}]},
+            "/tv/4209": {"name": "The Mighty Boosh", "first_air_date": "2004-05-18",
+                         "poster_path": "/show.jpg", "backdrop_path": None,
+                         "genres": [{"name": "Comedy"}, {"name": "Sci-Fi & Fantasy"}],
+                         "episode_run_time": [30], "overview": "Vince and Howard.",
+                         "vote_count": 100, "external_ids": {"imdb_id": "tt0416396"}},
+        }):
+            vm.tmdb_tv_details([(4209, 1)], cache, "token", delay=0)
+        info = vm.tv_info(cache, 4209, 1)
+        self.assertEqual(info["type"], "tv")
+        self.assertEqual(info["title"], "The Mighty Boosh — Series 1")
+        self.assertEqual(info["year"], "2004")
+        self.assertTrue(info["poster"].endswith("/s1.jpg"))
+        self.assertEqual(info["genres"], ["Comedy", "Sci-Fi"])
+        self.assertEqual(info["episodes"], [{"n": 1, "name": "Killeroo"}, {"n": 2, "name": "Mutants"}])
+        self.assertTrue(vm.tv_info(cache, 4209, None)["poster"].endswith("/show.jpg"))

@@ -43,6 +43,7 @@ import kids_tapes  # noqa: E402
 import imdb_genres  # noqa: E402
 import unsure_kinds  # noqa: E402
 import hand_added  # noqa: E402
+import title_search  # noqa: E402
 
 MIN_SECONDS = 40 * 60
 DROP_CATEGORIES = {"tv_recording", "vhs_opening_or_previews", "other_media_release"}
@@ -50,7 +51,11 @@ MODEL_FILES = ("archive-items", "recordings", "editions", "titles", "artwork", "
 
 TMDB = "https://api.themoviedb.org/3"
 IMG = "https://image.tmdb.org/t/p/"
-GENRE_NAMES = {"Science Fiction": "Sci-Fi", "TV Movie": "TV Movie"}
+GENRE_NAMES = {"Science Fiction": "Sci-Fi", "TV Movie": "TV Movie",
+               # TMDB TV genre names -> the shelf names the apps use.
+               "Sci-Fi & Fantasy": "Sci-Fi", "Action & Adventure": "Action",
+               "War & Politics": "War", "Kids": "Family", "News": "Documentary",
+               "Reality": "Documentary", "Talk": "Documentary", "Soap": "Drama"}
 
 
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -173,7 +178,7 @@ def tmdb_details(ids: list[int], cache: dict[str, Any], token: str | None, delay
         if d is None:
             continue
         cache[str(i)] = {
-            "tmdb_id": i, "imdb_id": d.get("imdb_id") or None, "title": d.get("title"), "year": (d.get("release_date") or "")[:4] or None,
+            "tmdb_id": i, "type": "movie", "imdb_id": d.get("imdb_id") or None, "title": d.get("title"), "year": (d.get("release_date") or "")[:4] or None,
             "genres": [GENRE_NAMES.get(g["name"], g["name"]) for g in d.get("genres") or [] if g.get("name")],
             "runtime": d.get("runtime") or None,
             "poster": IMG + "w342" + d["poster_path"] if d.get("poster_path") else None,
@@ -184,39 +189,139 @@ def tmdb_details(ids: list[int], cache: dict[str, Any], token: str | None, delay
     return calls
 
 
+def _tmdb_get(path: str, token: str) -> dict[str, Any] | None:
+    req = urllib.request.Request(f"{TMDB}{path}", headers={"Authorization": f"Bearer {token}",
+                                                            "Accept": "application/json"})
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.load(r)
+        except Exception:  # noqa: BLE001 - retry, then leave it for the next run
+            time.sleep(2 * (attempt + 1))
+    return None
+
+
+def tmdb_tv_details(pairs: list[tuple[int, int | None]], cache: dict[str, Any],
+                    token: str | None, delay: float = 0.05) -> int:
+    """Fills cache["tv:<id>"] (and season poster cache) for TV matches.
+
+    Info mirrors tmdb_details but type="tv": title carries the season when
+    known ("The Mighty Boosh — Series 1"), year is first_air_date's year,
+    poster is the season poster when the season is known, else the series
+    poster. Returns lookups made."""
+    calls = 0
+    for i, season in sorted(set(pairs)):
+        key = f"tv:{i}"
+        if token and not (key in cache and "votes" in cache[key]):
+            d = _tmdb_get(f"/tv/{i}?" + urllib.parse.urlencode(
+                {"language": "en-US", "append_to_response": "external_ids"}), token)
+            calls += 1
+            time.sleep(delay)
+            if d is not None:
+                cache[key] = {
+                    "tmdb_id": i, "type": "tv",
+                    "imdb_id": (d.get("external_ids") or {}).get("imdb_id") or None,
+                    "title": d.get("name"), "year": (d.get("first_air_date") or "")[:4] or None,
+                    "genres": [GENRE_NAMES.get(g["name"], g["name"]) for g in d.get("genres") or [] if g.get("name")],
+                    "runtime": (d.get("episode_run_time") or [None])[0],
+                    "poster": IMG + "w342" + d["poster_path"] if d.get("poster_path") else None,
+                    "backdrop": IMG + "w780" + d["backdrop_path"] if d.get("backdrop_path") else None,
+                    "overview": (d.get("overview") or "")[:600] or None,
+                    "votes": d.get("vote_count") or 0,
+                }
+        if season and token and f"{key}:s{season}" not in cache:
+            d = _tmdb_get(f"/tv/{i}/season/{season}?" + urllib.parse.urlencode({"language": "en-US"}), token)
+            calls += 1
+            time.sleep(delay)
+            if d is not None:
+                cache[f"{key}:s{season}"] = {
+                    "poster": IMG + "w342" + d["poster_path"] if d.get("poster_path") else None,
+                    "name": d.get("name"),
+                    # TMDB doesn't know disc layouts; the disc knows title order
+                    # (IFO TT_SRPT). Publishing the season's episode list lets the
+                    # apps label disc titles with episode names in order.
+                    "episodes": [{"n": ep.get("episode_number"), "name": ep.get("name")}
+                                 for ep in d.get("episodes") or [] if ep.get("name")]}
+    return calls
+
+
+def tv_info(cache: dict[str, Any], tmdb_id: int, season: int | None) -> dict[str, Any] | None:
+    """The publishable info for a TV match, season poster/title applied."""
+    base = cache.get(f"tv:{tmdb_id}")
+    if not base:
+        return None
+    info = dict(base)
+    if season:
+        info["title"] = f"{base['title']} — Series {season}"
+        season_info = cache.get(f"tv:{tmdb_id}:s{season}") or {}
+        if season_info.get("poster"):
+            info["poster"] = season_info["poster"]
+        if season_info.get("episodes"):
+            info["episodes"] = season_info["episodes"]
+    return info
+
+
 def tmdb_search_hand(entries: list[dict[str, Any]], cache: dict[str, Any],
-                     token: str | None) -> dict[str, int]:
-    """TMDB id by exact title for hand-added entries with no IMDb id (Brian,
-    2026-12-10: hand-adds must auto-match). Exact normalized title only; the
-    most-voted exact hit wins. Cached in the TMDB cache under hand:<title>."""
+                     token: str | None) -> dict[tuple[str, str], dict[str, Any]]:
+    """TMDB match by exact title for hand-added entries with no IMDb id
+    (Brian, 2026-12-10: hand-adds must auto-match). Movies first; when no
+    exact movie hit and the title looks like a series (or the cleaned series
+    name differs), TMDB TV is searched by cleaned series name — TV DVDs like
+    "The Mighty Boosh Series One To Three (DVD ISOs)" match the show, with
+    the season read from the file name (S1/S2). Exact normalized name only;
+    most-voted exact hit wins; ambiguous stays unmatched. Returns
+    {(page, file stem): {"kind", "tmdb_id", "season"}}. Cached under
+    hand:<title> (movie, legacy) and handtv:<series name>."""
     def norm(x: str) -> str:
         return re.sub(r"[^a-z0-9]", "", (x or "").lower())
-    out: dict[str, int] = {}
-    for e in entries:
-        if e.get("imdb_id") or not e.get("title"):
-            continue
-        title = e["title"]
-        key = "hand:" + norm(title)
-        if cache.get(key):
-            out[title] = cache[key]
-            continue
-        if not token:
-            continue
-        url = f"{TMDB}/search/movie?" + urllib.parse.urlencode(
-            {"query": title, "include_adult": "true", "language": "en-US"})
+
+    def search(kind: str, query: str) -> list[dict[str, Any]]:
+        url = f"{TMDB}/search/{kind}?" + urllib.parse.urlencode(
+            {"query": query, "include_adult": "true", "language": "en-US"})
         req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}",
                                                    "Accept": "application/json"})
         try:
             with urllib.request.urlopen(req, timeout=30) as r:
-                hits = json.load(r).get("results") or []
+                return json.load(r).get("results") or []
         except Exception:  # noqa: BLE001 - leave it for the next run
+            return []
+
+    out: dict[tuple[str, str], dict[str, Any]] = {}
+    for e in entries:
+        if e.get("imdb_id") or not e.get("title"):
             continue
+        title = e["title"]
+        sq = title_search.series_query(title, e.get("file"))
+        key = (e["page"], hand_added.stem(e["file"]))
+        movie_key = "hand:" + norm(title)
+        if cache.get(movie_key):
+            out[key] = {"kind": "movie", "tmdb_id": cache[movie_key], "season": None}
+            continue
+        tv_key = "handtv:" + norm(sq["name"])
+        if sq["looks_like_series"] and cache.get(tv_key):
+            out[key] = {"kind": "tv", "tmdb_id": cache[tv_key], "season": sq["season"]}
+            continue
+        if not token:
+            continue
+        hits = search("movie", title)
         exact = [h for h in hits if norm(h.get("title") or "") == norm(title)
                  or norm(h.get("original_title") or "") == norm(title)]
         if exact:
             best = max(exact, key=lambda h: h.get("vote_count") or 0)
-            out[title] = best["id"]
-            cache[key] = best["id"]
+            out[key] = {"kind": "movie", "tmdb_id": best["id"], "season": None}
+            cache[movie_key] = best["id"]
+            time.sleep(0.05)
+            continue
+        # No exact movie: a series title (or a hand title whose cleaned name
+        # differs) gets a TV search by series name. Never overrides a movie.
+        if sq["looks_like_series"] or norm(sq["name"]) != norm(title):
+            hits = search("tv", sq["name"])
+            exact = [h for h in hits if norm(h.get("name") or "") == norm(sq["name"])
+                     or norm(h.get("original_name") or "") == norm(sq["name"])]
+            if exact:
+                best = max(exact, key=lambda h: h.get("vote_count") or 0)
+                out[key] = {"kind": "tv", "tmdb_id": best["id"], "season": sq["season"]}
+                cache[tv_key] = best["id"]
         time.sleep(0.05)
     return out
 
@@ -430,7 +535,7 @@ def clean_title(text: str) -> str:
 
 # What the TV app reads from the movie list; everything else is only for the review app.
 _TV_TITLE = ("id", "t", "adult", "genres", "kids", "hand")
-_TV_MOVIE = ("tmdb_id", "title", "year", "poster", "overview", "backdrop", "votes")
+_TV_MOVIE = ("tmdb_id", "type", "title", "year", "poster", "overview", "backdrop", "votes", "episodes")
 _TV_GUESS = ("tmdb_id", "title", "release_date", "poster", "overview", "media_type")
 _TV_SRC = ("id", "ok", "role", "n", "item", "dur", "url", "fmt", "lab", "tg", "pk", "hide")
 
@@ -496,9 +601,18 @@ def hand_entry_for(title: dict[str, Any], entries: list[dict[str, Any]]) -> dict
     return None
 
 
+def hand_info(cache: dict[str, Any], match: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Publishable info for a hand match (movie or TV), from the TMDB cache."""
+    if not match:
+        return None
+    if match.get("kind") == "tv":
+        return tv_info(cache, match["tmdb_id"], match.get("season"))
+    return cache.get(str(match["tmdb_id"]))
+
+
 def ensure_hand_added(feed: dict[str, Any], entries: list[dict[str, Any]],
                       cache: dict[str, Any], hand_tmdb: dict[str, int],
-                      hand_by_title: dict[str, int] | None = None) -> int:
+                      hand_matches: dict[tuple[str, str], dict[str, Any]] | None = None) -> int:
     """Every hand-added file ends up in the feed, whatever the pipeline did.
 
     The rebuild has repeatedly dropped hand-added titles (disc images, pages
@@ -520,7 +634,11 @@ def ensure_hand_added(feed: dict[str, Any], entries: list[dict[str, Any]],
     restored = 0
     for group in missing.values():
         first = group[0]
-        exact = cache.get(str(hand_tmdb.get(first.get("imdb_id")) or (hand_by_title or {}).get(first.get("title"))))
+        matches = [(hand_matches or {}).get((e["page"], hand_added.stem(e["file"]))) for e in group]
+        match = next((m for m in matches if m), None)
+        if match and match.get("kind") == "tv" and len({m.get("season") for m in matches if m}) > 1:
+            match = dict(match, season=None)   # several series in one title: name the show, not one series
+        exact = cache.get(str(hand_tmdb.get(first.get("imdb_id")))) or hand_info(cache, match)
         srcs = []
         for e in group:
             restored += 1
@@ -601,9 +719,16 @@ def finish(model_dir: Path, sort_path: Path, audio_path: Path, out: Path, cache_
     token = os.environ.get("TMDB_API_READ_ACCESS_TOKEN")
     hand_tmdb = tmdb_find(sorted({e["imdb_id"] for e in hand_entries if e.get("imdb_id")}), cache, token) \
         if hand_entries else {}
-    hand_by_title = tmdb_search_hand(hand_entries, cache, token) if hand_entries else {}
-    want = sorted(set(want) | set(hand_tmdb.values()) | set(hand_by_title.values()))
+    hand_matches = tmdb_search_hand(hand_entries, cache, token) if hand_entries else {}
+    want = sorted(set(want) | set(hand_tmdb.values())
+                  | {m["tmdb_id"] for m in hand_matches.values() if m["kind"] == "movie"})
     calls = tmdb_details(want, cache, token)
+    # TV matches: hand-added series plus confident TV candidates from the matcher.
+    tv_pairs = {(m["tmdb_id"], m.get("season")) for m in hand_matches.values() if m["kind"] == "tv"}
+    tv_pairs |= {(c["tmdb_id"], None) for rid in keep_recs - adult_recs
+                 for c, conf in [best_candidate(titles.get(rows_by_rec[rid][0].get("title_suggestion_id")))]
+                 if c.get("media_type") == "tv" and c.get("tmdb_id") and conf in {"sure", "likely", "several"}}
+    calls += tmdb_tv_details(sorted(tv_pairs), cache, token)
 
     # IMDb's genres for the same movies (see imdb_genres.py); TMDB's are the fallback.
     imdb_cache: dict[str, list[str]] = {}
@@ -685,7 +810,8 @@ def finish(model_dir: Path, sort_path: Path, audio_path: Path, out: Path, cache_
             continue
         src_title = titles.get(t["id"]) or {}
         cand, conf = best_candidate(src_title)
-        info = cache.get(str(cand.get("tmdb_id"))) if cand.get("media_type") == "movie" else None
+        info = cache.get(str(cand.get("tmdb_id"))) if cand.get("media_type") == "movie" else \
+            tv_info(cache, cand["tmdb_id"], None) if cand.get("media_type") == "tv" and cand.get("tmdb_id") else None
         files = [x for r in t["un"] + [r for e in t["eds"] for r in e["recs"]] for s in r["segs"] for x in s["src"]]
         any_sure = False
         for x in files:
@@ -705,7 +831,7 @@ def finish(model_dir: Path, sort_path: Path, audio_path: Path, out: Path, cache_
         if why_kids:
             t["kids"] = True
             kids_count[why_kids.split(" (")[0]] += 1
-        if any_sure and info:
+        if any_sure and info and info.get("type") != "tv":
             t["t"] = info["title"] or cand.get("title") or clean_title(t["t"])
             genres = genres_of(info)
             t["movie"] = dict(info, genres=genres)
@@ -721,7 +847,8 @@ def finish(model_dir: Path, sort_path: Path, audio_path: Path, out: Path, cache_
         mine = hand_entry_for(t, hand_entries)
         if mine:
             t["hand"] = True
-            exact = cache.get(str(hand_tmdb.get(mine.get("imdb_id")) or hand_by_title.get(mine.get("title"))))
+            exact = cache.get(str(hand_tmdb.get(mine.get("imdb_id")))) or hand_info(
+                cache, hand_matches.get((mine["page"], hand_added.stem(mine["file"]))))
             if exact and not t.get("movie"):
                 t["t"] = exact["title"] or mine["title"]
                 t["movie"] = dict(exact, genres=genres_of(exact))
@@ -730,12 +857,13 @@ def finish(model_dir: Path, sort_path: Path, audio_path: Path, out: Path, cache_
                 cands = t.setdefault("tmdb", {}).setdefault("c", [])
                 cands[:] = [c for c in cands if c.get("tmdb_id") != exact["tmdb_id"]]
                 cands.insert(0, {"tmdb_id": exact["tmdb_id"], "source": "IMDb id from the list added by hand",
-                                 "media_type": "movie", "title": exact["title"], "release_date": exact.get("year"),
+                                 "media_type": exact.get("type", "movie"), "title": exact["title"],
+                                 "release_date": exact.get("year"),
                                  "poster": exact.get("poster"), "overview": exact.get("overview"),
                                  "runtime": exact.get("runtime")})
             elif not t.get("movie"):
                 t["t"] = mine["title"]
-    restored = ensure_hand_added(feed, hand_entries, cache, hand_tmdb, hand_by_title)
+    restored = ensure_hand_added(feed, hand_entries, cache, hand_tmdb, hand_matches)
     if restored:
         print(f"hand-added files restored to the feed: {restored}")
     feed["titles"].sort(key=lambda t: t["t"].casefold())

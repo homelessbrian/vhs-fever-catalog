@@ -44,7 +44,7 @@ data class FileItem(
 
 data class Movie(
     val tmdbId: Int,
-    val type: String,       // always "movie" now; kept so older saved reviews still read
+    val type: String,       // "movie" or "tv" (TV-series DVDs match the show on TMDB)
     val title: String,
     val year: String?,
     val poster: String?,
@@ -59,7 +59,7 @@ data class Movie(
     /** The reviewer typed the name in themselves. */
     val isManual get() = source == "manual"
     val heading get() = if (isNoMatch) "No match" else title + (year?.let { " ($it)" } ?: "")
-    val pageUrl get() = if (isNoMatch || isManual) null else "https://www.themoviedb.org/movie/$tmdbId"
+    val pageUrl get() = if (isNoMatch || isManual) null else "https://www.themoviedb.org/${if (type == "tv") "tv" else "movie"}/$tmdbId"
     val key get() = when (source) {
         "manual", "none" -> "$source:$title:$year"
         else -> "$source:$tmdbId"
@@ -85,7 +85,7 @@ data class Movie(
 
         /** The bot's movie info (tmdb_id, title, year, genres, poster, overview). */
         fun fromBot(o: JSONObject?): Movie? = o?.takeIf { it.optInt("tmdb_id") > 0 }?.let {
-            Movie(it.optInt("tmdb_id"), "movie", it.optString("title"), it.optStringOrNull("year"),
+            Movie(it.optInt("tmdb_id"), it.optString("type", "movie"), it.optString("title"), it.optStringOrNull("year"),
                 it.optStringOrNull("poster"), it.optStringOrNull("overview"), genres = it.optJSONArray("genres").strings())
         }
     }
@@ -425,8 +425,8 @@ private fun parseCandidates(r: com.google.gson.stream.JsonReader): List<Movie> {
             }
             r.endObject()
         } else r.skipValue()
-        if (mediaType == "movie" && tmdbId > 0) {
-            out += Movie(tmdbId, "movie", title, releaseDate?.take(4), poster, overview, null,
+        if (mediaType in setOf("movie", "tv") && tmdbId > 0) {
+            out += Movie(tmdbId, mediaType, title, releaseDate?.take(4), poster, overview, null,
                 yearConsistentSeen && yearConsistent != null && yearConsistent == false)
         }
     }
@@ -438,6 +438,7 @@ private fun parseCandidates(r: com.google.gson.stream.JsonReader): List<Movie> {
 private fun parseBotMovie(r: com.google.gson.stream.JsonReader): Movie? {
     if (r.peek() != com.google.gson.stream.JsonToken.BEGIN_OBJECT) { r.skipValue(); return null }
     var tmdbId = 0
+    var type = "movie"
     var title = ""
     var year: String? = null
     var poster: String? = null
@@ -447,6 +448,7 @@ private fun parseBotMovie(r: com.google.gson.stream.JsonReader): Movie? {
     while (r.hasNext()) {
         when (r.nextName()) {
             "tmdb_id" -> tmdbId = r.nextIntOrZero()
+            "type" -> type = r.nextStringOrNull() ?: "movie"
             "title" -> title = r.nextStringOrEmpty()
             "year" -> year = r.nextStringOrNull()
             "poster" -> poster = r.nextStringOrNull()
@@ -457,7 +459,7 @@ private fun parseBotMovie(r: com.google.gson.stream.JsonReader): Movie? {
     }
     r.endObject()
     if (tmdbId <= 0) return null
-    return Movie(tmdbId, "movie", title, year, poster, overview, genres = genres)
+    return Movie(tmdbId, type, title, year, poster, overview, genres = genres)
 }
 
 private fun parseEdition(r: com.google.gson.stream.JsonReader, segments: MutableList<SegFiles>) {

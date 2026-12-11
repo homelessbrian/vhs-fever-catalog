@@ -338,7 +338,7 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
                                     key = "tmdb:" + botMovie.optInt("tmdb_id"), name = botMovie.str("title") ?: t.optString("t"),
                                     year = botMovie.str("year"), poster = botMovie.str("poster"), suggested = false,
                                     overview = botMovie.str("overview"), shelf = shelf,
-                                    tmdbId = botMovie.optInt("tmdb_id"), tmdbType = "movie",
+                                    tmdbId = botMovie.optInt("tmdb_id"), tmdbType = botMovie.optString("type", "movie"),
                                     genres = feedGenres, backdrop = botMovie.str("backdrop"), votes = botMovie.optInt("votes"),
                                 ) else Meta(
                                     key = "title:" + t.optString("id"), name = candidate?.str("title") ?: cleanName(t.optString("t")),

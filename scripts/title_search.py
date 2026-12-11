@@ -295,6 +295,51 @@ def clean_name(title: str) -> str:
     return t.strip() or " ".join((title or "").split())
 
 
+_WORD_NUM = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
+             "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12}
+_NUM = r"(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
+
+
+def _num(x: str) -> int:
+    return int(x) if x.isdigit() else _WORD_NUM[x.lower()]
+
+
+def series_query(title: str, file_name: str | None = None) -> dict[str, Any]:
+    """Read a TV-DVD title as (series name, season, looks-like-a-series).
+
+    "The Mighty Boosh Series One To Three (DVD ISOs)" + file
+    "THE_MIGHTY_BOOSH_S1_DVD1.iso" -> name "The Mighty Boosh", season 1.
+    A range in the title names no single season, so the file's S<n> wins;
+    a single "Series 2" in the title is the season.
+    """
+    raw = " ".join(str(title or "").replace("_", " ").split())
+    looks = bool(re.search(
+        r"\b(?:complete\s+(?:series|seasons?)|box\s*set|series|seasons?)\b|\bS\d{1,2}(?:E\d{1,3})?\b",
+        raw + " " + str(file_name or "").replace("_", " "), re.I))
+    season = None
+    m = re.search(r"\bS(\d{1,2})(?:E\d{1,3})?\b", str(file_name or "").replace("_", " "), re.I)
+    if m:
+        season = int(m.group(1))
+    t = re.sub(r"\s*[\(\[][^()\[\]]*(?:dvd|iso|blu|box|complete|series|season)[^()\[\]]*[\)\]]",
+               " ", raw, flags=re.I)
+    # Range first ("Series One To Three", "Seasons 1-3"): no single season.
+    t2 = re.sub(rf"\b(?:series|seasons?)\s+{_NUM}\s*(?:to|through|-|–|&|and)\s*{_NUM}\b.*$",
+                "", t, flags=re.I)
+    if t2 == t:
+        m = re.search(rf"\b(?:series|seasons?)\s+({_NUM})\b", t, re.I)
+        if m:
+            if season is None:
+                season = _num(m.group(1))
+            t = t[:m.start()] + " " + t[m.end():]
+    else:
+        t = t2
+    t = re.sub(r"\b(?:complete\s+)?(?:series|seasons?|box\s*set)\b.*$", "", t, flags=re.I)
+    t = re.sub(r"\bS\d{1,2}(?:E\d{1,3})?\b", " ", t, flags=re.I)
+    t = re.sub(r"\b(?:dvd|disc|disk|iso)s?\s*\d*\b", " ", t, flags=re.I)
+    name = clean_name(t)
+    return {"name": name, "season": season, "looks_like_series": looks and len(name) >= 2}
+
+
 # Names a camera, phone, capture card or download tool gave the file. There is
 # nothing to search for in these; the Archive page title is used instead.
 NO_NAME_PREFIX = re.compile(
