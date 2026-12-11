@@ -374,6 +374,8 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
     var discPick by remember(f.id) { mutableStateOf<Int?>(null) }
     var subTracks by remember(f.id) { mutableStateOf<List<DiscSubTrack>>(emptyList()) }
     var subPick by remember(f.id) { mutableStateOf<Int?>(null) }
+    var titles by remember(f.id) { mutableStateOf<List<DiscTitle>>(emptyList()) }
+    var titlePick by remember(f.id) { mutableStateOf(0) }
     var discSub by remember(f.id) { mutableStateOf<DiscSubtitle?>(null) }
     // Autoplay: Brian checks the video on every card, so it starts on its own.
     // It opens big, with the player controls and seek chips, so there's no
@@ -401,6 +403,8 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
                 discPick = discAudioSelected(playable.url)
                 subTracks = discSubTracks(playable.url)
                 subPick = discSubSelected(playable.url)
+                titles = discTitles(playable.url)
+                titlePick = discTitleSelected(playable.url)
             }
         }
         player.addListener(l)
@@ -465,6 +469,28 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
                     }
                 }
                 error?.let { Text(it, color = C.warn, fontSize = 13.sp, modifier = Modifier.align(Alignment.Center).padding(16.dp)) }
+            }
+        }
+        if (titles.size > 1) Row(Modifier.fillMaxWidth().background(C.panel)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Episodes", color = C.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            titles.forEach { t ->
+                val sel = t.index == titlePick
+                Text(t.label + (t.durationSec?.let { " · ${it / 60} min" } ?: ""),
+                    color = if (sel) Color(0xFF1A1206) else C.text, fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                        .background(if (sel) C.gold else C.panel2)
+                        .clickable {
+                            if (!sel) {
+                                setDiscTitle(playable.url, t.index); titlePick = t.index
+                                player.setMediaSource(isoMediaSource(playable.url))
+                                player.prepare(); player.seekTo(0); player.play()
+                            }
+                        }
+                        .padding(horizontal = 9.dp, vertical = 4.dp))
             }
         }
         if (discTracks.size > 1) Row(Modifier.fillMaxWidth().background(C.panel)

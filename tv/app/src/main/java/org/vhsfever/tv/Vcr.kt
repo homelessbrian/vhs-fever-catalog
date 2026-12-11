@@ -77,7 +77,7 @@ enum class Aspect(val label: String, val short: String, val hint: String) {
 
 val ZOOMS = listOf(100, 110, 125, 150)
 
-enum class VcrMenu { Aspect, Zoom, Subtitles, Audio }
+enum class VcrMenu { Aspect, Zoom, Subtitles, Audio, Titles }
 
 /** One audio or subtitle choice on the tape. */
 data class TrackChoice(val id: Int, val label: String, val detail: String, val selected: Boolean)
@@ -100,6 +100,7 @@ class VcrState(val title: String) {
     var menu by mutableStateOf<VcrMenu?>(null)
     var audio by mutableStateOf<List<TrackChoice>>(emptyList())
     var subs by mutableStateOf<List<TrackChoice>>(emptyList())
+    var titles by mutableStateOf<List<TrackChoice>>(emptyList())
     /** Shown big in the top-left, like a VCR's on-screen display (e.g. "◀◀ REW"); null shows PLAY/PAUSE/STOP. */
     var flash by mutableStateOf<String?>(null)
     var flashCount by mutableIntStateOf(0)
@@ -121,7 +122,7 @@ class VcrActions(
     val rew: () -> Unit = {}, val ff: () -> Unit = {}, val eject: () -> Unit = {},
     val seekBy: (Long) -> Unit = {},
     val aspect: (Aspect) -> Unit = {}, val zoom: (Int) -> Unit = {},
-    val audio: (Int) -> Unit = {}, val subs: (Int?) -> Unit = {},
+    val audio: (Int) -> Unit = {}, val subs: (Int?) -> Unit = {}, val title: (Int) -> Unit = {},
 )
 
 /** The tape counter: always H:MM:SS, like a VCR. */
@@ -216,6 +217,9 @@ private fun Deck(s: VcrState, act: VcrActions) {
                         RubberKey("ZOOM", "${s.zoom}%", fr("zoom")) { s.menu = VcrMenu.Zoom; s.focus = "zoom" }
                         RubberKey("SUBTITLES", if (s.subs.isEmpty()) "NONE" else if (subsOn != null) "ON" else "OFF", fr("subs")) {
                             s.menu = VcrMenu.Subtitles; s.focus = "subs"
+                        }
+                        if (s.titles.size > 1) RubberKey("EPISODES", s.titles.firstOrNull { it.selected }?.label ?: "—", fr("titles")) {
+                            s.menu = VcrMenu.Titles; s.focus = "titles"
                         }
                         RubberKey("AUDIO", s.audio.firstOrNull { it.selected }?.detail ?: s.audio.firstOrNull()?.detail ?: "—", fr("audio")) {
                             s.menu = VcrMenu.Audio; s.focus = "audio"
@@ -405,6 +409,7 @@ private fun OsdMenu(s: VcrState, m: VcrMenu, act: VcrActions, modifier: Modifier
         VcrMenu.Subtitles -> "SUBTITLES" to (listOf(Row_("OFF", "", s.subs.none { it.selected }, true) { act.subs(null) }) +
             if (s.subs.isEmpty()) listOf(Row_("NONE ON THIS TAPE", "", false, false) {})
             else s.subs.map { c -> Row_(c.label, c.detail, c.selected, true) { act.subs(c.id) } })
+        VcrMenu.Titles -> "EPISODES" to s.titles.map { c -> Row_(c.label, c.detail, c.selected, true) { act.title(c.id) } }
         VcrMenu.Audio -> "AUDIO" to (if (s.audio.isEmpty()) listOf(Row_("NO SOUND TRACK FOUND", "", false, false) {})
             else s.audio.map { c -> Row_(c.label, c.detail, c.selected, true) { act.audio(c.id) } })
     }

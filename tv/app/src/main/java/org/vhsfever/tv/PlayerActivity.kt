@@ -294,6 +294,14 @@ class PlayerActivity : ComponentActivity() {
                 vcr.audio = disc.mapIndexed { i, t -> TrackChoice(i, t.label.uppercase(), t.detail, i == id) }
             } else audioRefs.getOrNull(id)?.let { (g, i) -> choose(C.TRACK_TYPE_AUDIO, g, i) }
         },
+        title = { id ->
+            setDiscTitle(urls[index], id)
+            vcr.titles = discTitles(urls[index]).map { t ->
+                TrackChoice(t.index, t.label.uppercase(),
+                    t.durationSec?.let { "%d MIN".format(it / 60) } ?: "", t.index == id)
+            }
+            start(index, resume = false, fromMs = 0)
+        },
         subs = { id ->
             val disc = discSubTracks(urls.getOrNull(index) ?: "")
             if (disc.isNotEmpty()) {
@@ -386,6 +394,11 @@ class PlayerActivity : ComponentActivity() {
             TrackChoice(i, t.label.uppercase(), if (t.forced) "FORCED" else "",
                 t.substream == discSubSelected(urls[index]))
         } else subs
+        vcr.titles = discTitles(urls.getOrNull(index) ?: "").map { t ->
+            TrackChoice(t.index, t.label.uppercase(),
+                t.durationSec?.let { "%d MIN".format(it / 60) } ?: "",
+                t.index == discTitleSelected(urls[index]))
+        }
     }
 
     /**

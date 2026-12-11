@@ -84,6 +84,39 @@ private val discSubState = java.util.concurrent.ConcurrentHashMap<String, SubHol
 /** Latest decoded subtitle for this disc; UI shows it while position is in its window. */
 fun discSubtitle(url: String): DiscSubtitle? = discSubState[url]?.current
 
+/** One title (episode/feature/extra) on a DVD. */
+data class DiscTitle(val index: Int, val label: String, val durationSec: Long?, val chapters: Int?)
+
+private class TitleData(
+    val title: DiscTitle, val segments: List<Pair<Long, Long>>,
+    val audio: List<DiscAudioTrack>, val subs: List<DiscSubTrack>,
+    val palette: IntArray?, val durationUs: Long?,
+)
+private val discTitleData = java.util.concurrent.ConcurrentHashMap<String, List<TitleData>>()
+private val discTitleChoice = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+fun discTitles(url: String): List<DiscTitle> = discTitleData[url]?.map { it.title } ?: emptyList()
+fun discTitleSelected(url: String): Int = discTitleChoice[url] ?: 0
+
+/** Switch the disc to another title: segments, audio/subtitle tables, palette. */
+fun setDiscTitle(url: String, index: Int) {
+    val data = discTitleData[url]?.getOrNull(index) ?: return
+    discTitleChoice[url] = index
+    discLayouts[url] = data.segments
+    if (data.audio.isNotEmpty()) {
+        discAudio[url] = data.audio
+        val pick = data.audio.filter { it.normal }
+            .sortedWith(compareByDescending<DiscAudioTrack> { it.language == "en" }
+                .thenByDescending { it.channels }).firstOrNull() ?: data.audio.first()
+        discAudioChoice[url] = pick.substream
+    }
+    discSubs[url] = data.subs
+    discSubChoice.remove(url)
+    data.palette?.let { discPalettes[url] = it }
+    data.durationUs?.let { discDurationsUs[url] = it } ?: discDurationsUs.remove(url)
+    publishSubtitle(url, null)
+}
+
 private fun publishSubtitle(url: String, sub: DiscSubtitle?) {
     discSubState.getOrPut(url) { SubHolder() }.current = sub
 }
@@ -289,158 +322,207 @@ private class IsoDataSource(private val upstreamFactory: DataSource.Factory) : D
             ?: throw IOException("No VIDEO_TS on this disc")
         val files = listDir(uri, videoTs.sector, videoTs.length)
             .map { it.copy(name = it.name.substringBefore(';').uppercase()) }
-
-        // Group feature VOBs by title set (VTS_01_1.VOB, VTS_01_2.VOB, ...).
-        // _0.VOB is the menu, so it never joins the feature.
         val vobRe = Regex("""VTS_(\d\d)_([1-9])\.VOB""")
         val sets = files.mapNotNull { f ->
-            vobRe.matchEntire(f.name)?.let { m ->
-                Triple(m.groupValues[1], m.groupValues[2].toInt(), f)
-            }
+            vobRe.matchEntire(f.name)?.let { m -> Triple(m.groupValues[1], m.groupValues[2].toInt(), f) }
         }.groupBy { it.first }
         if (sets.isEmpty()) throw IOException("No movie VOBs on this disc")
 
-        // The feature is the largest title set on the disc.
-        val feature = sets.values.maxByOrNull { parts -> parts.sumOf { it.third.length } }!!
-        val segments = feature.sortedBy { it.second }
-            .map { it.third.sector * 2048 to it.third.length }
-        // The disc's own audio table (VTS_xx_0.IFO at 0x200): which tracks exist,
-        // their language, and whether one is commentary. Without this the player
-        // took the first Dolby substream it found — on Toxic Avenger Part II
-        // that was the director's commentary.
+        // Every title set big enough to be a feature/episode, not just the
+        // largest: TV discs put each episode in its own set.
+        val big = sets.filter { (_, parts) -> parts.sumOf { it.third.length } > 50_000_000 }
+            .ifEmpty { mapOf(sets.maxByOrNull { it.value.sumOf { p -> p.third.length } }!!.key to
+                sets.maxByOrNull { it.value.sumOf { p -> p.third.length } }!!.value) }
+
+        // Disc title order from VIDEO_TS.IFO TT_SRPT.
+        val ttOrder = mutableMapOf<String, Pair<Int, Int>>() // setId -> (titleNo, chapters)
         try {
-            val setId = feature.first().first
-            val ifo = files.firstOrNull { it.name == "VTS_${setId}_0.IFO" }
-            if (ifo != null) {
-                val head = fetchRange(uri, ifo.sector * 2048, 0x400)
-                val count = if (head.size > 0x204)
-                    ((head[0x202].toInt() and 0xFF) shl 8) or (head[0x203].toInt() and 0xFF) else 0
-                val tracks = mutableListOf<DiscAudioTrack>()
-                var ac3 = 0; var dts = 0; var lpcm = 0
-                for (i in 0 until minOf(count, 8)) {
-                    val o = 0x204 + i * 8
-                    if (o + 8 > head.size) break
-                    val b0 = head[o].toInt() and 0xFF
-                    val format = b0 shr 5
-                    val langType = (b0 shr 2) and 0x03
-                    val channels = (head[o + 1].toInt() and 0x07) + 1
-                    val lang = if (langType == 1)
-                        String(head, o + 2, 2, Charsets.US_ASCII).lowercase() else null
-                    val ext = head[o + 5].toInt() and 0xFF
-                    val sub = when (format) {
-                        0 -> 0x80 + ac3++
-                        6 -> 0x88 + dts++
-                        3 -> 0xA0 + lpcm++
-                        else -> continue
+            val vmg = files.firstOrNull { it.name == "VIDEO_TS.IFO" }
+            if (vmg != null) {
+                val head = fetchRange(uri, vmg.sector * 2048, 2048)
+                fun be32(o: Int) = ((head[o].toInt() and 0xFF) shl 24) or ((head[o+1].toInt() and 0xFF) shl 16) or
+                    ((head[o+2].toInt() and 0xFF) shl 8) or (head[o+3].toInt() and 0xFF)
+                val ttSector = be32(0xC4)
+                if (ttSector > 0) {
+                    val tt = fetchRange(uri, vmg.sector * 2048 + ttSector * 2048L, 4096)
+                    val nr = ((tt[0].toInt() and 0xFF) shl 8) or (tt[1].toInt() and 0xFF)
+                    for (i in 0 until minOf(nr, 99)) {
+                        val o = 8 + i * 12
+                        if (o + 12 > tt.size) break
+                        val vts = tt[o + 6].toInt() and 0xFF
+                        val chapters = ((tt[o+2].toInt() and 0xFF) shl 8) or (tt[o+3].toInt() and 0xFF)
+                        ttOrder.putIfAbsent("%02d".format(vts), (i + 1) to chapters)
                     }
-                    val langName = lang?.let {
-                        java.util.Locale(it).displayLanguage.replaceFirstChar { c -> c.uppercase() }
-                    } ?: "Track ${i + 1}"
-                    val kind = when (ext) {
-                        3, 4 -> "Director's commentary"
-                        2 -> "Visually impaired"
-                        else -> null
-                    }
-                    tracks += DiscAudioTrack(
-                        substream = sub,
-                        label = listOfNotNull(langName, kind).joinToString(" · "),
-                        detail = when (channels) { 1 -> "MONO"; 2 -> "STEREO"; 6 -> "5.1"; else -> "$channels CH" },
-                        normal = ext == 0 || ext == 1,
-                        channels = channels, language = lang)
                 }
-                if (tracks.isNotEmpty()) {
-                    discAudio[uri.toString()] = tracks.distinctBy { it.label to it.detail }
-                    // Default: normal track, English first, most channels — never commentary.
-                    val pick = tracks.filter { it.normal }
-                        .sortedWith(compareByDescending<DiscAudioTrack> { it.language == "en" }
-                            .thenByDescending { it.channels }).firstOrNull()
-                        ?: tracks.first()
-                    discAudioChoice.putIfAbsent(uri.toString(), pick.substream)
-                }
-                // Subtitle table right after the audio table (0x254), and the
-                // PGC color palette the bitmap subtitles are drawn with.
-                val subCount = if (head.size > 0x256)
-                    ((head[0x254].toInt() and 0xFF) shl 8) or (head[0x255].toInt() and 0xFF) else 0
-                val subs = mutableListOf<DiscSubTrack>()
-                val seenLabels = mutableMapOf<String, Int>()
-                for (i in 0 until minOf(subCount, 32)) {
-                    val o = 0x256 + i * 6
-                    if (o + 6 > head.size) break
-                    if ((0 until 6).all { head[o + it].toInt() == 0 }) continue // padding
-                    val lang = String(head, o + 2, 2, Charsets.US_ASCII).lowercase()
-                        .takeIf { it.all { c -> c in 'a'..'z' } }
-                    val ext = head[o + 5].toInt() and 0xFF
-                    val langName = lang?.let {
-                        java.util.Locale(it).displayLanguage.replaceFirstChar { c -> c.uppercase() }
-                    } ?: "Subtitles ${i + 1}"
-                    val kind = when (ext) {
-                        5 -> "Captions"
-                        9 -> "Forced"
-                        13, 14 -> "Director's commentary"
-                        else -> null
-                    }
-                    var label = listOfNotNull(langName, kind).joinToString(" · ")
-                    val n = (seenLabels[label] ?: 0) + 1; seenLabels[label] = n
-                    if (n > 1) label = "$label $n"
-                    subs += DiscSubTrack(0x20 + i, label, forced = ext == 9, language = lang)
-                }
-                if (subs.isNotEmpty()) discSubs[uri.toString()] = subs
-                try {
-                    val pgcitSector = if (head.size > 0xD0)
-                        ((head[0xCC].toInt() and 0xFF) shl 24) or ((head[0xCD].toInt() and 0xFF) shl 16) or
-                        ((head[0xCE].toInt() and 0xFF) shl 8) or (head[0xCF].toInt() and 0xFF) else 0
-                    if (pgcitSector > 0) {
-                        val pgcit = fetchRange(uri, ifo.sector * 2048 + pgcitSector * 2048L, 2048)
-                        // The feature PGC is the one listing the most subtitle
-                        // streams (PGC 0 is often a menu/intro with fewer).
-                        val pgcCount = ((pgcit[0].toInt() and 0xFF) shl 8) or (pgcit[1].toInt() and 0xFF)
-                        var pgc = ByteArray(0); var bestSubs = -1
-                        for (e in 0 until minOf(pgcCount, 16)) {
-                            val oo = 8 + e * 8 + 4
-                            if (oo + 4 > pgcit.size) break
-                            val off = ((pgcit[oo].toInt() and 0xFF) shl 24) or
-                                ((pgcit[oo + 1].toInt() and 0xFF) shl 16) or
-                                ((pgcit[oo + 2].toInt() and 0xFF) shl 8) or (pgcit[oo + 3].toInt() and 0xFF)
-                            val cand = fetchRange(uri, ifo.sector * 2048 + pgcitSector * 2048L + off, 0xA4 + 64)
-                            if (cand.size < 0xA4 + 64) continue
-                            val n = (0 until 32).count { (cand[0x1C + it * 4].toInt() and 0x80) != 0 }
-                            if (n >= bestSubs) { bestSubs = n; pgc = cand }
+            }
+        } catch (e: Exception) {
+        }
+
+        val titles = mutableListOf<TitleData>()
+        val orderedSets = big.entries.sortedWith(
+            compareBy<Map.Entry<String, List<Triple<String, Int, DirEntry>>>> { ttOrder[it.key]?.first ?: 999 }
+                .thenByDescending { it.value.sumOf { p -> p.third.length } })
+        for ((setId, parts) in orderedSets) {
+            val segments = parts.sortedBy { it.second }.map { it.third.sector * 2048 to it.third.length }
+            var audio: List<DiscAudioTrack> = emptyList()
+            var subTracks: List<DiscSubTrack> = emptyList()
+            var paletteOut: IntArray? = null
+            var pgcDurationSec: Long? = null
+            var chaptersOut: Int? = ttOrder[setId]?.second
+            try {
+                val ifo = files.firstOrNull { it.name == "VTS_${setId}_0.IFO" }
+                if (ifo != null) {
+                    val head = fetchRange(uri, ifo.sector * 2048, 0x400)
+                    val count = if (head.size > 0x204)
+                        ((head[0x202].toInt() and 0xFF) shl 8) or (head[0x203].toInt() and 0xFF) else 0
+                    val tracks = mutableListOf<DiscAudioTrack>()
+                    var ac3 = 0; var dts = 0; var lpcm = 0
+                    for (i in 0 until minOf(count, 8)) {
+                        val o = 0x204 + i * 8
+                        if (o + 8 > head.size) break
+                        val b0 = head[o].toInt() and 0xFF
+                        val format = b0 shr 5
+                        val langType = (b0 shr 2) and 0x03
+                        val channels = (head[o + 1].toInt() and 0x07) + 1
+                        val lang = if (langType == 1)
+                            String(head, o + 2, 2, Charsets.US_ASCII).lowercase() else null
+                        val ext = head[o + 5].toInt() and 0xFF
+                        val sub = when (format) {
+                            0 -> 0x80 + ac3++
+                            6 -> 0x88 + dts++
+                            3 -> 0xA0 + lpcm++
+                            else -> continue
                         }
-                        if (pgc.size >= 0xA4 + 64) {
-                            val palette = IntArray(16) { i ->
-                                val o = 0xA4 + i * 4
-                                val yv = pgc[o + 1].toInt() and 0xFF
-                                val cr = (pgc[o + 2].toInt() and 0xFF) - 128
-                                val cb = (pgc[o + 3].toInt() and 0xFF) - 128
-                                fun clamp(v: Double) = v.toInt().coerceIn(0, 255)
-                                val r = clamp(1.164 * (yv - 16) + 1.596 * cr)
-                                val g = clamp(1.164 * (yv - 16) - 0.813 * cr - 0.391 * cb)
-                                val b = clamp(1.164 * (yv - 16) + 2.018 * cb)
-                                (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+                        val langName = lang?.let {
+                            java.util.Locale(it).displayLanguage.replaceFirstChar { c -> c.uppercase() }
+                        } ?: "Track ${i + 1}"
+                        val kind = when (ext) {
+                            3, 4 -> "Director's commentary"
+                            2 -> "Visually impaired"
+                            else -> null
+                        }
+                        tracks += DiscAudioTrack(
+                            substream = sub,
+                            label = listOfNotNull(langName, kind).joinToString(" · "),
+                            detail = when (channels) { 1 -> "MONO"; 2 -> "STEREO"; 6 -> "5.1"; else -> "$channels CH" },
+                            normal = ext == 0 || ext == 1,
+                            channels = channels, language = lang)
+                    }
+                    if (tracks.isNotEmpty()) {
+                        audio = tracks.distinctBy { it.label to it.detail }
+                    }
+                    // Subtitle table right after the audio table (0x254), and the
+                    // PGC color palette the bitmap subtitles are drawn with.
+                    val subCount = if (head.size > 0x256)
+                        ((head[0x254].toInt() and 0xFF) shl 8) or (head[0x255].toInt() and 0xFF) else 0
+                    val subs = mutableListOf<DiscSubTrack>()
+                    val seenLabels = mutableMapOf<String, Int>()
+                    for (i in 0 until minOf(subCount, 32)) {
+                        val o = 0x256 + i * 6
+                        if (o + 6 > head.size) break
+                        if ((0 until 6).all { head[o + it].toInt() == 0 }) continue // padding
+                        val lang = String(head, o + 2, 2, Charsets.US_ASCII).lowercase()
+                            .takeIf { it.all { c -> c in 'a'..'z' } }
+                        val ext = head[o + 5].toInt() and 0xFF
+                        val langName = lang?.let {
+                            java.util.Locale(it).displayLanguage.replaceFirstChar { c -> c.uppercase() }
+                        } ?: "Subtitles ${i + 1}"
+                        val kind = when (ext) {
+                            5 -> "Captions"
+                            9 -> "Forced"
+                            13, 14 -> "Director's commentary"
+                            else -> null
+                        }
+                        var label = listOfNotNull(langName, kind).joinToString(" · ")
+                        val n = (seenLabels[label] ?: 0) + 1; seenLabels[label] = n
+                        if (n > 1) label = "$label $n"
+                        subs += DiscSubTrack(0x20 + i, label, forced = ext == 9, language = lang)
+                    }
+                    subTracks = subs
+                    try {
+                        val pgcitSector = if (head.size > 0xD0)
+                            ((head[0xCC].toInt() and 0xFF) shl 24) or ((head[0xCD].toInt() and 0xFF) shl 16) or
+                            ((head[0xCE].toInt() and 0xFF) shl 8) or (head[0xCF].toInt() and 0xFF) else 0
+                        if (pgcitSector > 0) {
+                            val pgcit = fetchRange(uri, ifo.sector * 2048 + pgcitSector * 2048L, 2048)
+                            // The feature PGC is the one listing the most subtitle
+                            // streams (PGC 0 is often a menu/intro with fewer).
+                            val pgcCount = ((pgcit[0].toInt() and 0xFF) shl 8) or (pgcit[1].toInt() and 0xFF)
+                            var pgc = ByteArray(0); var bestSubs = -1
+                            for (e in 0 until minOf(pgcCount, 16)) {
+                                val oo = 8 + e * 8 + 4
+                                if (oo + 4 > pgcit.size) break
+                                val off = ((pgcit[oo].toInt() and 0xFF) shl 24) or
+                                    ((pgcit[oo + 1].toInt() and 0xFF) shl 16) or
+                                    ((pgcit[oo + 2].toInt() and 0xFF) shl 8) or (pgcit[oo + 3].toInt() and 0xFF)
+                                val cand = fetchRange(uri, ifo.sector * 2048 + pgcitSector * 2048L + off, 0xA4 + 64)
+                                if (cand.size < 0xA4 + 64) continue
+                                val n = (0 until 32).count { (cand[0x1C + it * 4].toInt() and 0x80) != 0 }
+                                if (n >= bestSubs) { bestSubs = n; pgc = cand }
                             }
-                            discPalettes[uri.toString()] = palette
+                            if (pgc.size >= 8) {
+                                fun bcd(v: Int) = (v shr 4) * 10 + (v and 15)
+                                val secs = bcd(pgc[4].toInt() and 0xFF) * 3600L +
+                                    bcd(pgc[5].toInt() and 0xFF) * 60L + bcd(pgc[6].toInt() and 0xFF)
+                                if (secs > 0) pgcDurationSec = secs
+                                chaptersOut = pgc[3].toInt() and 0xFF
+                            }
+                            if (pgc.size >= 0xA4 + 64) {
+                                val palette = IntArray(16) { i ->
+                                    val o = 0xA4 + i * 4
+                                    val yv = pgc[o + 1].toInt() and 0xFF
+                                    val cr = (pgc[o + 2].toInt() and 0xFF) - 128
+                                    val cb = (pgc[o + 3].toInt() and 0xFF) - 128
+                                    fun clamp(v: Double) = v.toInt().coerceIn(0, 255)
+                                    val r = clamp(1.164 * (yv - 16) + 1.596 * cr)
+                                    val g = clamp(1.164 * (yv - 16) - 0.813 * cr - 0.391 * cb)
+                                    val b = clamp(1.164 * (yv - 16) + 2.018 * cb)
+                                    (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+                                }
+                                paletteOut = palette
+                            }
                         }
+                    } catch (e: Exception) {
                     }
-                } catch (e: Exception) {
                 }
+            } catch (e: Exception) {
             }
-        } catch (e: Exception) {
-        }
-        // Duration for the seek bar, from small head/tail reads only:
-        // big probes stall disc startup on slow connections.
-        try {
-            val head = fetchRange(uri, segments.first().first, 128 * 1024)
-            val last = segments.last()
-            val tailLength = minOf(256L * 1024, last.second)
-            val tail = fetchRange(uri, last.first + last.second - tailLength, tailLength)
-            val first = scanPtsUs(head, wantMax = false)
-            val end = scanPtsUs(tail, wantMax = true)
-            if (first != null && end != null && end > first && end - first < 8L * 3600 * 1000000) {
-                discDurationsUs[uri.toString()] = end - first
+            // Duration: PGC playback time, else head/tail PTS scan.
+            var durationUs = pgcDurationSec?.times(1_000_000)
+            if (durationUs == null) try {
+                val head = fetchRange(uri, segments.first().first, 128 * 1024)
+                val last = segments.last()
+                val tailLength = minOf(256L * 1024, last.second)
+                val tail = fetchRange(uri, last.first + last.second - tailLength, tailLength)
+                val first = scanPtsUs(head, wantMax = false)
+                val end = scanPtsUs(tail, wantMax = true)
+                if (first != null && end != null && end > first && end - first < 8L * 3600 * 1000000) {
+                    durationUs = end - first
+                }
+            } catch (e: Exception) {
             }
-        } catch (e: Exception) {
+            if (durationUs != null && durationUs < 180_000_000 && orderedSets.size > 1) continue
+            val titleNo = ttOrder[setId]?.first
+            titles += TitleData(
+                DiscTitle(titles.size, if (titleNo != null) "Title $titleNo" else "Title ${titles.size + 1}",
+                    durationUs?.div(1_000_000), chaptersOut),
+                segments, audio, subTracks, paletteOut, durationUs)
         }
-        return segments
+        if (titles.isEmpty()) throw IOException("No movie VOBs on this disc")
+        // Renumber after filtering.
+        val renumbered = titles.mapIndexed { i, t ->
+            TitleData(t.title.copy(index = i), t.segments, t.audio, t.subs, t.palette, t.durationUs)
+        }
+        discTitleData[uri.toString()] = renumbered
+        // Default: the feature (largest). On episode discs where titles are
+        // all similar length, start at the first episode instead.
+        val largest = renumbered.maxByOrNull { it.segments.sumOf { s -> s.second } }!!
+        val similar = renumbered.count {
+            it.segments.sumOf { s -> s.second } > largest.segments.sumOf { s -> s.second } * 0.5 } >= 3
+        val start = if (similar) 0 else largest.title.index
+        if (discTitleChoice[uri.toString()] == null) setDiscTitle(uri.toString(), start)
+        else setDiscTitle(uri.toString(), discTitleChoice[uri.toString()]!!.coerceIn(0, renumbered.lastIndex))
+        return renumbered[discTitleSelected(uri.toString())].segments
     }
 }
 
