@@ -33,7 +33,7 @@ sealed interface Screen {
 
 /** Tonight's piles: sorted by what needs Brian, not by the bot's queues. */
 enum class Pile(val label: String, val sub: String) {
-    READY("Ready to approve", "Bot sure, cover + match look right"),
+    READY("Ready to approve", "Bot sure. Match and cover look right."),
     CHECK("Check match", "Bot guessed — needs your eye"),
     NOMATCH("No match", "Tap to find it on TMDB"),
     NOCOVER("No cover", "Pick a VHS cover or poster"),
@@ -103,12 +103,58 @@ class AppModel(private val ctx: Context) {
     fun clearQueueRestore() { restoreQueueFileId = null }
 
     var mode by mutableStateOf(QueueMode.REVIEW)
+
+    /**
+     * Where Brian left off mid-pile, kept on the phone so closing the app and
+     * reopening lands back on the same tape. The pile, the tape, and its place
+     * in the pile (in case that tape is gone next time, the tape that slid
+     * into its place is next). Leaving the pile on purpose (All piles /
+     * Library) clears it: that was a finished sitting, not an interruption.
+     */
+    private var resumePile: Pile? = prefs.getString("resume_pile", null)
+        ?.let { name -> Pile.entries.firstOrNull { it.name == name } }
+    private var resumeFileId: String? = prefs.getString("resume_file", null)
+    private var resumeIndex: Int = prefs.getInt("resume_index", -1)
+    private var resumeChecked = false
+
+    private fun clearResume() {
+        resumePile = null; resumeFileId = null; resumeIndex = -1
+        prefs.edit().remove("resume_pile").remove("resume_file").remove("resume_index").apply()
+    }
+
     /** Pile being worked, or null for the old queue lists (Muse check, So bad, curtain, library). */
-    var pile by mutableStateOf<Pile?>(null)
+    private val pileState = mutableStateOf<Pile?>(null)
+    var pile: Pile?
+        get() = pileState.value
+        set(value) {
+            if (value != pileState.value) {
+                // A different pile is a different sitting: the old tape no
+                // longer says where he left off. Opening a tape in the new
+                // pile records it again (see open/replaceTop).
+                resumeFileId = null; resumeIndex = -1
+                prefs.edit().remove("resume_file").remove("resume_index").apply()
+            }
+            pileState.value = value
+            resumePile = value
+            if (value == null) clearResume()
+            else prefs.edit().putString("resume_pile", value.name).apply()
+        }
     var showLibrary by mutableStateOf(false)
-    var sessionGood by mutableStateOf(0); private set
-    var sessionBad by mutableStateOf(0); private set
-    fun startSession() { sessionGood = 0; sessionBad = 0 }
+
+    /** Stamped this sitting. Kept on the phone, so an interruption doesn't lose the count. */
+    var sessionGood by mutableStateOf(prefs.getInt("session_good", 0)); private set
+    var sessionBad by mutableStateOf(prefs.getInt("session_bad", 0)); private set
+    fun startSession() {
+        sessionGood = 0; sessionBad = 0
+        prefs.edit().putInt("session_good", 0).putInt("session_bad", 0).apply()
+    }
+    private fun bumpSession(good: Boolean) {
+        if (good) sessionGood++ else sessionBad++
+        prefs.edit().putInt("session_good", sessionGood).putInt("session_bad", sessionBad).apply()
+    }
+    private fun persistSession() {
+        prefs.edit().putInt("session_good", sessionGood).putInt("session_bad", sessionBad).apply()
+    }
     var search by mutableStateOf("")
     /** Hide files that look non-English (on by default). */
     var englishOnly by mutableStateOf(prefs.getBoolean("english_only", true)); private set
@@ -122,10 +168,10 @@ class AppModel(private val ctx: Context) {
     /** Brief confirmation pill shown over whatever screen is up ("Cover saved"). */
     var toast by mutableStateOf<String?>(null); private set
     private var toastJob: Job? = null
-    fun showToast(msg: String) {
+    fun showToast(msg: String, durationMs: Long = 2800) {
         toast = msg
         toastJob?.cancel()
-        toastJob = scope.launch { delay(2800); if (toast == msg) toast = null }
+        toastJob = scope.launch { delay(durationMs); if (toast == msg) toast = null }
     }
     fun dismissToast() { toastJob?.cancel(); toast = null }
 
@@ -385,7 +431,7 @@ class AppModel(private val ctx: Context) {
      * Muse's pick, the bot's sure movie, or just the movie shown with no one vouching for it.
      */
     fun markGoodShown(f: FileItem, notes: String) {
-        if (decisionFor(f)?.status != "good") sessionGood++
+        if (decisionFor(f)?.status != "good") bumpSession(good = true)
         val (mv, _) = movieFor(f)
         val pick = claudeFor(f)
         val g = robotFor(f)
@@ -490,25 +536,53 @@ class AppModel(private val ctx: Context) {
     }
 
     fun markBad(f: FileItem, reasons: List<String>, other: String, notes: String) {
-        if (decisionFor(f)?.status != "bad") sessionBad++
+        if (decisionFor(f)?.status != "bad") bumpSession(good = false)
         update(f.id, "Marked bad") { it.copy(status = "bad", reasons = reasons, otherReason = other, notes = notes, playFirst = false, managerPick = false) }
     }
 
-    // ---- multi-select in the queue: long-press a file, tap more, mark the batch
+    // ---- multi-select in the queue: tap Select (or long-press a file), tap
+    // more or All shown, mark the batch. One Undo takes the whole batch back.
     var selected by mutableStateOf<Set<String>>(emptySet()); private set
+    /** Select mode is on even before anything is ticked, so the button is discoverable. */
+    var selectMode by mutableStateOf(false); private set
 
+    fun enterSelectMode() { selectMode = true }
+    fun exitSelectMode() { selectMode = false; selected = emptySet() }
     fun toggleSelected(id: String) { selected = if (id in selected) selected - id else selected + id }
     fun selectAll(ids: Collection<String>) { selected = selected + ids }
     fun clearSelection() { selected = emptySet() }
 
-    fun markSelectedGood() {
-        selected.mapNotNull { byId[it] }.forEach { markGoodShown(it, decisionFor(it)?.notes ?: "") }
-        clearSelection()
+    /** True while a batch is being marked: saves and sync wait until it lands as one change. */
+    private var inBatch = false
+    /** The last batch marked, so Undo reverses all of it, not just the last file. */
+    private var batchUndoIds: List<String>? = null
+    private var batchSessionGood = 0
+    private var batchSessionBad = 0
+
+    fun markSelectedGood(): Int {
+        val targets = selected.mapNotNull { byId[it] }
+        batchSessionGood = targets.count { decisionFor(it)?.status != "good" }
+        batchSessionBad = 0
+        inBatch = true
+        try { targets.forEach { markGoodShown(it, decisionFor(it)?.notes ?: "") } }
+        finally { inBatch = false }
+        batchUndoIds = targets.map { it.id }
+        saveLocal(); scheduleSync()
+        exitSelectMode()
+        return targets.size
     }
 
-    fun markSelectedBad(reasons: List<String>) {
-        selected.mapNotNull { byId[it] }.forEach { markBad(it, reasons, "", decisionFor(it)?.notes ?: "") }
-        clearSelection()
+    fun markSelectedBad(reasons: List<String>): Int {
+        val targets = selected.mapNotNull { byId[it] }
+        batchSessionBad = targets.count { decisionFor(it)?.status != "bad" }
+        batchSessionGood = 0
+        inBatch = true
+        try { targets.forEach { markBad(it, reasons, "", decisionFor(it)?.notes ?: "") } }
+        finally { inBatch = false }
+        batchUndoIds = targets.map { it.id }
+        saveLocal(); scheduleSync()
+        exitSelectMode()
+        return targets.size
     }
 
     /** Copies are hidden unless their sound/picture check differs from the original's. */
@@ -601,11 +675,62 @@ class AppModel(private val ctx: Context) {
 
     fun pileCount(p: Pile): Int = files.count { visibleInQueue(it) && pileFor(it) == p }
 
+    /**
+     * Start stamping: straight to judging, no list in between. The tape he
+     * left off on in Ready if it's still waiting, else the first Ready tape
+     * (or the one that slid into the left-off place). Null when Ready is
+     * clear — the other piles are still there as shelf rows.
+     */
+    fun startStamping(): FileItem? {
+        val leftFile = resumeFileId.takeIf { resumePile == Pile.READY }
+        val leftIndex = resumeIndex.takeIf { resumePile == Pile.READY } ?: -1
+        val list = pileList(Pile.READY)
+        val target = leftFile?.let { id -> list.firstOrNull { it.id == id } }
+            ?: list.getOrNull(leftIndex.coerceAtLeast(0))
+            ?: list.lastOrNull()
+            ?: return null
+        pile = Pile.READY
+        return target
+    }
+
     /** Most valuable first: ready, check, no match, no cover, to review. */
     fun startReviewing(): FileItem? {
-        startSession()
-        for (p in Pile.entries) pileList(p).firstOrNull()?.let { pile = p; return it }
+        startStamping()?.let { return it }
+        for (p in Pile.entries.drop(1)) pileList(p).firstOrNull()?.let { pile = p; return it }
         return null
+    }
+
+    /** Remember the tape being judged, so reopening the app lands back on it. */
+    private fun persistResume(fileId: String) {
+        val p = pile ?: return
+        resumePile = p; resumeFileId = fileId
+        val i = pileList(p).indexOfFirst { it.id == fileId }
+        if (i >= 0) resumeIndex = i
+        prefs.edit().putString("resume_pile", p.name).putString("resume_file", fileId)
+            .putInt("resume_index", resumeIndex).apply()
+    }
+
+    /**
+     * Reopening mid-pile lands on the same tape. Called once the list and
+     * saved reviews are in; a tape that's been decided or has left the pile
+     * falls to the tape in its place, and a finished pile just opens home.
+     */
+    fun restoreResume() {
+        if (resumeChecked || files.isEmpty()) return
+        resumeChecked = true
+        val p = resumePile ?: return
+        if (stack.size > 1) return   // he already went somewhere himself
+        val leftFile = resumeFileId
+        val leftIndex = resumeIndex
+        // He was only looking at the pile list, not judging a tape: reopen there.
+        if (leftFile == null) { pile = p; return }
+        val list = pileList(p)
+        val target = leftFile?.let { id -> list.firstOrNull { it.id == id } }
+            ?: list.getOrNull(leftIndex.coerceAtLeast(0))
+            ?: list.lastOrNull()
+        if (target == null) { clearResume(); return }
+        pile = p
+        open(Screen.Review(target.id))
     }
 
     /** Index in [rows] of the first file that sorts after [file] in queue order, or -1. */
@@ -631,19 +756,42 @@ class AppModel(private val ctx: Context) {
             edited.addedAt.ifBlank { base.addedAt.ifBlank { if (base.status == "good") base.updatedAt else "" } }.ifBlank { now() }
         val new = edited.copy(updatedAt = now(), addedAt = added)
         if (label != null) {
+            if (!inBatch) { batchUndoIds = null; batchSessionGood = 0; batchSessionBad = 0 }
             undo.addLast(fileId to old)
-            while (undo.size > 20) undo.removeFirst()
+            // Keep the whole batch undoable, however many were shown and ticked.
+            val cap = if (inBatch) selected.size + 20 else 10_000
+            while (undo.size > cap) undo.removeFirst()
             lastUndoLabel = label
         }
         decisions = decisions + (fileId to new)
         changed()
     }
 
-    fun undoLast(): String? {
-        val (id, prev) = undo.removeLastOrNull() ?: return null
+    private fun restoreDecision(id: String, prev: FileDecision?) {
         decisions = if (prev == null) decisions - id else decisions + (id to prev.copy(updatedAt = now()))
         // a removed decision must also be removed on GitHub: keep an empty marker
         if (prev == null) decisions = decisions + (id to FileDecision(updatedAt = now()))
+    }
+
+    fun undoLast(): String? {
+        // A batch goes back all at once: its entries are on top of the stack.
+        batchUndoIds?.takeIf { it.isNotEmpty() }?.let { ids ->
+            var lastId: String? = null
+            repeat(ids.size) {
+                val (id, prev) = undo.removeLastOrNull() ?: return@repeat
+                restoreDecision(id, prev)
+                lastId = id
+            }
+            sessionGood = (sessionGood - batchSessionGood).coerceAtLeast(0)
+            sessionBad = (sessionBad - batchSessionBad).coerceAtLeast(0)
+            persistSession()
+            batchUndoIds = null; batchSessionGood = 0; batchSessionBad = 0
+            lastUndoLabel = undo.lastOrNull()?.let { "previous change" }
+            changed()
+            return lastId
+        }
+        val (id, prev) = undo.removeLastOrNull() ?: return null
+        restoreDecision(id, prev)
         lastUndoLabel = undo.lastOrNull()?.let { "previous change" }
         changed()
         return id
@@ -656,12 +804,16 @@ class AppModel(private val ctx: Context) {
 
     private fun changed() {
         dirty = true
+        if (inBatch) return   // the batch saves and syncs once, when it lands
         saveLocal()
         scheduleSync()
     }
 
     // ------------------------------------------------------------------ navigation
-    fun open(s: Screen) { stack.add(s) }
+    fun open(s: Screen) {
+        stack.add(s)
+        if (s is Screen.Review) persistResume(s.fileId)
+    }
     fun back(): Boolean {
         if (stack.size <= 1) return false
         val popped = stack.removeAt(stack.lastIndex)
@@ -678,7 +830,11 @@ class AppModel(private val ctx: Context) {
         }
         return true
     }
-    fun replaceTop(s: Screen) { stack[stack.lastIndex] = s }
+    fun replaceTop(s: Screen) {
+        stack[stack.lastIndex] = s
+        // Auto-advance lands here: the next tape is where he left off now.
+        if (s is Screen.Review) persistResume(s.fileId)
+    }
 
     /** Next file in the current list after [fileId], skipping ones already decided. */
     fun nextAfter(fileId: String, onlyUnreviewed: Boolean = true): FileItem? {
@@ -690,6 +846,7 @@ class AppModel(private val ctx: Context) {
             if (next != null) return next
             // Pile done: fall through to the next pile that still needs him.
             for (np in Pile.entries.drop(p.ordinal + 1)) pileList(np).firstOrNull()?.let { pile = np; return it }
+            clearResume()   // every pile is done: nothing to come back to
             return null
         }
         val q = files.asSequence().filter { visibleInQueue(it) }

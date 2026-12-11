@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Search
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
 private data class Header(val id: String, val title: String, val count: Int)
 
@@ -77,10 +79,25 @@ fun ListStatusBar(m: AppModel) {
     }
 }
 
+/**
+ * Home is Tonight at the counter: one recommended pile on a cream rental
+ * card, the other piles as shelf-label rows under it, Library below, and
+ * the side piles (Muse check, So bad, curtain, English) demoted to chips
+ * at the bottom. One primary action: Start stamping, straight to judging.
+ * Library is search-first, filters refining under the search field.
+ */
 @Composable
 fun QueueScreen(m: AppModel) {
     // Shelf moves for the tags below; the full box art load waits until the box art screen opens.
     LaunchedEffect(Unit) { m.boxArt.loadShelfMoves(); if (!m.boxArt.loaded) m.boxArt.load() }
+    // Reopening mid-pile lands back on the same tape, once the list, his saved
+    // reviews, and cover data (which decides Ready vs No cover) are in.
+    LaunchedEffect(m.firstSyncDone, m.files.isNotEmpty()) {
+        if (!m.firstSyncDone || m.files.isEmpty()) return@LaunchedEffect
+        var waited = 0
+        while (!m.boxArt.loaded && waited < 3000) { delay(250); waited += 250 }
+        m.restoreResume()
+    }
     val list = remember(m.files, m.decisions, m.audio, m.mode, m.pile, m.search, m.englishOnly, m.foreign, m.robot, m.curtainOpen, m.soBad, m.boxArt.titles, m.boxArt.posterPicks) {
         val base = m.pile?.let { m.pileList(it) } ?: m.queue()
         val q = m.search.trim().lowercase()
@@ -88,6 +105,8 @@ fun QueueScreen(m: AppModel) {
             it.name.lowercase().contains(q) || it.titleName.lowercase().contains(q) || it.archiveItem.lowercase().contains(q) }
     }
     val counts = remember(m.files, m.decisions, m.robot, m.englishOnly, m.foreign, m.curtainOpen, m.soBad) { QueueMode.entries.associateWith { m.count(it) } }
+    val pileCounts = remember(m.files, m.decisions, m.robot, m.englishOnly, m.foreign, m.curtainOpen, m.boxArt.titles, m.boxArt.posterPicks) {
+        Pile.entries.associateWith { m.pileCount(it) } }
     var libFilter by remember { mutableStateOf<String?>("good") }
     var shelfFilter by remember { mutableStateOf<String?>(null) }
     val shownList = remember(list, libFilter, shelfFilter, m.showLibrary, m.decisions, m.boxArt.shelfMoves) {
@@ -100,62 +119,48 @@ fun QueueScreen(m: AppModel) {
         }
     }
     val (good, bad, total) = remember(m.files, m.decisions, m.audio, m.englishOnly, m.foreign, m.mode, m.curtainOpen) { m.progress() }
+    val home = !m.showLibrary && m.pile == null
+    val ready = pileCounts[Pile.READY] ?: 0
+    val readyToShow = m.files.isNotEmpty() && m.firstSyncDone
+    var badReasons by remember { mutableStateOf<Set<String>?>(null) }
+    LaunchedEffect(m.mode) { m.exitSelectMode() }
+
     Column(Modifier.fillMaxSize()) {
         ListStatusBar(m)
         Column(Modifier.padding(horizontal = Space.md, vertical = Space.xs), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("VHS", color = C.onGold, fontWeight = FontWeight.Bold, fontSize = Type.body,
-                    modifier = Modifier.clip(RoundedCornerShape(Radius.xs)).background(C.gold).padding(horizontal = Space.xs, vertical = Space.xxs))
-                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(if (m.showLibrary) "Library" else "Tonight's pile", color = C.text, fontSize = Type.titleLarge, fontWeight = FontWeight.Bold)
-                    m.listInfo?.let { Text(it, color = C.muted, fontSize = Type.bodySmall) }
+                    Text("VIDEO FEVER", color = C.gold, fontSize = Type.labelSmall,
+                        fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+                    Text(when {
+                        m.showLibrary -> "Library"
+                        m.pile != null -> m.pile!!.label
+                        else -> "Tonight at the counter"
+                    }, color = C.text, fontSize = Type.titleLarge, fontWeight = FontWeight.Bold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(when {
+                        m.showLibrary -> "Everything on the shelves · $good approved"
+                        m.pile != null -> "${list.size} tapes · ${m.pile!!.sub}"
+                        !readyToShow -> m.loadStatus.ifEmpty { "Loading movies…" }
+                        ready > 0 -> "%,d tapes ready for your stamp.".format(ready)
+                        else -> "Nothing waiting for your stamp."
+                    }, color = C.muted, fontSize = Type.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 IconButton(onClick = { m.open(Screen.BoxArt) }) { Icon(Icons.Filled.PhotoLibrary, "Box art", tint = C.text) }
                 IconButton(onClick = { m.open(Screen.Settings) }) { Icon(Icons.Filled.Settings, "Settings", tint = C.text) }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                Chip("Tonight's pile", !m.showLibrary && m.pile == null, { m.showLibrary = false; m.pile = null })
-                Chip("Library", m.showLibrary, { m.showLibrary = true; m.pile = null; if (m.mode !in listOf(QueueMode.DONE, QueueMode.ALL)) m.mode = QueueMode.DONE })
-            }
-            if (!m.showLibrary && m.pile == null) {
-                if (m.sessionGood + m.sessionBad > 0) Text(
-                    "Session: ${m.sessionGood} approved · ${m.sessionBad} rejected" +
-                        if (m.sessionGood > 0) " — approved will shelf on the TV" else "",
-                    color = C.good, fontSize = Type.body, fontWeight = FontWeight.SemiBold)
-                val pileCounts = remember(m.files, m.decisions, m.robot, m.boxArt.titles, m.boxArt.posterPicks) {
-                    Pile.entries.associateWith { m.pileCount(it) } }
-                Pile.entries.forEach { p ->
-                    val n = pileCounts[p] ?: 0
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.lg)).background(C.panel)
-                        .border(1.dp, C.line, RoundedCornerShape(Radius.lg))
-                        .clickable(enabled = n > 0) { m.pile = p }
-                        .padding(horizontal = Space.md, vertical = Space.sm), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(p.label, color = C.text, fontSize = Type.bodyLarge, fontWeight = FontWeight.Bold)
-                            Text(p.sub, color = C.muted, fontSize = Type.bodySmall)
-                        }
-                        Text("%,d".format(n), color = when (p) {
-                            Pile.READY -> C.good; Pile.CHECK, Pile.NOMATCH -> C.warn
-                            Pile.NOCOVER -> C.blue; Pile.REVIEW -> C.bad },
-                            fontSize = Type.titleLarge, fontWeight = FontWeight.Bold)
-                    }
-                }
-                VfButton("Start reviewing →", onClick = { m.startReviewing()?.let { m.open(Screen.Review(it.id)) } },
-                    modifier = Modifier.fillMaxWidth().height(54.dp))
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    listOf(QueueMode.CLAUDE, QueueMode.SOBAD).forEach { q ->
-                        Chip("${q.label} · ${counts[q] ?: 0}", false, { m.mode = q; m.showLibrary = true }) }
-                    if (m.curtainOpen) Chip("${QueueMode.CURTAIN.label} · ${counts[QueueMode.CURTAIN] ?: 0}", false,
-                        { m.mode = QueueMode.CURTAIN; m.showLibrary = true }, C.curtain, Color.White)
-                    Chip("English only", m.englishOnly, { m.changeEnglishOnly(!m.englishOnly) }, C.good)
-                }
-                Text("${good} good · ${bad} bad · ${m.syncStatus}", color = C.muted, fontSize = Type.bodySmall,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            } else {
-                if (m.pile != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    Chip("‹ All piles", false, { m.pile = null })
-                    Text(m.pile!!.label + " · ${list.size}", color = C.text, fontSize = Type.bodyLarge, fontWeight = FontWeight.Bold)
+            if (home && readyToShow && m.sessionGood + m.sessionBad > 0) Text(
+                "Stamped: ${m.sessionGood} approved · ${m.sessionBad} rejected" +
+                    if (m.sessionGood > 0) " — approved will shelf on the TV" else "",
+                color = C.good, fontSize = Type.body, fontWeight = FontWeight.SemiBold)
+            if (!home && readyToShow) {
+                // Way back and Select on one row; search is the first real control.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (m.pile != null) VfLinkButton("‹ All piles", onClick = { m.exitSelectMode(); m.pile = null })
+                    else VfLinkButton("‹ Tonight at the counter", onClick = { m.exitSelectMode(); m.showLibrary = false })
+                    Spacer(Modifier.weight(1f))
+                    if (m.selectMode) Chip("Done selecting", true, { m.exitSelectMode() })
+                    else Chip("Select", false, { m.enterSelectMode() })
                 }
                 OutlinedTextField(value = m.search, onValueChange = { m.search = it }, singleLine = true,
                     leadingIcon = { Icon(Icons.Filled.Search, null, tint = C.muted) },
@@ -176,84 +181,164 @@ fun QueueScreen(m: AppModel) {
                 }
             }
         }
-        if (m.loadStatus.isNotEmpty() && (m.showLibrary || m.pile != null)) Text(m.loadStatus, color = C.muted, fontSize = Type.body, modifier = Modifier.padding(Space.md))
-        val rows = remember(shownList) { val list = shownList
-            val n = list.groupingBy { it.titleId }.eachCount()
-            val out = ArrayList<Any>(list.size + n.size)
-            var last = ""
-            for (f in list) {
-                if (f.titleId != last) { out.add(Header(f.titleId, f.titleName, n[f.titleId] ?: 0)); last = f.titleId }
-                out.add(f)
+
+        when {
+            m.files.isEmpty() -> {
+                val err = m.updateError
+                if (err != null) ErrorState(err, Modifier.weight(1f).fillMaxWidth(),
+                    retryLabel = "Retry", onRetry = { m.reloadCatalog() })
+                else LoadingState(m.loadStatus.ifEmpty { "Loading movies…" }, Modifier.weight(1f).fillMaxWidth())
             }
-            out
-        }
-        if (!m.firstSyncDone && m.files.isNotEmpty()) {
             // Don't show anything to review until saved reviews are loaded, or reviewed files look new again.
-            LoadingState("Loading your saved reviews…", Modifier.weight(1f).fillMaxWidth())
-        } else {
-        // Coming back from a card: land on the file just opened. If it was decided
-        // and left the list, land on the nearest file still there below where it sat.
-        val restoreId = m.restoreQueueFileId
-        LaunchedEffect(restoreId, rows) {
-            val id = restoreId ?: return@LaunchedEffect
-            try {
-                val idx = rows.indexOfFirst { it is FileItem && it.id == id }
-                when {
-                    idx >= 0 -> m.queueListState.scrollToItem(idx)
-                    else -> m.byId[id]?.let { f ->
-                        val after = m.indexOfFirstRowAfter(f, rows)
-                        if (after >= 0) m.queueListState.scrollToItem(after)
-                        else if (rows.isNotEmpty()) m.queueListState.scrollToItem(rows.lastIndex)
+            !m.firstSyncDone -> LoadingState("Loading your saved reviews…", Modifier.weight(1f).fillMaxWidth())
+            home -> {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())
+                    .padding(horizontal = Space.md, vertical = Space.xs),
+                    verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    // The rental card: the one pile that needs him, dominating.
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.lg)).background(C.text)
+                        .padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                        Text("RENTAL CARD — READY TO APPROVE", color = C.onGold.copy(alpha = 0.65f),
+                            fontSize = Type.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (ready > 0) "Bot sure. Match and cover look right."
+                                 else "Ready pile is clear. Nice work.",
+                                color = C.onGold, fontSize = Type.titleLarge, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f))
+                            Spacer(Modifier.width(Space.sm))
+                            Text("%,d".format(ready), color = C.curtain, fontSize = Type.display,
+                                fontWeight = FontWeight.Bold)
+                        }
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(C.onGold.copy(alpha = 0.25f)))
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(C.onGold.copy(alpha = 0.25f)))
+                        VfButton("Start stamping", onClick = { m.startStamping()?.let { m.open(Screen.Review(it.id)) } },
+                            modifier = Modifier.fillMaxWidth().height(54.dp), enabled = ready > 0)
+                    }
+                    // The other piles: shelf-edge labels, spine color first.
+                    Pile.entries.filter { it != Pile.READY }.forEach { p ->
+                        val n = pileCounts[p] ?: 0
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.md))
+                            .clickable(enabled = n > 0) { m.exitSelectMode(); m.pile = p }
+                            .padding(vertical = Space.xs), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                            Box(Modifier.width(8.dp).height(52.dp).clip(RoundedCornerShape(Radius.xs))
+                                .background(when (p) {
+                                    Pile.CHECK -> C.notMatched; Pile.NOMATCH -> C.curtain
+                                    Pile.NOCOVER -> C.blue; else -> C.bad }))
+                            Column(Modifier.weight(1f)) {
+                                Text(p.label, color = if (n > 0) C.text else C.muted,
+                                    fontSize = Type.bodyLarge, fontWeight = FontWeight.Bold)
+                                Text("%,d · %s".format(n, p.sub), color = C.muted, fontSize = Type.bodySmall,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Text("›", color = C.muted, fontSize = Type.titleLarge)
+                        }
+                    }
+                    // Library: everything decided, searchable, editable.
+                    Row(Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(Radius.md))
+                        .clickable {
+                            m.exitSelectMode(); m.showLibrary = true; m.pile = null
+                            if (m.mode !in listOf(QueueMode.DONE, QueueMode.ALL)) m.mode = QueueMode.DONE
+                        }.padding(horizontal = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Library — everything on the shelves", color = C.gold,
+                            fontSize = Type.bodyLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text("›", color = C.gold, fontSize = Type.titleLarge)
+                    }
+                    // Side piles, demoted: still one tap, never shouting.
+                    Text("MORE PILES", color = C.muted, fontSize = Type.labelSmall,
+                        fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                        listOf(QueueMode.CLAUDE, QueueMode.SOBAD).forEach { q ->
+                            Chip("${q.label} · ${counts[q] ?: 0}", false,
+                                { m.mode = q; libFilter = null; m.showLibrary = true }) }
+                        if (m.curtainOpen) Chip("${QueueMode.CURTAIN.label} · ${counts[QueueMode.CURTAIN] ?: 0}", false,
+                            { m.mode = QueueMode.CURTAIN; libFilter = null; m.showLibrary = true }, C.curtain, Color.White)
+                        Chip("English only", m.englishOnly, { m.changeEnglishOnly(!m.englishOnly) }, C.good)
+                    }
+                    Text(listOfNotNull("$good good · $bad bad · ${m.syncStatus}", m.listInfo).joinToString("\n"),
+                        color = C.muted, fontSize = Type.bodySmall)
+                    Spacer(Modifier.height(Space.md))
+                }
+            }
+            else -> {
+                if (m.loadStatus.isNotEmpty()) Text(m.loadStatus, color = C.muted, fontSize = Type.body,
+                    modifier = Modifier.padding(horizontal = Space.md))
+                val rows = remember(shownList) {
+                    val n = shownList.groupingBy { it.titleId }.eachCount()
+                    val out = ArrayList<Any>(shownList.size + n.size)
+                    var last = ""
+                    for (f in shownList) {
+                        if (f.titleId != last) { out.add(Header(f.titleId, f.titleName, n[f.titleId] ?: 0)); last = f.titleId }
+                        out.add(f)
+                    }
+                    out
+                }
+                // Coming back from a card: land on the file just opened. If it was decided
+                // and left the list, land on the nearest file still there below where it sat.
+                val restoreId = m.restoreQueueFileId
+                LaunchedEffect(restoreId, rows) {
+                    val id = restoreId ?: return@LaunchedEffect
+                    try {
+                        val idx = rows.indexOfFirst { it is FileItem && it.id == id }
+                        when {
+                            idx >= 0 -> m.queueListState.scrollToItem(idx)
+                            else -> m.byId[id]?.let { f ->
+                                val after = m.indexOfFirstRowAfter(f, rows)
+                                if (after >= 0) m.queueListState.scrollToItem(after)
+                                else if (rows.isNotEmpty()) m.queueListState.scrollToItem(rows.lastIndex)
+                            }
+                        }
+                    } finally {
+                        m.clearQueueRestore()
                     }
                 }
-            } finally {
-                m.clearQueueRestore()
-            }
-        }
-        if (!m.showLibrary && m.pile == null) Spacer(Modifier.weight(1f)) else LazyColumn(Modifier.weight(1f), state = m.queueListState) {
-            items(rows, key = { r -> if (r is FileItem) r.id else "h:" + (r as Header).id }) { r ->
-                if (r is FileItem) FileRow(m, r) else {
-                    val h = r as Header
-                    Text("${h.title} · ${h.count} file${if (h.count == 1) "" else "s"}".uppercase(), color = C.muted, fontSize = Type.bodySmall, letterSpacing = 1.2.sp,
-                        fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = Space.md, top = Space.md, bottom = Space.xs))
-                }
-            }
-            if (list.isEmpty() && m.files.isNotEmpty()) item { EmptyState(if (m.search.isNotBlank()) "Nothing matches \"${m.search}\". Try fewer words." else "Nothing here — this pile is done. Nice work.", Modifier.fillMaxWidth()) }
-        }
-        var confirmGood by remember { mutableStateOf(false) }
-        var badReasons by remember { mutableStateOf<Set<String>?>(null) }
-        LaunchedEffect(m.mode) { m.clearSelection() }
-        if (m.selected.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().background(C.panel).padding(horizontal = Space.sm, vertical = Space.xs),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                Text("${m.selected.size} selected", color = C.text, fontSize = Type.body, fontWeight = FontWeight.SemiBold)
-                TextButton(onClick = { m.selectAll(list.map { it.id }) }, modifier = Modifier.height(Touch.min)) { Text("All shown") }
-                Spacer(Modifier.weight(1f))
-                VfButton("Good", onClick = { confirmGood = true }, container = C.good, content = C.onGood)
-                VfButton("Bad", onClick = { badReasons = emptySet() }, container = C.bad, content = C.onBad)
-                TextButton(onClick = { m.clearSelection() }, modifier = Modifier.height(Touch.min)) { Text("Clear") }
-            }
-        } else {
-            val first = if (m.showLibrary || m.pile != null) list.firstOrNull { m.decisionFor(it)?.status == null } else null
-            if (first != null) VfButton("Start reviewing", onClick = { m.open(Screen.Review(first.id)) },
-                modifier = Modifier.fillMaxWidth().padding(Space.md).height(52.dp))
-        }
-        if (confirmGood) {
-            Dialog(onDismissRequest = { confirmGood = false }) {
-                Column(Modifier.clip(RoundedCornerShape(Radius.md)).background(C.panel).padding(Space.md),
-                    verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    Text("Mark ${m.selected.size} file${if (m.selected.size == 1) "" else "s"} good?", color = C.text,
-                        fontSize = Type.bodyLarge, fontWeight = FontWeight.SemiBold)
-                    Text("They go on the TV shelves with the match shown for each.", color = C.muted, fontSize = Type.body)
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                        Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { confirmGood = false }, modifier = Modifier.height(Touch.min)) { Text("Cancel") }
-                        VfButton("Mark good", onClick = { val n = m.selected.size; confirmGood = false; m.markSelectedGood(); m.showToast("Approved $n") },
-                            container = C.good, content = C.onGood)
+                LazyColumn(Modifier.weight(1f), state = m.queueListState) {
+                    items(rows, key = { r -> if (r is FileItem) r.id else "h:" + (r as Header).id }) { r ->
+                        if (r is FileItem) FileRow(m, r) else {
+                            val h = r as Header
+                            Text("${h.title} · ${h.count} file${if (h.count == 1) "" else "s"}".uppercase(), color = C.muted, fontSize = Type.bodySmall, letterSpacing = 1.2.sp,
+                                fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = Space.md, top = Space.md, bottom = Space.xs))
+                        }
+                    }
+                    if (shownList.isEmpty()) item {
+                        EmptyState(if (m.search.isNotBlank()) "Nothing matches \"${m.search}\". Try fewer words."
+                                   else "Nothing here — this pile is done. Nice work.", Modifier.fillMaxWidth())
                     }
                 }
+                if (m.selectMode || m.selected.isNotEmpty()) {
+                    Column(Modifier.fillMaxWidth().background(C.panel)
+                        .padding(horizontal = Space.sm, vertical = Space.xs),
+                        verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (m.selected.isEmpty()) "Tap tapes to select"
+                                 else "${m.selected.size} selected",
+                                color = C.text, fontSize = Type.body, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick = { m.selectAll(shownList.map { it.id }) },
+                                modifier = Modifier.height(Touch.min)) { Text("All shown") }
+                            TextButton(onClick = { m.exitSelectMode() },
+                                modifier = Modifier.height(Touch.min)) { Text("Done") }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                            VfButton("Good", onClick = {
+                                    val n = m.markSelectedGood()
+                                    if (n > 0) m.showToast("Approved $n", durationMs = 5000)
+                                }, modifier = Modifier.weight(1f).height(52.dp),
+                                container = C.good, content = C.onGood, enabled = m.selected.isNotEmpty())
+                            VfButton("Bad", onClick = { badReasons = emptySet() },
+                                modifier = Modifier.weight(1f).height(52.dp),
+                                container = C.bad, content = C.onBad, enabled = m.selected.isNotEmpty())
+                        }
+                    }
+                } else {
+                    val first = shownList.firstOrNull { m.decisionFor(it)?.status == null }
+                    if (first != null) VfButton(if (m.pile == Pile.READY) "Start stamping" else "Start reviewing",
+                        onClick = { m.open(Screen.Review(first.id)) },
+                        modifier = Modifier.fillMaxWidth().padding(Space.md).height(52.dp))
+                }
             }
         }
+
         badReasons?.let { chosen ->
             Dialog(onDismissRequest = { badReasons = null }) {
                 Column(Modifier.clip(RoundedCornerShape(Radius.md)).background(C.panel).padding(Space.md),
@@ -275,12 +360,14 @@ fun QueueScreen(m: AppModel) {
                     Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                         Spacer(Modifier.weight(1f))
                         TextButton(onClick = { badReasons = null }, modifier = Modifier.height(Touch.min)) { Text("Cancel") }
-                        VfButton("Mark bad", onClick = { val r = chosen.toList(); val n = m.selected.size; badReasons = null; m.markSelectedBad(r); m.showToast("Marked $n bad") },
-                            container = C.bad, content = C.onBad)
+                        VfButton("Mark bad", onClick = {
+                                val r = chosen.toList(); badReasons = null
+                                val n = m.markSelectedBad(r)
+                                if (n > 0) m.showToast("Marked $n bad", durationMs = 5000)
+                            }, container = C.bad, content = C.onBad)
                     }
                 }
             }
-        }
         }
     }
 }
@@ -290,13 +377,13 @@ fun QueueScreen(m: AppModel) {
 private fun FileRow(m: AppModel, f: FileItem) {
     val d = m.decisionFor(f)
     val sound = m.soundFor(f)
-    val selecting = m.selected.isNotEmpty()
+    val selecting = m.selectMode || m.selected.isNotEmpty()
     val isSelected = f.id in m.selected
     Row(Modifier.fillMaxWidth()
         .background(if (isSelected) C.panel2 else Color.Transparent)
         .combinedClickable(
             onClick = { if (selecting) m.toggleSelected(f.id) else m.open(Screen.Review(f.id)) },
-            onLongClick = { m.toggleSelected(f.id) },
+            onLongClick = { m.enterSelectMode(); m.toggleSelected(f.id) },
         )
         .padding(horizontal = Space.md, vertical = Space.xs),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
