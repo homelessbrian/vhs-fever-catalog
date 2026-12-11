@@ -18,14 +18,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,11 +42,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil.imageLoader
 import coil.request.ImageRequest
 import coil.request.SuccessResult
@@ -133,21 +126,18 @@ fun BoxAlignScreen(m: AppModel, key: String, spineFrom: String? = null) {
     val lines = Line.entries.filter { a.folds != null || (it != Line.FOLD_L && it != Line.FOLD_R) }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { m.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = C.text) }
-            Column(Modifier.weight(1f)) {
-                Text(if (spineMode) "Mark the spine" else "Line up the box", color = C.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text(t.name, color = C.muted, fontSize = 12.sp)
-            }
-        }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        VfHeader(if (spineMode) "Mark the spine" else "Line up the box", sub = t.name, onBack = { m.back() })
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.md),
+            verticalArrangement = Arrangement.spacedBy(Space.sm)) {
             Text(if (spineMode) "Drag the blue lines onto the edges of the spine, so only the spine is left bright. " +
                 (if (isFront || isBack) "The ${if (isFront) "front" else "back"} is cut to stop at the spine. " else "") + "Pinch to zoom in."
                 else if (a.folds != null) "Drag the yellow lines onto the folds on each side of the spine, and the blue lines in to trim any border. Pinch to zoom in."
-                else "Drag the blue lines in to trim any border around the front. Pinch to zoom in.", color = C.muted, fontSize = 13.sp)
+                else "Drag the blue lines in to trim any border around the front. Pinch to zoom in.", color = C.muted, fontSize = Type.body)
             val img = bmp
-            if (img == null) Text(loadError ?: "Loading the picture…", color = C.muted, fontSize = 13.sp)
+            if (img == null) {
+                if (loadError != null) ErrorState(loadError, Modifier.fillMaxWidth())
+                else LoadingState("Loading the picture…", Modifier.fillMaxWidth())
+            }
             else {
                 val state = rememberUpdatedState(a)
                 // zoom: 1 = whole picture; pan offset in pixels of the view
@@ -223,28 +213,28 @@ fun BoxAlignScreen(m: AppModel, key: String, spineFrom: String? = null) {
                         }
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Zoom ${"%.1f".format(zoom)}×  ·  pinch, or", color = C.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    Text("Zoom ${"%.1f".format(zoom)}×  ·  pinch, or", color = C.muted, fontSize = Type.bodySmall, modifier = Modifier.weight(1f))
                     val mid = Offset(viewSize.width / 2f, viewSize.height / 2f)
                     // zoom towards the line being moved, so it stays in view
                     fun focus(): Offset = selected?.let { l ->
                         if (l.vertical) Offset(pan.x + valueOf(l) * viewSize.width * zoom, mid.y)
                         else Offset(mid.x, pan.y + valueOf(l) * viewSize.height * zoom)
                     } ?: mid
-                    OutlinedButton(onClick = { zoomAround(focus(), 1 / 1.6f) }) { Text("−", color = C.text) }
-                    OutlinedButton(onClick = { zoomAround(focus(), 1.6f) }) { Text("+", color = C.text) }
-                    OutlinedButton(onClick = { zoom = 1f; pan = Offset.Zero }) { Text("Fit", color = C.text) }
+                    OutlinedButton(modifier = Modifier.height(Touch.min), onClick = { zoomAround(focus(), 1 / 1.6f) }) { Text("−", color = C.text) }
+                    OutlinedButton(modifier = Modifier.height(Touch.min), onClick = { zoomAround(focus(), 1.6f) }) { Text("+", color = C.text) }
+                    OutlinedButton(modifier = Modifier.height(Touch.min), onClick = { zoom = 1f; pan = Offset.Zero }) { Text("Fit", color = C.text) }
                 }
                 // fine nudges for the line last touched
                 val sel = selected
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(sel?.label ?: "Touch a line to move it", color = C.text, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    Text(sel?.label ?: "Touch a line to move it", color = C.text, fontSize = Type.body, modifier = Modifier.weight(1f))
                     if (sel != null) {
-                        OutlinedButton(onClick = { set(sel, valueOf(sel) - STEP) }) { Text(if (sel.vertical) "◀" else "▲", color = C.text) }
-                        OutlinedButton(onClick = { set(sel, valueOf(sel) + STEP) }) { Text(if (sel.vertical) "▶" else "▼", color = C.text) }
+                        OutlinedButton(modifier = Modifier.height(Touch.min), onClick = { set(sel, valueOf(sel) - STEP) }) { Text(if (sel.vertical) "◀" else "▲", color = C.text) }
+                        OutlinedButton(modifier = Modifier.height(Touch.min), onClick = { set(sel, valueOf(sel) + STEP) }) { Text(if (sel.vertical) "▶" else "▼", color = C.text) }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                     // Straighten a slightly crooked scan: one degree per tap, either way.
                     // The trim turns with the picture, so a lined-up box stays lined up.
                     Chip("⟲ 1°", false, { a = rotateAdjust(a, -1); selected = null })
@@ -257,7 +247,7 @@ fun BoxAlignScreen(m: AppModel, key: String, spineFrom: String? = null) {
                     if (!spineMode && a.folds != null) Chip("Flip front and back", a.flip == true, { a = a.copy(flip = a.flip != true) })
                 }
                 SectionLabel("How it will look")
-                Row(Modifier.fillMaxWidth().height(170.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                Row(Modifier.fillMaxWidth().height(170.dp), horizontalArrangement = Arrangement.spacedBy(Space.xs, Alignment.CenterHorizontally)) {
                     val f = a.folds
                     if (f != null) {
                         val flipped = a.flip == true
@@ -270,25 +260,25 @@ fun BoxAlignScreen(m: AppModel, key: String, spineFrom: String? = null) {
                     } else Panel(img, a.left, a.right, a.top, a.bottom, if (spineMode) "Spine" else "Front")
                 }
             }
-            if (b.status.isNotEmpty()) Text(b.status, color = C.muted, fontSize = 13.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 24.dp)) {
+            if (b.status.isNotEmpty()) Text(b.status, color = C.muted, fontSize = Type.body)
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.xs), modifier = Modifier.padding(bottom = Space.lg)) {
                 var saving by remember(key, c.id, spineMode) { mutableStateOf(false) }
-                Button(onClick = {
-                        if (saving) return@Button
-                        saving = true
-                        if (spineMode) { b.setSpine(key, c, a); m.showToast("Spine saved") }
-                        else { b.saveAdjust(key, c, a); m.showToast("Cover saved") }
-                        m.back()
-                    }, enabled = bmp != null && !saving,
-                    colors = ButtonDefaults.buttonColors(containerColor = C.gold, contentColor = Color(0xFF1A1206))) { Text("Save") }
-                OutlinedButton(onClick = { a = start; selected = null }) { Text("Undo changes", color = C.text) }
-                OutlinedButton(onClick = {
+                VfButton("Save", onClick = {
+                        if (!saving) {
+                            saving = true
+                            if (spineMode) { b.setSpine(key, c, a); m.showToast("Spine saved") }
+                            else { b.saveAdjust(key, c, a); m.showToast("Cover saved") }
+                            m.back()
+                        }
+                    }, enabled = bmp != null && !saving)
+                OutlinedButton(modifier = Modifier.height(Touch.min), onClick = { a = start; selected = null }) { Text("Undo changes", color = C.text) }
+                OutlinedButton(modifier = Modifier.height(Touch.min), onClick = {
                     a = if (spineMode) spineDefault(a.rotate) else Adjust(c.sleeve, if (c.kind == "wrap") c.folds ?: DEFAULT_FOLDS else null, flip = start.flip)
                     selected = null
                 }) { Text("Start over", color = C.text) }
             }
             if (spineMode && b.spines[key] != null) TextButton(onClick = { b.setSpine(key, null, null); m.showToast("Spine removed"); m.back() },
-                modifier = Modifier.padding(bottom = 24.dp)) {
+                modifier = Modifier.padding(bottom = Space.lg).height(Touch.min)) {
                 Text("Remove the spine (use the box's own)", color = C.warn)
             }
         }
@@ -349,7 +339,7 @@ private fun Panel(img: ImageBitmap, x0: Float, x1: Float, y0: Float, y1: Float, 
             drawImage(img, srcOffset = IntOffset(sx, sy), srcSize = IntSize(sw, sh),
                 dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
         }
-        Text(label, color = C.muted, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp).width(60.dp),
+        Text(label, color = C.muted, fontSize = Type.bodySmall, modifier = Modifier.padding(top = Space.xxs).width(60.dp),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
