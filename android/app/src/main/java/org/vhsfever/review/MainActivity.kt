@@ -11,7 +11,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -44,28 +43,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import java.io.File
-
-object C {
-    val bg = Color(0xFF121014)
-    val panel = Color(0xFF1C191F)
-    val panel2 = Color(0xFF2A2530)
-    val line = Color(0xFF3A333C)
-    val text = Color(0xFFF1EAE0)
-    val muted = Color(0xFFB9AEA3)
-    val gold = Color(0xFFF2A93B)
-    val good = Color(0xFF5CC48A)
-    val bad = Color(0xFFE86A5C)
-    val blue = Color(0xFFA9D0FF)
-    val blueBg = Color(0xFF1E3550)
-    val warnBg = Color(0xFF4A3A14)
-    val warn = Color(0xFFFFD98A)
-    val curtain = Color(0xFF9E1B22)
-}
 
 class MainActivity : ComponentActivity() {
     companion object { private var model: AppModel? = null }
@@ -104,19 +84,18 @@ class MainActivity : ComponentActivity() {
                     // Confirmation pill: every save/pick says so, wherever it lands.
                     m.toast?.let { msg ->
                         Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 84.dp)
-                            .clip(RoundedCornerShape(24.dp)).background(Color(0xF02A2530))
-                            .padding(horizontal = 18.dp, vertical = 11.dp),
+                            .clip(RoundedCornerShape(Radius.pill)).background(C.toastBg)
+                            .padding(horizontal = Space.md, vertical = Space.xxs),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Text("✓  $msg", color = C.text, fontSize = 14.sp)
+                            horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+                            Text("✓  $msg", color = C.text, fontSize = Type.body)
                             if (m.lastUndoLabel != null && (msg.startsWith("Marked") || msg.startsWith("Approved")))
-                                Text("Undo", color = C.gold, fontSize = 14.sp,
-                                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
-                                        m.dismissToast()
-                                        m.undoLast()?.let { id ->
-                                            if (m.stack.last() is Screen.Review) m.replaceTop(Screen.Review(id))
-                                        }
-                                    }.padding(horizontal = 6.dp, vertical = 2.dp))
+                                VfLinkButton("Undo", onClick = {
+                                    m.dismissToast()
+                                    m.undoLast()?.let { id ->
+                                        if (m.stack.last() is Screen.Review) m.replaceTop(Screen.Review(id))
+                                    }
+                                })
                         }
                     }
                 }
@@ -159,17 +138,17 @@ fun App(m: AppModel, installApk: (File) -> Unit) {
             title = { Text("The app crashed last time") },
             text = {
                 Column(Modifier.fillMaxSize(0.9f).verticalScroll(rememberScrollState())) {
-                    Text(text, fontSize = 11.sp)
+                    Text(text, fontSize = Type.bodySmall)
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(modifier = Modifier.height(Touch.min), onClick = {
                     val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("crash", text))
                 }) { Text("Copy") }
             },
             dismissButton = {
-                TextButton(onClick = {
+                TextButton(modifier = Modifier.height(Touch.min), onClick = {
                     runCatching { File(ctx.filesDir, "crash.txt").delete() }; crash = null
                 }) { Text("Dismiss") }
             },
@@ -227,11 +206,11 @@ fun CoverImage(url: String, modifier: Modifier = Modifier, contentScale: Content
                 },
                 error = {
                     Box(Modifier.fillMaxSize().background(C.panel2), contentAlignment = Alignment.Center) {
-                        Text("No picture", color = C.muted, fontSize = 11.sp)
+                        Text("No picture", color = C.muted, fontSize = Type.bodySmall)
                     }
                 })
             else Box(Modifier.fillMaxSize().background(C.panel2), contentAlignment = Alignment.Center) {
-                Text("No picture", color = C.muted, fontSize = 11.sp)
+                Text("No picture", color = C.muted, fontSize = Type.bodySmall)
             }
         })
 }
