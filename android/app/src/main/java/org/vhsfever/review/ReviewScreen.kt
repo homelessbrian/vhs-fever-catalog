@@ -136,6 +136,23 @@ fun ReviewScreen(m: AppModel, fileId: String) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = C.text,
                 modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(Color(0x88000000)).padding(5.dp)) } }
         ListStatusBar(m)
+        // Prev / Skip / Notes live under the video, far from Bad/Good, as full-size buttons.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            @Composable fun NavBtn(label: String, weight: Float = 1f, onClick: () -> Unit) {
+                Box(Modifier.weight(weight).height(48.dp).clip(RoundedCornerShape(12.dp))
+                    .background(C.panel).border(1.dp, C.line, RoundedCornerShape(12.dp))
+                    .clickable { onClick() }, contentAlignment = Alignment.Center) {
+                    Text(label, color = C.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
+            }
+            NavBtn("‹ Prev") { m.previousBefore(f.id)?.let { m.replaceTop(Screen.Review(it.id)) } }
+            val (i, n) = remember(f.id, m.files) { m.siblingsCount(f) }
+            if (n > 1) Text("$i of $n", color = C.muted, fontSize = 12.sp)
+            NavBtn(if (notes.isNotBlank()) "Notes (1)" else "Notes") { editNotes = true }
+            if (m.lastUndoLabel != null) NavBtn("Undo") { m.undoLast()?.let { id -> m.replaceTop(Screen.Review(id)) } }
+            // In "To review", Skip goes to the next file that still needs a decision.
+            NavBtn("Skip ›") { goNext(onlyUnreviewed = m.mode == QueueMode.REVIEW) }
+        }
         var dragX by remember(fileId) { mutableStateOf(0f) }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp)
             .pointerInput(fileId) {
@@ -202,17 +219,6 @@ fun ReviewScreen(m: AppModel, fileId: String) {
                     modifier = Modifier.weight(1f).height(52.dp)) {
                     Text(if (d?.status == "bad") "✓  Approve again" else "✓  Good", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SmallLink("‹ Prev") { m.previousBefore(f.id)?.let { m.replaceTop(Screen.Review(it.id)) } }
-                val (i, n) = remember(f.id, m.files) { m.siblingsCount(f) }
-                Text(if (n > 1) "$i of $n" else "", color = C.muted, fontSize = 12.sp)
-                Spacer(Modifier.weight(1f))
-                SmallLink(if (notes.isNotBlank()) "Notes (1)" else "Notes", C.gold) { editNotes = true }
-                if (m.lastUndoLabel != null) SmallLink("Undo", C.gold) { m.undoLast()?.let { id -> m.replaceTop(Screen.Review(id)) } }
-                Spacer(Modifier.weight(1f))
-                // In "To review", Skip goes to the next file that still needs a decision.
-                SmallLink("Skip ›") { goNext(onlyUnreviewed = m.mode == QueueMode.REVIEW) }
             }
         }
     }
