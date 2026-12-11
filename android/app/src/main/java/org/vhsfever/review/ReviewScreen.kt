@@ -300,7 +300,19 @@ private fun CoverStrip(m: AppModel, f: FileItem) {
     val spinePick = m.boxArt.spines[key]
     val spineBmp = rememberCoverBitmap(spinePick?.first?.url, spinePick?.second?.rotate ?: 0)
     val backPick = m.boxArt.backs[key]
+    // Sequel-number mismatch: box says III / 3 / Part 2 but matched title doesn't (or vice versa).
+    fun sequelOf(text: String?): String? {
+        val t = " " + (text ?: "").lowercase().replace(Regex("[^a-z0-9 ]"), " ") + " "
+        val roman = mapOf(" ii " to "2", " iii " to "3", " iv " to "4", " v " to "5", " vi " to "6")
+        roman.entries.firstOrNull { it.key in t }?.let { return it.value }
+        return Regex(" (?:part )?(2|3|4|5|6) ").find(t)?.groupValues?.get(1)
+    }
+    val coverSequel = sequelOf(listOfNotNull(shown?.itemTitle, shown?.label).joinToString(" "))
+    val titleSequel = sequelOf(movie?.title ?: f.titleName)
+    val coverMismatch = shown != null && coverSequel != null && coverSequel != titleSequel
     Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+        if (coverMismatch) Text("⚠ Cover may be the wrong movie — it looks like part $coverSequel",
+            color = C.warn, fontSize = Type.body, fontWeight = FontWeight.Bold)
         SectionLabel(when {
             shown == null -> "Cover — poster (no box yet)"
             estimate -> "Cover — estimated cut, line it up to be sure"
@@ -604,6 +616,7 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
     val playable = candidates[candidateIndex.coerceAtMost(candidates.lastIndex)]
     val sound = m.soundFor(f)
     var error by remember(f.id) { mutableStateOf<String?>(null) }
+    var retryTick by remember(f.id) { mutableStateOf(0) }
     var liveAudio by remember(f.id) { mutableStateOf<Boolean?>(null) }
     var discTracks by remember(f.id) { mutableStateOf<List<DiscAudioTrack>>(emptyList()) }
     var discPick by remember(f.id) { mutableStateOf<Int?>(null) }
@@ -628,10 +641,13 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
         val l = object : Player.Listener {
             override fun onPlayerError(e: PlaybackException) {
                 if (candidateIndex < candidates.lastIndex) { candidateIndex++; return }
-                val cause = generateSequence(e.cause) { it.cause }.lastOrNull()
-                error = "Can’t play this file on the phone (${e.errorCodeName}" +
-                    (cause?.let { ": ${it.javaClass.simpleName} ${it.message ?: ""}\n" +
-                    it.stackTrace.take(6).joinToString("\n") { f -> "at ${f.className}.${f.methodName}:${f.lineNumber}" } } ?: "") + ")" }
+                val msg = generateSequence(e.cause) { it.cause }.mapNotNull { it.message }.joinToString(" ")
+                error = when {
+                    "403" in msg -> "This file won't load — the Archive refused it (403). It may have been removed. Try another copy, or mark it Bad."
+                    "404" in msg -> "This file won't load — it's gone from the Archive (404). Try another copy, or mark it Bad."
+                    e.errorCodeName.contains("IO") -> "This file won't load — the Archive didn't answer. Check your connection, then Retry."
+                    else -> "This file won't play on the phone. Try another copy, or mark it Bad."
+                } }
             override fun onTracksChanged(t: Tracks) {
                 liveAudio = t.groups.any { it.type == MediaC.TRACK_TYPE_AUDIO }
                 discTracks = discAudioTracks(playable.url)
@@ -653,7 +669,8 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
             kotlinx.coroutines.delay(100)
         }
     }
-    LaunchedEffect(f.id, candidateIndex) {
+    LaunchedEffect(f.id, candidateIndex, retryTick) {
+        error = null
         if (isIsoUrl(playable.url)) player.setMediaSource(isoMediaSource(playable.url))
         else player.setMediaItem(MediaItem.fromUri(playable.url))
         player.prepare(); player.play()
@@ -674,7 +691,18 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
             Box(Modifier.fillMaxWidth().height(96.dp).background(Color.Black), contentAlignment = Alignment.Center) {
                 AndroidView(factory = { PlayerView(it).apply { this.player = player; useController = false } },
                     update = { it.player = player }, modifier = Modifier.fillMaxSize())
-                error?.let { Text(it, color = C.warn, fontSize = Type.body, modifier = Modifier.align(Alignment.Center).padding(Space.md)) }
+                error?.let { msg ->
+                    Column(Modifier.align(Alignment.Center).padding(Space.md),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                        Text(msg, color = C.warn, fontSize = Type.body, textAlign = TextAlign.Center)
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                            VfLinkButton("Retry", onClick = { retryTick++ }, background = C.panel2)
+                            if (candidates.size > 1) VfLinkButton("Next copy", onClick = {
+                                candidateIndex = (candidateIndex + 1) % candidates.size }, background = C.panel2)
+                        }
+                    }
+                }
             }
             Row(Modifier.fillMaxWidth().background(C.panel).padding(horizontal = Space.xs, vertical = Space.xxs),
                 horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
@@ -701,7 +729,18 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
                                 .size(width = scaleX * ds.width, height = scaleY * ds.height))
                     }
                 }
-                error?.let { Text(it, color = C.warn, fontSize = Type.body, modifier = Modifier.align(Alignment.Center).padding(Space.md)) }
+                error?.let { msg ->
+                    Column(Modifier.align(Alignment.Center).padding(Space.md),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                        Text(msg, color = C.warn, fontSize = Type.body, textAlign = TextAlign.Center)
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                            VfLinkButton("Retry", onClick = { retryTick++ }, background = C.panel2)
+                            if (candidates.size > 1) VfLinkButton("Next copy", onClick = {
+                                candidateIndex = (candidateIndex + 1) % candidates.size }, background = C.panel2)
+                        }
+                    }
+                }
             }
         }
         if (titles.size > 1) Row(Modifier.fillMaxWidth().background(C.panel)
