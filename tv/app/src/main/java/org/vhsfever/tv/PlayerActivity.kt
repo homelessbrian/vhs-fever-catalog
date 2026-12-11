@@ -479,7 +479,18 @@ class PlayerActivity : ComponentActivity() {
         startWatchdog?.cancel()
         val startedIndex = i
         startWatchdog = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
-            delay(30000)
+            // The disc's audio/subtitle tables are known as soon as the disc
+            // is probed, long before tracks change — fill the menus during
+            // loading so a stuck disc's track can still be changed.
+            repeat(15) {
+                delay(2000)
+                if (vcr.started || index != startedIndex) return@launch
+                val disc = discAudioTracks(urls[startedIndex])
+                if (disc.size > 1) vcr.audio = disc.mapIndexed { i, t ->
+                    TrackChoice(i, t.label.uppercase(), t.detail, t.substream == discAudioSelected(urls[startedIndex]))
+                }
+            }
+            delay(0)
             if (!vcr.started && !vcr.gaveUp && index == startedIndex) {
                 // A 5.1 track can wedge some boxes before the first frame
                 // (AM9 Pro). Retry the same disc on its stereo track once.
