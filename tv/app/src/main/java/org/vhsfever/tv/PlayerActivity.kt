@@ -249,7 +249,17 @@ class PlayerActivity : ComponentActivity() {
         seekBy = { seekBy(it) },
         aspect = { a -> vcr.aspect = a; picture.edit().putString("$fileId:aspect", a.name).apply(); layoutVideo() },
         zoom = { z -> vcr.zoom = z; picture.edit().putInt("$fileId:zoom", z).apply(); layoutVideo() },
-        audio = { id -> audioRefs.getOrNull(id)?.let { (g, i) -> choose(C.TRACK_TYPE_AUDIO, g, i) } },
+        audio = { id ->
+            val disc = discAudioTracks(urls.getOrNull(index) ?: "")
+            if (disc.size > 1 && id in disc.indices) {
+                // DVD track switch: point the extractor at that substream and
+                // restart the disc where it was.
+                setDiscAudio(urls[index], disc[id].substream)
+                val pos = player.currentPosition
+                start(index, resume = false, fromMs = pos)
+                vcr.audio = disc.mapIndexed { i, t -> TrackChoice(i, t.label.uppercase(), t.detail, i == id) }
+            } else audioRefs.getOrNull(id)?.let { (g, i) -> choose(C.TRACK_TYPE_AUDIO, g, i) }
+        },
         subs = { id ->
             val ref = id?.let { subRefs.getOrNull(it) }
             if (ref == null) player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
@@ -323,7 +333,11 @@ class PlayerActivity : ComponentActivity() {
             }
         }
         audioRefs = aRefs; subRefs = sRefs
-        vcr.audio = audio; vcr.subs = subs
+        val disc = discAudioTracks(urls.getOrNull(index) ?: "")
+        vcr.audio = if (disc.size > 1) disc.mapIndexed { i, t ->
+            TrackChoice(i, t.label.uppercase(), t.detail, t.substream == discAudioSelected(urls[index]))
+        } else audio
+        vcr.subs = subs
     }
 
     /**

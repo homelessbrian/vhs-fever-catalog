@@ -363,6 +363,8 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
     val sound = m.soundFor(f)
     var error by remember(f.id) { mutableStateOf<String?>(null) }
     var liveAudio by remember(f.id) { mutableStateOf<Boolean?>(null) }
+    var discTracks by remember(f.id) { mutableStateOf<List<DiscAudioTrack>>(emptyList()) }
+    var discPick by remember(f.id) { mutableStateOf<Int?>(null) }
     // Autoplay: Brian checks the video on every card, so it starts on its own.
     // It opens big, with the player controls and seek chips, so there's no
     // extra tap to scrub; Smaller shrinks it back to the strip. The Good/Bad
@@ -383,7 +385,11 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
                 error = "Can’t play this file on the phone (${e.errorCodeName}" +
                     (cause?.let { ": ${it.javaClass.simpleName} ${it.message ?: ""}\n" +
                     it.stackTrace.take(6).joinToString("\n") { f -> "at ${f.className}.${f.methodName}:${f.lineNumber}" } } ?: "") + ")" }
-            override fun onTracksChanged(t: Tracks) { liveAudio = t.groups.any { it.type == MediaC.TRACK_TYPE_AUDIO } }
+            override fun onTracksChanged(t: Tracks) {
+                liveAudio = t.groups.any { it.type == MediaC.TRACK_TYPE_AUDIO }
+                discTracks = discAudioTracks(playable.url)
+                discPick = discAudioSelected(playable.url)
+            }
         }
         player.addListener(l)
         onDispose { player.removeListener(l); player.release() }
@@ -428,6 +434,27 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
                 AndroidView(factory = { PlayerView(it).apply { this.player = player; useController = true } },
                     update = { it.player = player }, modifier = Modifier.fillMaxSize())
                 error?.let { Text(it, color = C.warn, fontSize = 13.sp, modifier = Modifier.align(Alignment.Center).padding(16.dp)) }
+            }
+        }
+        if (discTracks.size > 1) Row(Modifier.fillMaxWidth().background(C.panel)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Audio", color = C.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            discTracks.forEach { t ->
+                val sel = t.substream == discPick
+                Text(t.label, color = if (sel) Color(0xFF1A1206) else C.text, fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                        .background(if (sel) C.gold else C.panel2)
+                        .clickable {
+                            if (!sel) {
+                                setDiscAudio(playable.url, t.substream); discPick = t.substream
+                                val pos = player.currentPosition
+                                player.setMediaSource(isoMediaSource(playable.url))
+                                player.prepare(); player.seekTo(pos); player.play()
+                            }
+                        }
+                        .padding(horizontal = 9.dp, vertical = 4.dp))
             }
         }
         Row(Modifier.fillMaxWidth().background(C.panel).padding(horizontal = 8.dp, vertical = 3.dp),

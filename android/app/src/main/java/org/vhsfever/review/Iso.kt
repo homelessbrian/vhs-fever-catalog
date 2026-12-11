@@ -37,6 +37,25 @@ fun isoMediaSource(url: String): MediaSource {
 private val discLayouts = java.util.concurrent.ConcurrentHashMap<String, List<Pair<Long, Long>>>()
 private val discDurationsUs = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
+/** One audio track on a DVD, from the disc's own IFO table. */
+data class DiscAudioTrack(
+    val substream: Int, val label: String, val detail: String,
+    val normal: Boolean, val channels: Int, val language: String?,
+)
+
+private val discAudio = java.util.concurrent.ConcurrentHashMap<String, List<DiscAudioTrack>>()
+private val discAudioChoice = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+/** Audio tracks the disc itself lists (empty until the disc has been probed). */
+fun discAudioTracks(url: String): List<DiscAudioTrack> = discAudio[url] ?: emptyList()
+
+/** The substream that will play: Brian's pick, else the normal track. */
+fun discAudioSelected(url: String): Int? =
+    discAudioChoice[url] ?: discAudio[url]?.firstOrNull { it.normal }?.substream
+        ?: discAudio[url]?.firstOrNull()?.substream
+
+fun setDiscAudio(url: String, substream: Int) { discAudioChoice[url] = substream }
+
 private class IsoDataSource(private val upstreamFactory: DataSource.Factory) : DataSource {
 
     class Factory(private val upstream: DataSource.Factory) : DataSource.Factory {
@@ -252,6 +271,62 @@ private class IsoDataSource(private val upstreamFactory: DataSource.Factory) : D
         val feature = sets.values.maxByOrNull { parts -> parts.sumOf { it.third.length } }!!
         val segments = feature.sortedBy { it.second }
             .map { it.third.sector * 2048 to it.third.length }
+        // The disc's own audio table (VTS_xx_0.IFO at 0x200): which tracks exist,
+        // their language, and whether one is commentary. Without this the player
+        // took the first Dolby substream it found — on Toxic Avenger Part II
+        // that was the director's commentary.
+        try {
+            val setId = feature.first().first
+            val ifo = files.firstOrNull { it.name == "VTS_${setId}_0.IFO" }
+            if (ifo != null) {
+                val head = fetchRange(uri, ifo.sector * 2048, 0x400)
+                val count = if (head.size > 0x204)
+                    ((head[0x202].toInt() and 0xFF) shl 8) or (head[0x203].toInt() and 0xFF) else 0
+                val tracks = mutableListOf<DiscAudioTrack>()
+                var ac3 = 0; var dts = 0; var lpcm = 0
+                for (i in 0 until minOf(count, 8)) {
+                    val o = 0x204 + i * 8
+                    if (o + 8 > head.size) break
+                    val b0 = head[o].toInt() and 0xFF
+                    val format = b0 shr 5
+                    val langType = (b0 shr 2) and 0x03
+                    val channels = (head[o + 1].toInt() and 0x07) + 1
+                    val lang = if (langType == 1)
+                        String(head, o + 2, 2, Charsets.US_ASCII).lowercase() else null
+                    val ext = head[o + 5].toInt() and 0xFF
+                    val sub = when (format) {
+                        0 -> 0x80 + ac3++
+                        6 -> 0x88 + dts++
+                        3 -> 0xA0 + lpcm++
+                        else -> continue
+                    }
+                    val langName = lang?.let {
+                        java.util.Locale(it).displayLanguage.replaceFirstChar { c -> c.uppercase() }
+                    } ?: "Track ${i + 1}"
+                    val kind = when (ext) {
+                        3, 4 -> "Director's commentary"
+                        2 -> "Visually impaired"
+                        else -> null
+                    }
+                    tracks += DiscAudioTrack(
+                        substream = sub,
+                        label = listOfNotNull(langName, kind).joinToString(" · "),
+                        detail = when (channels) { 1 -> "MONO"; 2 -> "STEREO"; 6 -> "5.1"; else -> "$channels CH" },
+                        normal = ext == 0 || ext == 1,
+                        channels = channels, language = lang)
+                }
+                if (tracks.isNotEmpty()) {
+                    discAudio[uri.toString()] = tracks
+                    // Default: normal track, English first, most channels — never commentary.
+                    val pick = tracks.filter { it.normal }
+                        .sortedWith(compareByDescending<DiscAudioTrack> { it.language == "en" }
+                            .thenByDescending { it.channels }).firstOrNull()
+                        ?: tracks.first()
+                    discAudioChoice.putIfAbsent(uri.toString(), pick.substream)
+                }
+            }
+        } catch (e: Exception) {
+        }
         // Duration for the seek bar, from small head/tail reads only:
         // big probes stall disc startup on slow connections.
         try {
@@ -290,7 +365,7 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
     private var videoKeyFrame = false
     private var audioBuffer = java.io.ByteArrayOutputStream()
     private var audioPtsUs = C.TIME_UNSET
-    private var audioSubstream = -1
+    private var audioSubstream = discAudioSelected(url) ?: -1
     private var firstPtsUs = C.TIME_UNSET
     private var width = 0
     private var height = 0
@@ -593,7 +668,7 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
         if (payload.size < 4) return
         val substream = payload[0].toInt() and 0xFF
         if (substream !in 0x80..0x87) return // only Dolby; skip DTS/LPCM/subs
-        if (audioSubstream == -1) audioSubstream = substream
+        if (audioSubstream == -1) audioSubstream = discAudioSelected(url) ?: substream
         if (substream != audioSubstream) return // first Dolby track only
         if (audioPtsUs == C.TIME_UNSET && pts != C.TIME_UNSET) audioPtsUs = pts
         // Skip substream id + access-unit pointer header (4 bytes).
