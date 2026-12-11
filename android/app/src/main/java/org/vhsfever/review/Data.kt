@@ -359,7 +359,7 @@ private fun parseTitle(r: com.google.gson.stream.JsonReader, out: MutableList<Fi
                 versionLabel = seg.versionLabel, titleId = titleId, titleName = titleName, rawName = raw,
                 editionId = seg.editionId, releaseYear = seg.releaseYear, editionNotes = seg.editionNotes,
                 tmdbCeiling = ceiling, suggestions = suggestions, botMovie = botMovie, guess = guess,
-                genres = genres, botSure = pf.botSure, adult = adult, tapeName = pf.tapeName, tapeRank = pf.tapeRank, added = added, hand = hand,
+                genres = genres, botSure = pf.botSure, adult = adult, tapeName = pf.tapeName?.let { if (pf.name.endsWith(".iso", true)) it.replace("VHS", "DVD") else it }, tapeRank = pf.tapeRank, added = added, hand = hand,
             )
         }
         val originals = built.filter { !it.isCopy }

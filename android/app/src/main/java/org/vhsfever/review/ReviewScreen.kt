@@ -240,7 +240,7 @@ private fun VerdictLine(m: AppModel, f: FileItem) {
 @Composable
 private fun MediaSwitch(m: AppModel, f: FileItem) {
     val chosen = m.decisionFor(f)?.release?.media
-        ?: if (f.tapeName?.contains("DVD") == true) "DVD" else "VHS"
+        ?: if (f.name.endsWith(".iso", true) || f.tapeName?.contains("DVD") == true) "DVD" else "VHS"
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Format", color = C.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         listOf("VHS", "DVD").forEach { media ->
