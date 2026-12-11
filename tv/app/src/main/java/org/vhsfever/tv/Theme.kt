@@ -1,5 +1,6 @@
 package org.vhsfever.tv
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.translate
@@ -47,6 +48,20 @@ object Ink {
     val BadgeBottom = Color(0xFF13287E)
     val BadgeShadow = Color(0xFF0A1450)
     val Dark = Color(0xFF14120A)
+    // main-surface UI (not artwork): menu rail, dialogs, buttons, PIN pad
+    val RailBg = Color(0xFF060818)
+    val RailScrim = Color(0x99040616)
+    val Scrim = Color(0xCC04051A)
+    val GoldBright = Color(0xFFFFD54F)
+    val Error = Color(0xFFFF6B6B)
+    // player / VCR on-screen display text
+    val OsdGreen = Color(0xFF7CFF8A)
+    val OsdCyan = Color(0xFF5CF2E0)
+    val OsdAmber = Color(0xFFFFB64A)
+    val OsdBlue = Color(0xFF1B2FC9)
+    val OsdMuted = Color(0xFFB9BCC6)
+    val KeyLabel = Color(0xFFE6E8EE)
+    val GoldDeep = Color(0xFFB8860B)
 }
 
 /*
@@ -69,6 +84,43 @@ object Type {
     val Creepster = FontFamily(Font(R.font.creepster))
     val Orbitron = FontFamily(Font(R.font.orbitron_extrabold, FontWeight.ExtraBold))
     val Bowlby = FontFamily(Font(R.font.bowlby_one))
+}
+
+/*
+ * Spacing, text sizes and corner radii for the main surfaces, in mockup pixels (see [Ui]).
+ * Getters, not stored values, so they follow the screen size worked out when the app opens.
+ * Layout geometry (box sizes, offsets, shelf heights) and artwork keep their own numbers;
+ * these tokens are for padding, gaps, UI text and control corners. 10-foot UI: nothing
+ * interactive below [TextSize.Small], gaps on the 4-step scale.
+ */
+object Space {
+    val Xxs: Dp get() = 4.px
+    val Xs: Dp get() = 8.px
+    val Sm: Dp get() = 12.px
+    val Md: Dp get() = 16.px
+    val Lg: Dp get() = 24.px
+    val Xl: Dp get() = 32.px
+    val Xxl: Dp get() = 40.px
+    val Screen: Dp get() = 48.px
+}
+
+object TextSize {
+    val Caption: TextUnit get() = 14.fs
+    val Small: TextUnit get() = 16.fs
+    val Body: TextUnit get() = 18.fs
+    val BodyLarge: TextUnit get() = 20.fs
+    val TitleSmall: TextUnit get() = 22.fs
+    val Title: TextUnit get() = 26.fs
+    val TitleLarge: TextUnit get() = 28.fs
+    val Headline: TextUnit get() = 34.fs
+    val Display: TextUnit get() = 36.fs
+}
+
+object Corners {
+    val Sm: RoundedCornerShape get() = RoundedCornerShape(8.px)
+    val Md: RoundedCornerShape get() = RoundedCornerShape(10.px)
+    val Lg: RoundedCornerShape get() = RoundedCornerShape(12.px)
+    val Xl: RoundedCornerShape get() = RoundedCornerShape(16.px)
 }
 
 /** Box colours (body top, body bottom, accent) from the mockups, picked per title so each box keeps its colours. */
