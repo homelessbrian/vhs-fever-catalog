@@ -149,7 +149,7 @@ fun DetailScreen(
         Column(Modifier.offset(36.px, 92.px).width(232.px), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(232.px, 318.px), contentAlignment = Alignment.BottomCenter) {
                 Box(Modifier.padding(bottom = 2.px).size(200.px, 20.px).drawBehind {
-                    drawOval(Brush.radialGradient(listOf(Color(0xD9000000), Color.Transparent)))
+                    drawOval(Brush.radialGradient(listOf(Color.Black.alpha(0.85f), Color.Transparent)))
                 })
                 Box(Modifier.padding(bottom = 10.px).graphicsLayer {
                     scaleX = 0.88f; scaleY = 0.88f
@@ -159,7 +159,7 @@ fun DetailScreen(
                 }
             }
             val view = when (angle) { 0f -> "front"; 90f -> "spine"; 180f -> "back"; else -> "angle" }
-            StoreButton("↻  Turn box · $view", Modifier.padding(top = 12.px), Color.White.alpha(0.3f), Ink.RailText, {
+            StoreButton("↻  Turn box · $view", Modifier.padding(top = Space.Sm), Color.White.alpha(0.3f), Ink.RailText, {
                 angle = BOX_VIEWS[(BOX_VIEWS.indexOf(angle) + 1) % BOX_VIEWS.size]
             }, size = 16)
         }
@@ -174,8 +174,8 @@ fun DetailScreen(
             val minutes = art?.runtime ?: tape?.minutes
             val meta = listOfNotNull(t.year, art?.rating, minutes?.let { "$it min" }, art?.director?.let { "Dir. $it" }).joinToString("  ·  ")
             if (meta.isNotBlank()) Text(meta, modifier = Modifier.padding(top = 10.px), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 18.fs, color = Ink.Muted))
-            FitText(t.overview ?: "No summary yet.", modifier = Modifier.padding(top = 12.px).fillMaxWidth().weight(1f, fill = false),
+                style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = TextSize.Body, color = Ink.Muted))
+            FitText(t.overview ?: "No summary yet.", modifier = Modifier.padding(top = Space.Sm).fillMaxWidth().weight(1f, fill = false),
                 maxLines = 9, minScale = 0.62f,
                 style = TextStyle(fontFamily = Type.Barlow, fontSize = 19.fs, lineHeight = 27.fs, color = Ink.Body))
             val cast = art?.cast.orEmpty().take(3)
@@ -183,7 +183,7 @@ fun DetailScreen(
                 append("Starring ")
                 withStyle(SpanStyle(color = Color.White)) { append(cast.joinToString(", ")) }
             }, modifier = Modifier.padding(top = 10.px), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = Type.Barlow, fontSize = 16.fs, color = Ink.Muted))
+                style = TextStyle(fontFamily = Type.Barlow, fontSize = TextSize.Small, color = Ink.Muted))
 
             // which version plays; every file on record is an option, select to pick another
             val version = tape?.takeIf { it.sources.size > 1 }?.let { sourceLabel(it, sourceIndex) }
@@ -192,25 +192,25 @@ fun DetailScreen(
             val many = options > 1
             val optionPos = t.tapes.take(tapeIndex).sumOf { it.sources.size.coerceAtLeast(1) } + sourceIndex + 1
             var tf by remember { mutableStateOf(false) }
-            val shape = RoundedCornerShape(8.px)
+            val shape = Corners.Sm
             Surface(onClick = { if (many) chooser = true }, modifier = Modifier.padding(top = 14.px).fillMaxWidth().focusRequester(tapeButton).onFocusChanged { tf = it.isFocused },
                 shape = ClickableSurfaceDefaults.shape(shape),
                 scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
                 colors = ClickableSurfaceDefaults.colors(containerColor = Color.White.alpha(0.05f), focusedContainerColor = Ink.Gold,
                     contentColor = Color.White, focusedContentColor = Ink.Dark),
-                border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(1.px, Color(0x40F3F1EA)), shape = shape)),
+                border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(1.px, Ink.RailText.alpha(0.25f)), shape = shape)),
             ) {
                 Row(Modifier.padding(horizontal = 14.px, vertical = 10.px), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.px)) {
-                    Text(if (dvd) "Disc" else "Tape", style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 16.fs,
+                    horizontalArrangement = Arrangement.spacedBy(Space.Sm)) {
+                    Text(if (dvd) "Disc" else "Tape", style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = TextSize.Small,
                         color = if (tf) Ink.Dark else Ink.Muted))
                     Text(tapeText, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 17.fs))
                     Text(if (many) "$optionPos of $options  ›" else "Only copy",
-                        style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 16.fs, color = if (tf) Ink.Dark else Ink.Muted))
+                        style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = TextSize.Small, color = if (tf) Ink.Dark else Ink.Muted))
                 }
             }
-            Row(Modifier.padding(top = 16.px), horizontalArrangement = Arrangement.spacedBy(12.px)) {
+            Row(Modifier.padding(top = Space.Md), horizontalArrangement = Arrangement.spacedBy(Space.Sm)) {
                 GoldButton(if (dvd) "▶  Play disc" else "▶  Play tape", Modifier.focusRequester(play)) {
                     if (tape != null) ctx.startActivity(PlayerActivity.intent(ctx, t.name, tape, startSource = sourceIndex))
                 }
@@ -222,7 +222,7 @@ fun DetailScreen(
         // bottom: spines of similar movies, standing on the shelf
         if (related.isNotEmpty()) Column(Modifier.offset(48.px, 500.px)) {
             Text("More like this", style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Medium, fontSize = 23.fs, color = Color.White))
-            Row(Modifier.padding(top = 8.px), horizontalArrangement = Arrangement.spacedBy(12.px)) {
+            Row(Modifier.padding(top = Space.Xs), horizontalArrangement = Arrangement.spacedBy(Space.Sm)) {
                 for (r in related) {
                     var f by remember(r.key) { mutableStateOf(false) }
                     Box(Modifier.lift(if (f) (-6).px else 0.px)) {
@@ -247,15 +247,15 @@ fun DetailScreen(
 private fun TapeChooser(t: Title, currentTape: Int, currentSource: Int, onPick: (Int, Int) -> Unit) {
     val fr = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { fr.requestFocus() } }
-    Box(Modifier.fillMaxSize().background(Color(0xCC04051A)), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Ink.Scrim), contentAlignment = Alignment.Center) {
         Column(Modifier.width(760.px).fillMaxHeight(0.86f)
-            .background(Brush.verticalGradient(listOf(Color(0xFF0C1340), Ink.Navy)), RoundedCornerShape(12.px))
-            .border(3.px, Ink.Gold, RoundedCornerShape(12.px)).padding(28.px)) {
-            Text("Pick a version", style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 18.fs, color = Ink.Muted))
+            .background(Brush.verticalGradient(listOf(Ink.NavyTop, Ink.Navy)), Corners.Lg)
+            .border(3.px, Ink.Gold, Corners.Lg).padding(28.px)) {
+            Text("Pick a version", style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = TextSize.Body, color = Ink.Muted))
             Text(t.name.uppercase(), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = 34.fs, color = Color.White))
+                style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = TextSize.Headline, color = Color.White))
             Spacer(Modifier.height(14.px))
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.px), contentPadding = PaddingValues(4.px)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.Xs), contentPadding = PaddingValues(Space.Xxs)) {
                 // Every file on record is an option, not just every tape: the Archive's
                 // converted copy of a recording can be picked on its own, in case the
                 // original won't play on this TV.
@@ -269,14 +269,14 @@ private fun TapeChooser(t: Title, currentTape: Int, currentSource: Int, onPick: 
                         lastMedia = media
                         item(key = "head:$media") {
                             Text(media, style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold,
-                                fontSize = 20.fs, letterSpacing = 3f.fs, color = Ink.Gold),
+                                fontSize = TextSize.BodyLarge, letterSpacing = 3f.fs, color = Ink.Gold),
                                 modifier = Modifier.padding(top = 10.px, bottom = 2.px))
                         }
                     }
                     itemsIndexed(tp.sources, key = { _, s -> tp.fileId + ":" + s.id }) { j, _ ->
                         val sel = i == currentTape && j == currentSource
                         Surface(onClick = { onPick(i, j) }, modifier = (if (sel) Modifier.focusRequester(fr) else Modifier).fillMaxWidth(),
-                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.px)),
+                            shape = ClickableSurfaceDefaults.shape(Corners.Sm),
                             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
                             colors = ClickableSurfaceDefaults.colors(containerColor = if (sel) Ink.Gold.alpha(0.16f) else Color.White.alpha(0.06f),
                                 focusedContainerColor = Ink.Gold, contentColor = Color.White, focusedContentColor = Ink.Dark),
@@ -286,7 +286,7 @@ private fun TapeChooser(t: Title, currentTape: Int, currentSource: Int, onPick: 
                                     Text(tapeName(t, i), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Bold, fontSize = 21.fs))
                                     if (tp.sources.size > 1) Text(sourceLabel(tp, j), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                        style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 16.fs, color = Ink.Muted))
+                                        style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = TextSize.Small, color = Ink.Muted))
                                 }
                                 Text(listOfNotNull(tp.minutes?.let { "$it min" }, if (sel) "Chosen" else null).joinToString("  ·  "),
                                     style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 17.fs))

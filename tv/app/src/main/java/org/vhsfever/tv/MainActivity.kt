@@ -283,8 +283,8 @@ fun App(repo: Repo, artRepo: ArtRepo, boxRepo: BoxArtRepo, posterRepo: PosterRep
                     onCurtainReset = { prefs.edit().remove("curtain_pin").apply(); curtainPin = null; Curtain.open = false },
                     restoreGenre = restoreGenre, continueWatching = continueWatching)
             }
-            status.startsWith("Couldn’t") -> Text(status, modifier = Modifier.align(Alignment.Center).padding(48.px),
-                style = TextStyle(fontFamily = Type.Barlow, fontSize = 26.fs, color = Ink.Cream, textAlign = TextAlign.Center))
+            status.startsWith("Couldn’t") -> Text(status, modifier = Modifier.align(Alignment.Center).padding(Space.Screen),
+                style = TextStyle(fontFamily = Type.Barlow, fontSize = TextSize.Title, color = Ink.Cream, textAlign = TextAlign.Center))
             else -> ShelvesLoading()
         }
         val u = update

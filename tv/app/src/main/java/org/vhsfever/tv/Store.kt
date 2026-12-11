@@ -143,9 +143,9 @@ private val NAV = listOf(
 /** The tilted VIDEO FEVER sign in the top-left corner. */
 @Composable
 fun LogoBadge(modifier: Modifier = Modifier) {
-    Column(modifier.width(196.px).rotate(-3f).shadow(9.px, RoundedCornerShape(10.px))
-        .background(Brush.linearGradient(listOf(Ink.BadgeTop, Ink.BadgeBottom), Offset.Zero, Offset(200f, 400f)), RoundedCornerShape(10.px))
-        .border(3.px, Ink.Gold, RoundedCornerShape(10.px))
+    Column(modifier.width(196.px).rotate(-3f).shadow(9.px, Corners.Md)
+        .background(Brush.linearGradient(listOf(Ink.BadgeTop, Ink.BadgeBottom), Offset.Zero, Offset(200f, 400f)), Corners.Md)
+        .border(3.px, Ink.Gold, Corners.Md)
         .padding(start = 10.px, end = 10.px, top = 9.px, bottom = 10.px)) {
         FitText("VIDEO FEVER", style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = 35.fs, lineHeight = 35.fs,
             letterSpacing = 1f.fs, color = Ink.Gold, shadow = Shadow(Ink.BadgeShadow, Offset(3f, 3f), 0f)))
@@ -210,7 +210,7 @@ fun StoreScreen(
                     GridContent("Behind the Red Curtain", "Adults only, 18+", catalog.curtain, restoreKey, onOpen,
                         empty = "No adult tapes marked good yet. Review them in the phone app, behind its curtain.")
                 }
-                Row(Modifier.align(Alignment.TopEnd).padding(top = 40.px, end = 40.px), horizontalArrangement = Arrangement.spacedBy(12.px)) {
+                Row(Modifier.align(Alignment.TopEnd).padding(top = Space.Xxl, end = Space.Xxl), horizontalArrangement = Arrangement.spacedBy(Space.Sm)) {
                     OutlineButton("Close the curtain", onClick = { Curtain.open = false })
                     OutlineButton("Change PIN", onClick = onCurtainReset)
                 }
@@ -222,15 +222,15 @@ fun StoreScreen(
         // Right from the menu goes back to the box you came from (see Nav.kt).
         var railOpen by remember { mutableStateOf(false) }
         if (!menuHidden) {
-            if (railOpen) Box(Modifier.fillMaxSize().background(Color(0x99040616)))
+            if (railOpen) Box(Modifier.fillMaxSize().background(Ink.RailScrim))
             Column(Modifier.fillMaxHeight().width((if (railOpen) RAIL_OPEN else RAIL_SLIM).px)
-                .background(Color(0xFF060818))
-                .drawBehind { drawLine(Color(0x1FF3F1EA), Offset(size.width, 0f), Offset(size.width, size.height), 1f) }
+                .background(Ink.RailBg)
+                .drawBehind { drawLine(Ink.RailText.alpha(0.12f), Offset(size.width, 0f), Offset(size.width, size.height), 1f) }
                 .padding(horizontal = 14.px)) {
-                if (railOpen) LogoBadge(Modifier.padding(top = 16.px, start = 4.px))
-                else Box(Modifier.padding(top = 22.px).size(60.px, 44.px).background(Ink.Gold, RoundedCornerShape(10.px)),
+                if (railOpen) LogoBadge(Modifier.padding(top = Space.Md, start = Space.Xxs))
+                else Box(Modifier.padding(top = 22.px).size(60.px, 44.px).background(Ink.Gold, Corners.Md),
                     contentAlignment = Alignment.Center) {
-                    Text("VF", style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = 22.fs, color = Ink.Dark))
+                    Text("VF", style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = TextSize.TitleSmall, color = Ink.Dark))
                 }
                 Column(Modifier.padding(top = if (railOpen) 22.px else 30.px).fillMaxWidth().focusRestorer { nav.rail }
                     .onFocusChanged { railOpen = it.hasFocus }
@@ -252,7 +252,7 @@ fun StoreScreen(
         }
         if (status.isNotBlank() && section != Section.Settings) {
             Text(status, modifier = Modifier.align(Alignment.BottomStart).padding(start = 22.px, bottom = 18.px).width(200.px),
-                style = TextStyle(fontFamily = Type.Barlow, fontSize = 14.fs, color = Ink.Muted))
+                style = TextStyle(fontFamily = Type.Barlow, fontSize = TextSize.Caption, color = Ink.Muted))
         }
         // no full-screen grain over the shelves: blending it over every frame while scrolling
         // cost more than it added (the movie page keeps its grain, where nothing scrolls)
@@ -265,7 +265,7 @@ private fun RailButton(n: NavItem, selected: Boolean, open: Boolean, modifier: M
     Surface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().height(50.px),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.px)),
+        shape = ClickableSurfaceDefaults.shape(Corners.Lg),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (selected) Hi.tint else Color.Transparent, focusedContainerColor = Ink.Gold,
@@ -276,7 +276,7 @@ private fun RailButton(n: NavItem, selected: Boolean, open: Boolean, modifier: M
             Icon(n.icon, n.label, Modifier.size(24.px))
             if (open) {
                 Spacer(Modifier.width(16.px))
-                FitText(n.label, style = TextStyle(fontFamily = Type.Barlow, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontSize = 20.fs))
+                FitText(n.label, style = TextStyle(fontFamily = Type.Barlow, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontSize = TextSize.BodyLarge))
             }
         }
     }
@@ -284,7 +284,7 @@ private fun RailButton(n: NavItem, selected: Boolean, open: Boolean, modifier: M
 
 @Composable
 private fun RowHeader(text: String, count: Int? = null) {
-    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.px)) {
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Space.Sm)) {
         Text(text, style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Medium, fontSize = 25.fs, color = Color.White))
         if (count != null) Text(countText(count), modifier = Modifier.padding(bottom = 3.px),
             style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 17.fs, color = Ink.Muted))
@@ -415,11 +415,11 @@ private fun HeroPhoto(playing: Title?, posters: List<Title> = emptyList()) {
         // the navy washed the TV and counter blue and hazed the OPEN sign.
         // solid navy under the writing (no busy shelves behind the words), then a long fade into the store
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-            0f to Ink.NavyTop, 0.36f to Ink.NavyTop, 0.43f to Color(0xD90C1340), 0.5f to Color(0x8C0C1340),
-            0.56f to Color(0x400C1340), 0.62f to Color(0x000C1340))))
+            0f to Ink.NavyTop, 0.36f to Ink.NavyTop, 0.43f to Ink.NavyTop.alpha(0.85f), 0.5f to Ink.NavyTop.alpha(0.55f),
+            0.56f to Ink.NavyTop.alpha(0.25f), 0.62f to Color.Transparent)))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            0.35f to Color(0x00080B22), 0.55f to Color(0x26080B22), 0.72f to Color(0x59080B22),
-            0.86f to Color(0x99080B22), 0.95f to Color(0xCC080B22), 1f to Ink.Navy)))
+            0.35f to Color.Transparent, 0.55f to Ink.Navy.alpha(0.15f), 0.72f to Ink.Navy.alpha(0.35f),
+            0.86f to Ink.Navy.alpha(0.60f), 0.95f to Ink.Navy.alpha(0.80f), 1f to Ink.Navy)))
         BannerPosters(posters, PHOTO_SCALE, PHOTO_X, PHOTO_Y)
         // the store TV plays random clips of the tape itself; only look up a trailer when
         // there's no tape to play, so scrolling doesn't spend time on unused lookups
@@ -441,7 +441,7 @@ private fun HeroPhoto(playing: Title?, posters: List<Title> = emptyList()) {
             // no glass drawn over the picture: a canvas over YouTube's video surface can
             // leave it black on some TVs (the photo's own bezel overlay still sells the set)
             Text("PLAY ▶", modifier = Modifier.padding(start = 18.px, top = 14.px),
-                style = TextStyle(fontFamily = Type.Vt, fontSize = 18.fs, color = Color.White, shadow = Shadow(Color.Black, Offset(1f, 1f), 0f)))
+                style = TextStyle(fontFamily = Type.Vt, fontSize = TextSize.Body, color = Color.White, shadow = Shadow(Color.Black, Offset(1f, 1f), 0f)))
         }
         TvOverlay(PHOTO_SCALE, PHOTO_X, PHOTO_Y)
     }
@@ -520,11 +520,11 @@ private fun HeroInfo(t: Title?, label: String?, section: String? = null) {
         val meta = listOfNotNull(t.year, a?.rating, minutes?.let { "$it min" },
             (section ?: t.section).takeIf { it != Catalog.OTHER && !t.adult }, a?.director?.let { "Dir. $it" }).joinToString("  ·  ")
         if (meta.isNotBlank()) Text(meta, modifier = Modifier.padding(top = 10.px), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 18.fs, color = Ink.Muted))
+            style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = TextSize.Body, color = Ink.Muted))
         val cast = a?.cast?.take(3)?.joinToString(", ")?.takeIf { it.isNotBlank() }
-        if (cast != null) Text("With $cast", modifier = Modifier.padding(top = 4.px), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        if (cast != null) Text("With $cast", modifier = Modifier.padding(top = Space.Xxs), maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = TextStyle(fontFamily = Type.Barlow, fontSize = 17.fs, color = Ink.Soft))
-        Text(t.overview ?: a?.tagline ?: "No summary yet.", modifier = Modifier.padding(top = 12.px), maxLines = 3, overflow = TextOverflow.Ellipsis,
+        Text(t.overview ?: a?.tagline ?: "No summary yet.", modifier = Modifier.padding(top = Space.Sm), maxLines = 3, overflow = TextOverflow.Ellipsis,
             style = TextStyle(fontFamily = Type.Barlow, fontSize = 19.fs, lineHeight = 26.fs, color = Ink.Body))
     }
 }
@@ -575,10 +575,10 @@ private fun HomeContent(catalog: Catalog, restoreKey: String?, onOpen: (Title) -
     Box(Modifier.fillMaxSize()) {
         HeroPhotoOf(hero, posters)
         HeroInfoOf(hero, catalog::sectionOf) { rows.getOrNull(heroRow)?.first }
-        LazyColumn(Modifier.fillMaxSize().padding(top = rowsTop), state = listState, contentPadding = PaddingValues(top = 4.px, bottom = 400.px)) {
+        LazyColumn(Modifier.fillMaxSize().padding(top = rowsTop), state = listState, contentPadding = PaddingValues(top = Space.Xxs, bottom = 400.px)) {
             rows.forEachIndexed { ri, (name, list) ->
                 item(key = "row-$name") {
-                    Column(Modifier.padding(bottom = 4.px)) {
+                    Column(Modifier.padding(bottom = Space.Xxs)) {
                         // room under the shelf's name for the highlighted box to lift and grow without covering it
                         Box(Modifier.padding(start = (LocalStartPad.current + 24).px, bottom = 16.px)) { RowHeader(name, list.size.takeIf { name != Catalog.CONTINUE_WATCHING }) }
                         // a real shelf: the wall behind the boxes, the boxes standing on the plank, the plank's front edge.
@@ -588,7 +588,7 @@ private fun HomeContent(catalog: Catalog, restoreKey: String?, onOpen: (Title) -
                             val rowState = rememberLazyListState(initialFirstVisibleItemIndex = (backTo - 1).coerceAtLeast(0))
                             RowWithFocusPivot {
                             LazyRow(Modifier.fillMaxWidth().clipSides().focusRestorer(), state = rowState,
-                                contentPadding = PaddingValues(start = 20.px, end = 60.px, top = 26.px, bottom = 4.px),
+                                contentPadding = PaddingValues(start = 20.px, end = 60.px, top = 26.px, bottom = Space.Xxs),
                                 horizontalArrangement = Arrangement.spacedBy(18.px), verticalAlignment = Alignment.Bottom) {
                                 itemsIndexed(list, key = { _, it -> it.key }) { i, t ->
                                     Box(if (ri == 0 && i == 0) Modifier.focusRequester(first) else Modifier) {
@@ -609,8 +609,8 @@ private fun HomeContent(catalog: Catalog, restoreKey: String?, onOpen: (Title) -
                         Box(Modifier.padding(start = (LocalStartPad.current + 24).px)) { RowHeader("Browse by genre") }
                         RowWithFocusPivot {
                         LazyRow(Modifier.fillMaxWidth().padding(start = LocalStartPad.current.px).clipToBounds().focusRestorer(),
-                            contentPadding = PaddingValues(start = 24.px, end = 60.px, top = 12.px, bottom = 12.px),
-                            horizontalArrangement = Arrangement.spacedBy(16.px)) {
+                            contentPadding = PaddingValues(start = Space.Lg, end = 60.px, top = Space.Sm, bottom = Space.Sm),
+                            horizontalArrangement = Arrangement.spacedBy(Space.Md)) {
                             itemsIndexed(genres) { gi, g ->
                                 Box(Modifier.pageItem(leftEdge = gi == 0).onFocusChanged { if (it.hasFocus) focusRow = -1 }) {
                                     GenreTile(g, 196, 110, badges[g]) { onSection(Section.Genre(g)) }
@@ -627,7 +627,7 @@ private fun HomeContent(catalog: Catalog, restoreKey: String?, onOpen: (Title) -
 
 @Composable
 fun GenreTile(name: String, w: Int, h: Int, badge: String? = null, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(10.px)
+    val shape = Corners.Md
     Box {
         Surface(
             onClick = onClick,
@@ -643,14 +643,14 @@ fun GenreTile(name: String, w: Int, h: Int, badge: String? = null, onClick: () -
         // a holiday display says when it comes down, on a tag pinned over the sign's top edge, so it reads as seasonal
         if (badge != null) Text(badge, modifier = Modifier.align(Alignment.TopEnd).zIndex(2f).offset(x = (-10).px, y = (-11).px)
             .background(Ink.Gold, RoundedCornerShape(50)).padding(horizontal = 10.px, vertical = 1.px),
-            style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Bold, fontSize = 14.fs, color = Ink.Dark))
+            style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Bold, fontSize = TextSize.Caption, color = Ink.Dark))
     }
 }
 
 @Composable
 private fun SectionHeader(title: String, sub: String) {
     Row(Modifier.padding(start = (LocalStartPad.current + 20).px, top = 36.px, bottom = 18.px, end = 40.px),
-        verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.px)) {
+        verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Space.Md)) {
         FitText(title.uppercase(), style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = 40.fs,
             lineHeight = 44.fs, color = Color.White))
         Text(sub, modifier = Modifier.padding(bottom = 6.px), maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -670,14 +670,14 @@ private fun FocusedInfo(t: Title?) {
     if (t == null) return
     Column(Modifier.padding(start = (LocalStartPad.current + 20).px, end = 40.px, top = 2.px, bottom = 10.px)) {
         FitText(t.name.uppercase(), modifier = Modifier.fillMaxWidth(), maxLines = 1, minScale = 0.55f,
-            style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = 36.fs, lineHeight = 40.fs,
+            style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = TextSize.Display, lineHeight = 40.fs,
                 color = Color.White))
         val a = t.art
         val minutes = a?.runtime ?: t.tapes.firstOrNull()?.minutes
         val meta = listOfNotNull(t.year, t.genres.take(3).joinToString(", ").takeIf { it.isNotBlank() },
             minutes?.let { "$it min" }, a?.rating).joinToString("  ·  ")
-        if (meta.isNotBlank()) Text(meta, modifier = Modifier.padding(top = 4.px), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 18.fs, color = Ink.Muted))
+        if (meta.isNotBlank()) Text(meta, modifier = Modifier.padding(top = Space.Xxs), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = TextSize.Body, color = Ink.Muted))
         Text(t.overview ?: a?.tagline ?: "No summary yet.", modifier = Modifier.padding(top = 6.px), maxLines = 2, overflow = TextOverflow.Ellipsis,
             style = TextStyle(fontFamily = Type.Barlow, fontSize = 19.fs, lineHeight = 26.fs, color = Ink.Body))
     }
@@ -711,7 +711,7 @@ private fun BoxGrid(titles: List<Title>, restoreKey: String?, onOpen: (Title) ->
         }
         // The grid starts where the menu ends (not under it). Left from its first column goes to the menu (Nav.kt).
         LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize().padding(start = LocalStartPad.current.px).focusRestorer(), state = state,
-            contentPadding = PaddingValues(start = startPad.px, end = endPad.px, top = top.px, bottom = 40.px),
+            contentPadding = PaddingValues(start = startPad.px, end = endPad.px, top = top.px, bottom = Space.Xxl),
             verticalArrangement = Arrangement.spacedBy(6.px)) {
             itemsIndexed(titles, key = { _, it -> it.key }) { i, t ->
                 GridShelf(cellH) {
@@ -733,7 +733,7 @@ private fun GridShelf(height: Int = 262, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         // tall enough for a highlighted box to grow and lift without its top going past the shelf above
         // (the grid cuts off anything that pokes above its top edge)
-        Box(Modifier.fillMaxWidth().height(height.px).shelfWall().padding(bottom = 4.px), contentAlignment = Alignment.BottomCenter) { content() }
+        Box(Modifier.fillMaxWidth().height(height.px).shelfWall().padding(bottom = Space.Xxs), contentAlignment = Alignment.BottomCenter) { content() }
         ShelfLip(null, Modifier.fillMaxWidth())
     }
 }
@@ -748,7 +748,7 @@ private fun GridContent(title: String, sub: String, titles: List<Title>, restore
         SectionHeader(title, "$sub · ${countText(titles.size)}")
         FocusedInfo(focused)
         if (titles.isEmpty()) Text(empty, modifier = Modifier.padding(start = (LocalStartPad.current + 20).px),
-            style = TextStyle(fontFamily = Type.Barlow, fontSize = 22.fs, color = Ink.Body))
+            style = TextStyle(fontFamily = Type.Barlow, fontSize = TextSize.TitleSmall, color = Ink.Body))
         BoxGrid(titles, restoreKey, onOpen, first, 14, onFocused = { focused = it })
     }
 }
@@ -788,7 +788,7 @@ private fun BrowseContent(catalog: Catalog, restoreKey: String?, onOpen: (Title)
             SectionHeader("Every tape", countText(catalog.titles.size))
             Row(Modifier.padding(start = (LocalStartPad.current + 24).px, bottom = 6.px), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.px)) {
-                Text("Sort", modifier = Modifier.padding(end = 4.px), style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 18.fs, color = Ink.Muted))
+                Text("Sort", modifier = Modifier.padding(end = Space.Xxs), style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = TextSize.Body, color = Ink.Muted))
                 BrowseSort.entries.forEachIndexed { i, o ->
                     StoreButton(o.label, if (i == 0) Modifier.pageItem(leftEdge = true) else Modifier, Color.White.alpha(0.3f), Ink.RailText,
                         { sort = o; jump = null }, size = 17, chosen = sort == o)
@@ -839,7 +839,7 @@ private fun ShelfPage(name: String, titles: List<Title>, restoreKey: String?, on
             // start below the TV instead of over its bottom
             Box(Modifier.padding(start = (LocalStartPad.current + 24).px)) { RowHeader(name, titles.size) }
             if (titles.isEmpty()) Text("No tapes here yet.", modifier = Modifier.padding(start = (LocalStartPad.current + 24).px, top = 20.px),
-                style = TextStyle(fontFamily = Type.Barlow, fontSize = 22.fs, color = Ink.Body))
+                style = TextStyle(fontFamily = Type.Barlow, fontSize = TextSize.TitleSmall, color = Ink.Body))
             // Home's boxes (86 wide, 18 apart); each shelf is tall enough for the highlighted box to lift and grow
             // without covering the shelf's name or the shelf above
             BoxGrid(titles, restoreKey, onOpen, first, 0, onFocused = { hero.highlighted = it },
@@ -862,18 +862,18 @@ private fun GenresContent(catalog: Catalog, restoreGenre: String?, onSection: (S
     Column(Modifier.fillMaxSize()) {
         SectionHeader("Genres", "${shelves.size} shelves · every movie sits on one")
         if (catalog.genreShelves.isEmpty()) Text("Genres show up once the TMDB info has loaded.", modifier = Modifier.padding(start = (LocalStartPad.current + 20).px),
-            style = TextStyle(fontFamily = Type.Barlow, fontSize = 22.fs, color = Ink.Body))
+            style = TextStyle(fontFamily = Type.Barlow, fontSize = TextSize.TitleSmall, color = Ink.Body))
         BoxWithConstraints(Modifier.fillMaxSize()) {
         // how many 210-wide tiles (20 apart) fit beside the menu, so the first column is known
         val cols = (((maxWidth - LocalStartPad.current.px - 60.px + 20.px) / 230.px).toInt()).coerceAtLeast(1)
         val gridState = rememberLazyGridState(initialFirstVisibleItemIndex = start / cols * cols)
         LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize().padding(start = LocalStartPad.current.px).focusRestorer(), state = gridState,
-            contentPadding = PaddingValues(start = 20.px, end = 40.px, top = 16.px, bottom = 40.px),
-            horizontalArrangement = Arrangement.spacedBy(20.px), verticalArrangement = Arrangement.spacedBy(24.px)) {
+            contentPadding = PaddingValues(start = 20.px, end = Space.Xxl, top = Space.Md, bottom = Space.Xxl),
+            horizontalArrangement = Arrangement.spacedBy(20.px), verticalArrangement = Arrangement.spacedBy(Space.Lg)) {
             itemsIndexed(shelves, key = { _, it -> it.first }) { i, (g, list) ->
                 Column((if (i == start) Modifier.focusRequester(first) else Modifier).pageItem(leftEdge = i % cols == 0, entry = i == start)) {
                     GenreTile(g, 210, 118, badges[g]) { onSection(Section.Genre(g)) }
-                    Text(countText(list.size), modifier = Modifier.padding(top = 8.px),
+                    Text(countText(list.size), modifier = Modifier.padding(top = Space.Xs),
                         style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 17.fs, color = Ink.Muted))
                 }
             }
@@ -896,14 +896,14 @@ private fun SearchContent(catalog: Catalog, restoreKey: String?, onOpen: (Title)
         var focused by remember { mutableStateOf(false) }
         BasicTextField(q, { q = it }, singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            textStyle = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 26.fs, color = Color.White),
+            textStyle = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = TextSize.Title, color = Color.White),
             cursorBrush = SolidColor(Ink.Gold),
             modifier = Modifier.padding(start = (LocalStartPad.current + 20).px).width(640.px).pageItem(leftEdge = true, fr = field).onFocusChanged { focused = it.isFocused }
-                .background(if (focused) Hi.tint else Color(0xB3080B22), RoundedCornerShape(10.px))
-                .border(if (focused) Hi.ring.px else 2.px, if (focused) Ink.Gold else Color.White.alpha(0.5f), RoundedCornerShape(10.px))
-                .padding(horizontal = 18.px, vertical = 12.px),
+                .background(if (focused) Hi.tint else Ink.Navy.alpha(0.70f), Corners.Md)
+                .border(if (focused) Hi.ring.px else 2.px, if (focused) Ink.Gold else Color.White.alpha(0.5f), Corners.Md)
+                .padding(horizontal = 18.px, vertical = Space.Sm),
             decorationBox = { inner ->
-                if (q.isEmpty()) Text("Title, year or genre…", style = TextStyle(fontFamily = Type.Barlow, fontSize = 26.fs, color = Ink.Muted))
+                if (q.isEmpty()) Text("Title, year or genre…", style = TextStyle(fontFamily = Type.Barlow, fontSize = TextSize.Title, color = Ink.Muted))
                 inner()
             })
         BoxGrid(hits, restoreKey, onOpen, null, 28)
@@ -975,7 +975,7 @@ private fun SettingsContent(catalog: Catalog, status: String, onRefresh: () -> U
 @Composable
 private fun SettingsGroup(title: String) {
     Text(title.uppercase(), modifier = Modifier.padding(bottom = 10.px),
-        style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Bold, fontSize = 16.fs, color = Ink.Gold))
+        style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Bold, fontSize = TextSize.Small, color = Ink.Gold))
 }
 
 @Composable
@@ -984,7 +984,7 @@ private fun SettingRow(label: String, value: String, first: FocusRequester? = nu
     Row(Modifier.fillMaxWidth()
         .then(if (first != null) Modifier.focusRequester(first) else Modifier)
         .onFocusChanged { focused = it.isFocused }
-        .background(if (focused) Ink.Gold else Color.Transparent, RoundedCornerShape(10.px))
+        .background(if (focused) Ink.Gold else Color.Transparent, Corners.Md)
         .clickable { onClick() }
         .padding(horizontal = 14.px, vertical = 11.px),
         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -1008,20 +1008,20 @@ fun OutlineButton(text: String, modifier: Modifier = Modifier, onClick: () -> Un
 @Composable
 fun StoreButton(text: String, modifier: Modifier, edge: Color, label: Color, onClick: () -> Unit, size: Int = 22,
                 chosen: Boolean = false, primary: Boolean = false) {
-    val shape = RoundedCornerShape(10.px)
+    val shape = Corners.Md
     Surface(onClick = onClick, modifier = modifier.heightIn(min = 52.px),
         shape = ClickableSurfaceDefaults.shape(shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = when { primary -> Ink.Gold; chosen -> Hi.tint; else -> Color(0x99080B22) },
-            focusedContainerColor = if (primary) Color(0xFFFFD54F) else Ink.Gold,
+            containerColor = when { primary -> Ink.Gold; chosen -> Hi.tint; else -> Ink.Navy.alpha(0.60f) },
+            focusedContainerColor = if (primary) Ink.GoldBright else Ink.Gold,
             contentColor = when { primary -> Ink.Dark; chosen -> Ink.Gold; else -> label }, focusedContentColor = Ink.Dark),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(2.px, when { primary -> Ink.Gold; chosen -> Ink.Gold; else -> edge }), shape = shape),
             focusedBorder = Border(BorderStroke(3.px, if (primary) Ink.Cream else Ink.Gold), shape = shape)),
         glow = ClickableSurfaceDefaults.glow(focusedGlow = androidx.tv.material3.Glow(Ink.Gold.alpha(0.4f), 24.px)),
     ) {
-        Box(Modifier.heightIn(min = 52.px).padding(horizontal = 24.px, vertical = 6.px), contentAlignment = Alignment.Center) {
+        Box(Modifier.heightIn(min = 52.px).padding(horizontal = Space.Lg, vertical = 6.px), contentAlignment = Alignment.Center) {
             Text(text, maxLines = 1, softWrap = false,
                 style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Bold, fontSize = size.fs))
         }
@@ -1031,9 +1031,9 @@ fun StoreButton(text: String, modifier: Modifier, edge: Color, label: Color, onC
 /** Small note in the corner while an update downloads. */
 @Composable
 fun UpdateBadge(text: String, modifier: Modifier = Modifier) {
-    Box(modifier.padding(24.px).background(Color(0xE6080B22), RoundedCornerShape(8.px))
-        .border(2.px, Ink.Gold, RoundedCornerShape(8.px)).padding(horizontal = 16.px, vertical = 10.px)) {
-        Text(text, style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 16.fs, color = Ink.Gold))
+    Box(modifier.padding(Space.Lg).background(Ink.Navy.alpha(0.90f), Corners.Sm)
+        .border(2.px, Ink.Gold, Corners.Sm).padding(horizontal = Space.Md, vertical = 10.px)) {
+        Text(text, style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = TextSize.Small, color = Ink.Gold))
     }
 }
 
@@ -1044,16 +1044,16 @@ fun UpdateDialog(build: Int, onInstall: () -> Boolean, onLater: () -> Unit) {
     var needsPermission by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { runCatching { fr.requestFocus() } }
     androidx.activity.compose.BackHandler { onLater() }
-    Box(Modifier.fillMaxSize().background(Color(0xCC04051A)), contentAlignment = Alignment.Center) {
-        Column(Modifier.width(620.px).background(Brush.verticalGradient(listOf(Ink.NavyTop, Ink.Navy)), RoundedCornerShape(12.px))
-            .border(3.px, Ink.Gold, RoundedCornerShape(12.px)).padding(32.px)) {
-            Text("New version ready", style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 18.fs, color = Ink.Muted))
-            Text("VIDEO FEVER build $build", style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = 36.fs, color = Color.White))
+    Box(Modifier.fillMaxSize().background(Ink.Scrim), contentAlignment = Alignment.Center) {
+        Column(Modifier.width(620.px).background(Brush.verticalGradient(listOf(Ink.NavyTop, Ink.Navy)), Corners.Lg)
+            .border(3.px, Ink.Gold, Corners.Lg).padding(Space.Xl)) {
+            Text("New version ready", style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = TextSize.Body, color = Ink.Muted))
+            Text("VIDEO FEVER build $build", style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold, fontSize = TextSize.Display, color = Color.White))
             Text(if (needsPermission) "Your TV opened its setting for installing apps. Turn it on for VIDEO FEVER, press Back, then press Install again."
                 else "It’s downloaded. Install it now? The app will restart on the new version.",
                 modifier = Modifier.padding(top = 10.px),
-                style = TextStyle(fontFamily = Type.Barlow, fontSize = 20.fs, lineHeight = 27.fs, color = Ink.Body))
-            Row(Modifier.padding(top = 24.px), horizontalArrangement = Arrangement.spacedBy(12.px)) {
+                style = TextStyle(fontFamily = Type.Barlow, fontSize = TextSize.BodyLarge, lineHeight = 27.fs, color = Ink.Body))
+            Row(Modifier.padding(top = Space.Lg), horizontalArrangement = Arrangement.spacedBy(Space.Sm)) {
                 GoldButton("Install", Modifier.focusRequester(fr)) { if (!onInstall()) needsPermission = true }
                 OutlineButton("Later", onClick = onLater)
             }
@@ -1074,16 +1074,16 @@ private fun PinPad(pinSet: Boolean, onPin: (String) -> Boolean) {
     val drape = Brush.horizontalGradient(listOf(Color(0xFF4A060B), Color(0xFF9E1B22), Color(0xFF5E0A10), Color(0xFFB02129),
         Color(0xFF4A060B), Color(0xFF9E1B22), Color(0xFF5E0A10)))
     Box(Modifier.fillMaxSize().padding(start = LocalStartPad.current.px).background(drape)) {
-        Column(Modifier.align(Alignment.Center).background(Color(0xE6080B22), RoundedCornerShape(16.px))
-            .border(2.px, Ink.Gold, RoundedCornerShape(16.px)).padding(28.px),
+        Column(Modifier.align(Alignment.Center).background(Ink.Navy.alpha(0.90f), Corners.Xl)
+            .border(2.px, Ink.Gold, Corners.Xl).padding(28.px),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.px)) {
-            Text("Adults only, 18+", style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = 18.fs, color = Ink.Muted))
+            Text("Adults only, 18+", style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Medium, fontSize = TextSize.Body, color = Ink.Muted))
             Text(if (pinSet) "Enter the PIN" else "Pick a PIN for the curtain",
-                style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Bold, fontSize = 28.fs, color = Color.White))
+                style = TextStyle(fontFamily = Type.Barlow, fontWeight = FontWeight.Bold, fontSize = TextSize.TitleLarge, color = Color.White))
             Text(if (pin.isEmpty()) " " else "●".repeat(pin.length),
                 style = TextStyle(fontFamily = Type.Mono, fontSize = 30.fs, letterSpacing = 8f.fs, color = Color.White))
             Text(when { wrong -> "Wrong PIN"; !pinSet -> "4 to 8 numbers. You'll need it each time you open the app."; else -> " " },
-                style = TextStyle(fontFamily = Type.Barlow, fontSize = 17.fs, color = if (wrong) Color(0xFFFF6B6B) else Ink.Soft))
+                style = TextStyle(fontFamily = Type.Barlow, fontSize = 17.fs, color = if (wrong) Ink.Error else Ink.Soft))
             val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK")
             for (row in keys.chunked(3)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.px)) {
