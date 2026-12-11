@@ -312,9 +312,10 @@ private fun FileRow(m: AppModel, f: FileItem) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // The movie the bot matched, not the raw file name ("13050V2.iso").
             val matched = m.movieFor(f).first
-            Text(matched?.let { it.title + (it.year?.let { y -> " ($y)" } ?: "") } ?: f.name,
-                color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (matched != null) Text(f.name, color = C.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val shown = matched?.let { it.title + (it.year?.let { y -> " ($y)" } ?: "") }
+                ?: f.titleName.ifBlank { f.name }
+            Text(shown, color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (shown != f.name) Text(f.name, color = C.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 // The tape label carries the real format ("2000 DVD · Full screen"),
                 // so use its head instead of always writing VHS.
