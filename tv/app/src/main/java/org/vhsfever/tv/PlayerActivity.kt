@@ -187,14 +187,16 @@ class PlayerActivity : ComponentActivity() {
                                     .size(width = scaleX * ds.width, height = scaleY * ds.height))
                         }
                     }
-                    VcrOverlay(vcr, actions())
                     // full screen until the first picture, then a small tape whenever it stops to load more
-                    val starting = !vcr.started && !vcr.gaveUp
+                    // The deck stays reachable while loading, so audio/subtitle
+                    // tracks can be changed on a disc that won't start.
+                    val starting = !vcr.started && !vcr.gaveUp && vcr.menu == null && !vcr.visible
                     val cover by animateFloatAsState(if (starting) 1f else 0f, tween(if (starting) 0 else 450), label = "loading")
                     val change = changingDisc.value
                     if (change != null) DiscChangeScreen(change.first, change.second, discs.size)
                     else if (cover > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = cover }) { if (dvd) DiscLoadingScreen(discLook) else LoadingScreen(look) }
                     else if (vcr.loading && !vcr.ended && !vcr.stopped && !vcr.gaveUp) { if (dvd) BufferingDisc() else BufferingTape() }
+                    VcrOverlay(vcr, actions())
                     // the tape counter
                     LaunchedEffect(Unit) {
                         while (true) {
