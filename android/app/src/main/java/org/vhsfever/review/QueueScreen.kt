@@ -104,9 +104,25 @@ fun ListStatusBar(m: AppModel) {
 @Composable
 fun QueueScreen(m: AppModel) {
     // Shelf moves for the tags below; the full box art load waits until the box art screen opens.
-    LaunchedEffect(Unit) { m.boxArt.loadShelfMoves() }
-    val list = remember(m.files, m.decisions, m.audio, m.mode, m.search, m.englishOnly, m.foreign, m.robot, m.curtainOpen, m.soBad) { m.queue() }
+    LaunchedEffect(Unit) { m.boxArt.loadShelfMoves(); if (!m.boxArt.loaded) m.boxArt.load() }
+    val list = remember(m.files, m.decisions, m.audio, m.mode, m.pile, m.search, m.englishOnly, m.foreign, m.robot, m.curtainOpen, m.soBad, m.boxArt.titles, m.boxArt.posterPicks) {
+        val base = m.pile?.let { m.pileList(it) } ?: m.queue()
+        val q = m.search.trim().lowercase()
+        if (m.pile == null || q.isEmpty()) base else base.filter {
+            it.name.lowercase().contains(q) || it.titleName.lowercase().contains(q) || it.archiveItem.lowercase().contains(q) }
+    }
     val counts = remember(m.files, m.decisions, m.robot, m.englishOnly, m.foreign, m.curtainOpen, m.soBad) { QueueMode.entries.associateWith { m.count(it) } }
+    var libFilter by remember { mutableStateOf<String?>("good") }
+    var shelfFilter by remember { mutableStateOf<String?>(null) }
+    val shownList = remember(list, libFilter, shelfFilter, m.showLibrary, m.decisions, m.boxArt.shelfMoves) {
+        list.filter { f ->
+            (!m.showLibrary || libFilter == null || m.decisionFor(f)?.status == libFilter) &&
+            (shelfFilter == null || run {
+                val key = m.movieFor(f).first?.tmdbId?.let { "tmdb:$it" } ?: "title:${f.titleId}"
+                (m.boxArt.shelfMoves[key] ?: m.genresFor(f).firstOrNull()) == shelfFilter
+            })
+        }
+    }
     val (good, bad, total) = remember(m.files, m.decisions, m.audio, m.englishOnly, m.foreign, m.mode, m.curtainOpen) { m.progress() }
     Column(Modifier.fillMaxSize()) {
         ListStatusBar(m)
@@ -116,53 +132,80 @@ fun QueueScreen(m: AppModel) {
                     modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(C.gold).padding(horizontal = 7.dp, vertical = 3.dp))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Movie review", color = C.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(if (m.showLibrary) "Library" else "Tonight's pile", color = C.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     m.listInfo?.let { Text(it, color = C.muted, fontSize = 12.sp) }
                 }
                 IconButton(onClick = { m.open(Screen.BoxArt) }) { Icon(Icons.Filled.PhotoLibrary, "Box art", tint = C.text) }
                 IconButton(onClick = { m.open(Screen.Settings) }) { Icon(Icons.Filled.Settings, "Settings", tint = C.text) }
             }
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.panel).padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row { Text("Reviewed", color = C.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    Text("${good + bad} of $total files", color = C.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
-                Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(C.panel2)) {
-                    if (total > 0) {
-                        if (good > 0) Box(Modifier.weight(good.toFloat()).height(8.dp).background(C.good))
-                        if (bad > 0) Box(Modifier.weight(bad.toFloat()).height(8.dp).background(C.bad))
-                        if (total - good - bad > 0) Box(Modifier.weight((total - good - bad).toFloat()).height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("Tonight's pile", !m.showLibrary, { m.showLibrary = false })
+                Chip("Library", m.showLibrary, { m.showLibrary = true; m.pile = null; if (m.mode !in listOf(QueueMode.DONE, QueueMode.ALL)) m.mode = QueueMode.DONE })
+            }
+            if (!m.showLibrary && m.pile == null) {
+                if (m.sessionGood + m.sessionBad > 0) Text(
+                    "Session: ${m.sessionGood} approved · ${m.sessionBad} rejected" +
+                        if (m.sessionGood > 0) " — approved will shelf on the TV" else "",
+                    color = C.good, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                val pileCounts = remember(m.files, m.decisions, m.robot, m.boxArt.titles, m.boxArt.posterPicks) {
+                    Pile.entries.associateWith { m.pileCount(it) } }
+                Pile.entries.forEach { p ->
+                    val n = pileCounts[p] ?: 0
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.panel)
+                        .border(1.dp, C.line, RoundedCornerShape(14.dp))
+                        .clickable(enabled = n > 0) { m.pile = p }
+                        .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(p.label, color = C.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Text(p.sub, color = C.muted, fontSize = 12.sp)
+                        }
+                        Text("%,d".format(n), color = when (p) {
+                            Pile.READY -> C.good; Pile.CHECK, Pile.NOMATCH -> C.warn
+                            Pile.NOCOVER -> C.blue; Pile.REVIEW -> C.bad },
+                            fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("● $good good", color = C.good, fontSize = 12.sp)
-                    Text("● $bad bad", color = C.bad, fontSize = 12.sp)
-                    Text(m.syncStatus, color = C.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Button(onClick = { m.startReviewing()?.let { m.open(Screen.Review(it.id)) } },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = C.gold, contentColor = Color(0xFF1A1206)),
+                    modifier = Modifier.fillMaxWidth().height(54.dp)) {
+                    Text("Start reviewing →", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(QueueMode.CLAUDE, QueueMode.SOBAD).forEach { q ->
+                        Chip("${q.label} · ${counts[q] ?: 0}", false, { m.mode = q; m.showLibrary = true }) }
+                    if (m.curtainOpen) Chip("${QueueMode.CURTAIN.label} · ${counts[QueueMode.CURTAIN] ?: 0}", false,
+                        { m.mode = QueueMode.CURTAIN; m.showLibrary = true }, C.curtain, Color.White)
+                    Chip("English only", m.englishOnly, { m.changeEnglishOnly(!m.englishOnly) }, C.good)
+                }
+                Text("${good} good · ${bad} bad · ${m.syncStatus}", color = C.muted, fontSize = 12.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            } else {
+                if (m.pile != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("‹ Piles", color = C.gold, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { m.pile = null }.padding(6.dp))
+                    Text(m.pile!!.label + " · ${list.size}", color = C.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
+                OutlinedTextField(value = m.search, onValueChange = { m.search = it }, singleLine = true,
+                    leadingIcon = { Icon(Icons.Filled.Search, null, tint = C.muted) },
+                    placeholder = { Text(if (m.showLibrary) "Search approved, bad, everything" else "Search this pile") },
+                    colors = fieldColors(), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                if (m.showLibrary) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("Approved", m.mode == QueueMode.DONE && libFilter == "good", { m.mode = QueueMode.DONE; libFilter = "good" })
+                    Chip("Bad", m.mode == QueueMode.DONE && libFilter == "bad", { m.mode = QueueMode.DONE; libFilter = "bad" })
+                    Chip("All", m.mode == QueueMode.ALL, { m.mode = QueueMode.ALL; libFilter = null })
+                    listOf(QueueMode.CLAUDE, QueueMode.SOBAD).forEach { q ->
+                        Chip("${q.label} · ${counts[q] ?: 0}", m.mode == q, { m.mode = q; libFilter = null }) }
+                    if (m.curtainOpen) Chip(QueueMode.CURTAIN.label, m.mode == QueueMode.CURTAIN,
+                        { m.mode = QueueMode.CURTAIN; libFilter = null }, C.curtain, Color.White)
+                }
+                if (m.showLibrary) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("Any shelf", shelfFilter == null, { shelfFilter = null })
+                    SHELVES.forEach { sh -> Chip(sh, shelfFilter == sh, { shelfFilter = if (shelfFilter == sh) null else sh }) }
                 }
             }
-            OutlinedTextField(value = m.search, onValueChange = { m.search = it }, singleLine = true,
-                leadingIcon = { Icon(Icons.Filled.Search, null, tint = C.muted) },
-                placeholder = { Text("Search movies, filenames, Archive IDs") },
-                colors = fieldColors(), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                m.modes().forEach { q ->
-                    if (q == QueueMode.CURTAIN) Chip("${q.label} · ${counts[q] ?: 0}", m.mode == q, { m.mode = q }, C.curtain, Color.White)
-                    else Chip("${q.label} · ${counts[q] ?: 0}", m.mode == q, { m.mode = q })
-                }
-                Chip("English only", m.englishOnly, { m.changeEnglishOnly(!m.englishOnly) }, C.good)
-            }
-            if (m.mode == QueueMode.CURTAIN) Text("Adult tapes. Only here while the curtain is open; never on the normal lists or TV shelves. Close it in Settings.",
-                color = C.muted, fontSize = 12.sp)
-            if (m.mode == QueueMode.SURE) Text("The bot put these on the TV shelves by itself. Look one over any time, or mark it bad to take it off.",
-                color = C.muted, fontSize = 12.sp)
-            if (m.mode == QueueMode.CLAUDE) Text("Muse matched these and is confident. Check each one: agree to put it on the shelves, or mark it bad.",
-                color = C.muted, fontSize = 12.sp)
-            if (m.mode == QueueMode.SOBAD) Text("So bad they're good, all in one place — decided or not. New finds land here as the bot brings them in.",
-                color = C.muted, fontSize = 12.sp)
-            if (m.englishOnly && m.foreign.isNotEmpty()) Text("${m.foreign.size} files that look non-English are hidden.",
-                color = C.muted, fontSize = 12.sp)
         }
-        if (m.loadStatus.isNotEmpty()) Text(m.loadStatus, color = C.muted, fontSize = 13.sp, modifier = Modifier.padding(16.dp))
-        val rows = remember(list) {
+        if (m.loadStatus.isNotEmpty() && (m.showLibrary || m.pile != null)) Text(m.loadStatus, color = C.muted, fontSize = 13.sp, modifier = Modifier.padding(16.dp))
+        val rows = remember(shownList) { val list = shownList
             val n = list.groupingBy { it.titleId }.eachCount()
             val out = ArrayList<Any>(list.size + n.size)
             var last = ""
@@ -197,7 +240,7 @@ fun QueueScreen(m: AppModel) {
                 m.clearQueueRestore()
             }
         }
-        LazyColumn(Modifier.weight(1f), state = m.queueListState) {
+        if (!m.showLibrary && m.pile == null) Spacer(Modifier.weight(1f)) else LazyColumn(Modifier.weight(1f), state = m.queueListState) {
             items(rows, key = { r -> if (r is FileItem) r.id else "h:" + (r as Header).id }) { r ->
                 if (r is FileItem) FileRow(m, r) else {
                     val h = r as Header
@@ -227,7 +270,7 @@ fun QueueScreen(m: AppModel) {
                 TextButton(onClick = { m.clearSelection() }) { Text("Clear") }
             }
         } else {
-            val first = list.firstOrNull { m.decisionFor(it)?.status == null }
+            val first = if (m.showLibrary || m.pile != null) list.firstOrNull { m.decisionFor(it)?.status == null } else null
             if (first != null) Button(onClick = { m.open(Screen.Review(first.id)) }, shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = C.gold, contentColor = Color(0xFF1A1206)),
                 modifier = Modifier.fillMaxWidth().padding(16.dp).height(52.dp)) { Text("Start reviewing", fontWeight = FontWeight.Bold) }
@@ -356,7 +399,7 @@ private fun FileRow(m: AppModel, f: FileItem) {
 
 /** Move this movie to another shelf. "Bot's shelf" clears the move. */
 @Composable
-private fun ShelfPicker(m: AppModel, key: String, current: String?, onDone: () -> Unit) {
+fun ShelfPicker(m: AppModel, key: String, current: String?, onDone: () -> Unit) {
     Dialog(onDismissRequest = onDone) {
         Column(Modifier.clip(RoundedCornerShape(12.dp)).background(C.panel).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {

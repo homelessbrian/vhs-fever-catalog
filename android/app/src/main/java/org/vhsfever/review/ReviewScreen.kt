@@ -6,7 +6,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -87,6 +90,13 @@ fun ReviewScreen(m: AppModel, fileId: String) {
         val n = m.nextAfter(f.id, onlyUnreviewed)
         if (n != null) m.replaceTop(Screen.Review(n.id)) else m.back()
     }
+    val ctx0 = LocalContext.current
+    LaunchedEffect(fileId) {
+        if (!m.boxArt.loaded) m.boxArt.load()
+        // Preload the next title's poster so advancing feels instant.
+        m.nextAfter(f.id)?.let { n -> m.movieFor(n).first?.poster?.let { url ->
+            coil.Coil.imageLoader(ctx0).enqueue(coil.request.ImageRequest.Builder(ctx0).data(url).build()) } }
+    }
     fun saveBad(reasons: List<String>, other: String) {
         m.markBad(f, reasons, other, notes)
         picking = false
@@ -98,15 +108,52 @@ fun ReviewScreen(m: AppModel, fileId: String) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = C.text,
                 modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(Color(0x88000000)).padding(5.dp)) } }
         ListStatusBar(m)
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            FileLine(m, f)
-            // While a newer list is coming in, the calls here may be out of date: don't show them.
-            if (m.updating == null) VerdictLine(m, f)
-            // The card takes what's left.
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (picking) BadReasons(m, f, onPick = { saveBad(listOf(it), "") }, onOther = { otherReason = "" },
-                    onCancel = { picking = false })
-                else { MediaSwitch(m, f); MovieCard(m, f) { m.open(Screen.MovieEdit(f.id)) } }
+        var dragX by remember(fileId) { mutableStateOf(0f) }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp)
+            .pointerInput(fileId) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        when {
+                            dragX > 160f -> { m.markGoodShown(f, notes); goNext() }
+                            dragX < -160f -> picking = true
+                        }
+                        dragX = 0f
+                    },
+                    onHorizontalDrag = { _, amount -> dragX += amount })
+            }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (picking) BadReasons(m, f, onPick = { saveBad(listOf(it), "") }, onOther = { otherReason = "" },
+                onCancel = { picking = false })
+            else {
+                TitleLine(m, f)
+                MediaSwitch(m, f)
+                CoverStrip(m, f)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val needsMatch = m.matchState(f) != "matched"
+                    Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(12.dp))
+                        .background(if (needsMatch) C.gold else C.panel)
+                        .border(1.dp, if (needsMatch) C.gold else C.line, RoundedCornerShape(12.dp))
+                        .clickable { m.open(Screen.MovieEdit(f.id)) }, contentAlignment = Alignment.Center) {
+                        Text("Match movie", color = if (needsMatch) Color(0xFF1A1206) else C.text,
+                            fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+                    Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(12.dp))
+                        .background(C.panel).border(1.dp, C.line, RoundedCornerShape(12.dp))
+                        .clickable {
+                            val key = m.movieFor(f).first?.tmdbId?.takeIf { it > 0 }?.let { "tmdb:$it" } ?: "title:${f.titleId}"
+                            if (m.boxArt.titles.any { it.key == key }) m.open(Screen.BoxArtPick(key))
+                            else m.open(Screen.BoxArt)
+                        }, contentAlignment = Alignment.Center) {
+                        Text("Choose / edit cover", color = C.text, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+                }
+                if (d?.status == "good") {
+                    var showShelf by remember(fileId) { mutableStateOf(false) }
+                    val key = m.movieFor(f).first?.tmdbId?.let { "tmdb:$it" } ?: "title:${f.titleId}"
+                    Text("Shelf: " + (m.boxArt.shelfMoves[key] ?: m.genresFor(f).firstOrNull() ?: "bot's shelf") + "  ·  change ›",
+                        color = C.gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { showShelf = true }.padding(6.dp))
+                    if (showShelf) ShelfPicker(m, key, m.boxArt.shelfMoves[key]) { showShelf = false }
+                }
+                Text("← swipe Bad · swipe Good →", color = C.muted, fontSize = 11.sp,
+                    modifier = Modifier.align(Alignment.CenterHorizontally))
             }
         }
         // ---- bottom bar
@@ -117,12 +164,12 @@ fun ReviewScreen(m: AppModel, fileId: String) {
                     colors = ButtonDefaults.outlinedButtonColors(containerColor = if (picking) C.bad else Color(0xFF3D1F1B),
                         contentColor = if (picking) Color(0xFF2A0C08) else Color(0xFFFFB3AA)),
                     modifier = Modifier.weight(1f).height(52.dp)) {
-                    Text(if (picking) "Pick a reason ↑" else "✕  Bad", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(when { picking -> "Pick a reason ↑"; d?.status == "good" -> "Remove from store"; else -> "✕  Bad" }, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
                 Button(onClick = { m.markGoodShown(f, notes); goNext() }, shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = C.good, contentColor = Color(0xFF0D2416)),
                     modifier = Modifier.weight(1f).height(52.dp)) {
-                    Text("✓  Good", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(if (d?.status == "bad") "✓  Approve again" else "✓  Good", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -158,6 +205,76 @@ fun ReviewScreen(m: AppModel, fileId: String) {
             confirmButton = { TextButton(onClick = { otherReason = null; if (text.isNotBlank()) saveBad(emptyList(), text.trim()) }) {
                 Text("Save · next", color = C.gold) } },
             dismissButton = { TextButton(onClick = { otherReason = null }) { Text("Cancel", color = C.muted) } })
+    }
+}
+
+
+/** Title, match chip, and the version line. Approved titles show their shelf. */
+@Composable
+private fun TitleLine(m: AppModel, f: FileItem) {
+    val (movie, _) = m.movieFor(f)
+    val d = m.decisionFor(f)
+    val state = m.matchState(f)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(if (movie == null || movie.isNoMatch) f.titleName.ifBlank { f.name } else movie.heading,
+            color = C.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val (label, color) = when {
+                d?.status == "good" -> "Approved" to C.good
+                d?.status == "bad" -> "Marked bad" to C.bad
+                state == "matched" -> "Matched" to C.good
+                state == "check" -> "Check match" to C.warn
+                else -> "Not matched" to Color(0xFFFFAA3C)
+            }
+            Text(label, color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(RoundedCornerShape(13.dp)).border(1.dp, color, RoundedCornerShape(13.dp))
+                    .padding(horizontal = 10.dp, vertical = 3.dp))
+            val shelf = if (d?.status == "good") {
+                val key = movie?.tmdbId?.let { "tmdb:$it" } ?: "title:${f.titleId}"
+                m.boxArt.shelfMoves[key] ?: m.genresFor(f).firstOrNull()
+            } else null
+            Text(listOfNotNull(
+                shelf?.let { "on shelf: $it" },
+                f.tapeName, mins(f.durationSec),
+                if (f.hand) "hand-added" else null,
+                m.foreignReason(f)?.let { "Non-English? $it" },
+            ).joinToString(" · "), color = C.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (f.name != f.titleName) Text(f.name, color = C.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Front / spine / back at a glance. Poster front when there's no box; labeled placeholders when missing. */
+@Composable
+private fun CoverStrip(m: AppModel, f: FileItem) {
+    val (movie, _) = m.movieFor(f)
+    val key = movie?.tmdbId?.takeIf { it > 0 }?.let { "tmdb:$it" } ?: "title:${f.titleId}"
+    val t = m.boxArt.titles.firstOrNull { it.key == key }
+    val shown = t?.let { m.boxArt.shown(it) }
+    val pick = m.boxArt.posterPicks[key]
+    val poster = pick?.let { if (it.startsWith("https://")) it else "https://image.tmdb.org/t/p/w342$it" } ?: movie?.poster
+    val front = shown?.thumb ?: poster
+    val back = m.boxArt.backs[key]?.thumb ?: shown?.takeIf { it.kind == "wrap" || it.hasBack }?.thumb
+    val spine = m.boxArt.spines[key]?.first?.thumb ?: shown?.takeIf { it.kind == "wrap" }?.thumb
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SectionLabel(if (shown != null) "Cover" else "Cover — poster (no box yet)")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CoverPanel(front, "FRONT", Modifier.weight(1.4f))
+            CoverPanel(spine, "SPINE", Modifier.weight(0.45f))
+            CoverPanel(back, "BACK", Modifier.weight(1.4f))
+        }
+    }
+}
+
+@Composable
+private fun CoverPanel(url: String?, label: String, modifier: Modifier) {
+    Box(modifier.height(190.dp).clip(RoundedCornerShape(10.dp)).background(C.panel2)
+        .border(1.dp, C.line, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+        if (url != null) AsyncImage(model = url, contentDescription = label,
+            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        Text(label, color = if (url != null) Color.White else C.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.align(Alignment.BottomCenter).clip(RoundedCornerShape(6.dp))
+                .background(Color(0x99000000)).padding(horizontal = 7.dp, vertical = 2.dp))
     }
 }
 
@@ -247,7 +364,11 @@ private fun VerdictLine(m: AppModel, f: FileItem) {
 @Composable
 private fun MediaSwitch(m: AppModel, f: FileItem) {
     val chosen = m.decisionFor(f)?.release?.media
-        ?: if (f.name.endsWith(".iso", true) || f.tapeName?.contains("DVD") == true) "DVD" else "VHS"
+        ?: when {
+            f.tapeName?.contains("Blu-ray") == true -> "Blu-ray"
+            f.name.endsWith(".iso", true) || f.tapeName?.contains("DVD") == true -> "DVD"
+            else -> "VHS"
+        }
     // Save the shown format right away, so going off to pick a match and
     // coming back doesn't reset it to VHS.
     LaunchedEffect(f.id) {
@@ -256,7 +377,7 @@ private fun MediaSwitch(m: AppModel, f: FileItem) {
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Format", color = C.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        listOf("VHS", "DVD").forEach { media ->
+        listOf("VHS", "DVD", "Blu-ray").forEach { media ->
             val sel = chosen == media
             Text(media, color = if (sel) Color(0xFF1A1206) else C.text, fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,

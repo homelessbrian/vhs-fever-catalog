@@ -31,6 +31,15 @@ sealed interface Screen {
     data class BoxSpine(val key: String, val id: String) : Screen
 }
 
+/** Tonight's piles: sorted by what needs Brian, not by the bot's queues. */
+enum class Pile(val label: String, val sub: String) {
+    READY("Ready to approve", "Bot sure, cover + match look right"),
+    CHECK("Check match", "Bot guessed — needs your eye"),
+    NOMATCH("No match", "Tap to find it on TMDB"),
+    NOCOVER("No cover", "Pick a VHS cover or poster"),
+    REVIEW("To review", "Mostly garbage — batch Bad"),
+}
+
 enum class QueueMode(val label: String) {
     REVIEW("To review"), SURE("Bot sure"), CLAUDE("Muse check"), SOBAD("So bad it's good"), DONE("Done"), ALL("All"),
     /** Adult tapes. Only there while the curtain is open; never in the other lists. */
@@ -94,6 +103,12 @@ class AppModel(private val ctx: Context) {
     fun clearQueueRestore() { restoreQueueFileId = null }
 
     var mode by mutableStateOf(QueueMode.REVIEW)
+    /** Pile being worked, or null for the old queue lists (Muse check, So bad, curtain, library). */
+    var pile by mutableStateOf<Pile?>(null)
+    var showLibrary by mutableStateOf(false)
+    var sessionGood by mutableStateOf(0); private set
+    var sessionBad by mutableStateOf(0); private set
+    fun startSession() { sessionGood = 0; sessionBad = 0 }
     var search by mutableStateOf("")
     /** Hide files that look non-English (on by default). */
     var englishOnly by mutableStateOf(prefs.getBoolean("english_only", true)); private set
@@ -360,6 +375,7 @@ class AppModel(private val ctx: Context) {
      * Muse's pick, the bot's sure movie, or just the movie shown with no one vouching for it.
      */
     fun markGoodShown(f: FileItem, notes: String) {
+        if (decisionFor(f)?.status != "good") sessionGood++
         val (mv, _) = movieFor(f)
         val pick = claudeFor(f)
         val g = robotFor(f)
@@ -464,6 +480,7 @@ class AppModel(private val ctx: Context) {
     }
 
     fun markBad(f: FileItem, reasons: List<String>, other: String, notes: String) {
+        if (decisionFor(f)?.status != "bad") sessionBad++
         update(f.id, "Marked bad") { it.copy(status = "bad", reasons = reasons, otherReason = other, notes = notes, playFirst = false, managerPick = false) }
     }
 
@@ -534,6 +551,52 @@ class AppModel(private val ctx: Context) {
     }
 
     fun count(mode: QueueMode): Int = files.count { visibleInQueue(it, mode) && inMode(it, mode) }
+
+    /** Match state for the chip: matched (bot sure / confirmed), check (guess), none. */
+    fun matchState(f: FileItem): String {
+        val (mv, confirmed) = movieFor(f)
+        return when {
+            mv == null || mv.isNoMatch -> "none"
+            confirmed || mv.isManual -> "matched"
+            f.botMovie != null && mv.tmdbId == f.botMovie.tmdbId -> "matched"
+            claudeFor(f)?.movie?.tmdbId == mv.tmdbId -> "check"
+            else -> "check"
+        }
+    }
+
+    fun hasCover(f: FileItem): Boolean {
+        val (mv, _) = movieFor(f)
+        val key = mv?.tmdbId?.takeIf { it > 0 }?.let { "tmdb:$it" } ?: "title:${f.titleId}"
+        if (boxArt.posterPicks[key] != null) return true
+        val t = boxArt.titles.firstOrNull { it.key == key }
+        if (t != null && boxArt.shown(t) != null) return true
+        return mv?.poster != null
+    }
+
+    fun pileFor(f: FileItem): Pile? {
+        if (decisionFor(f)?.status != null || f.adult) return null
+        val sure = robotFor(f)?.verdict == "good" || f.hand
+        return when {
+            matchState(f) == "none" && sure -> Pile.NOMATCH
+            sure && matchState(f) == "matched" && hasCover(f) -> Pile.READY
+            sure && matchState(f) == "matched" -> Pile.NOCOVER
+            sure || claudeFor(f) != null -> Pile.CHECK
+            matchState(f) == "none" -> Pile.NOMATCH
+            else -> Pile.REVIEW
+        }
+    }
+
+    fun pileList(p: Pile): List<FileItem> =
+        files.asSequence().filter { visibleInQueue(it) }.filter { pileFor(it) == p }.sortedWith(order).toList()
+
+    fun pileCount(p: Pile): Int = files.count { visibleInQueue(it) && pileFor(it) == p }
+
+    /** Most valuable first: ready, check, no match, no cover, to review. */
+    fun startReviewing(): FileItem? {
+        startSession()
+        for (p in Pile.entries) pileList(p).firstOrNull()?.let { pile = p; return it }
+        return null
+    }
 
     /** Index in [rows] of the first file that sorts after [file] in queue order, or -1. */
     fun indexOfFirstRowAfter(file: FileItem, rows: List<Any>): Int =
@@ -609,6 +672,16 @@ class AppModel(private val ctx: Context) {
 
     /** Next file in the current list after [fileId], skipping ones already decided. */
     fun nextAfter(fileId: String, onlyUnreviewed: Boolean = true): FileItem? {
+        pile?.let { p ->
+            val list = pileList(p)
+            val i = list.indexOfFirst { it.id == fileId }
+            val next = list.drop(i + 1).firstOrNull { !onlyUnreviewed || decisionFor(it)?.status == null }
+                ?: if (i < 0) list.firstOrNull { decisionFor(it)?.status == null } else null
+            if (next != null) return next
+            // Pile done: fall through to the next pile that still needs him.
+            for (np in Pile.entries.drop(p.ordinal + 1)) pileList(np).firstOrNull()?.let { pile = np; return it }
+            return null
+        }
         val q = files.asSequence().filter { visibleInQueue(it) }
             .filter { mode == QueueMode.ALL || mode == QueueMode.DONE || mode == QueueMode.CURTAIN || inMode(it, mode) || it.id == fileId }
             .sortedWith(order).toList()
