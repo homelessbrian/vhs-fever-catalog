@@ -509,16 +509,17 @@ private class IsoDataSource(private val upstreamFactory: DataSource.Factory) : D
                 segments, audio, subTracks, paletteOut, durationUs)
         }
         if (titles.isEmpty()) throw IOException("No movie VOBs on this disc")
-        // Renumber after filtering.
+        val largestSize = titles.maxOf { it.segments.sumOf { s -> s.second } }
+        val similar = titles.count { it.segments.sumOf { s -> s.second } > largestSize * 0.5 } >= 3
+        // Renumber after filtering; episode discs read Episode 1..n.
         val renumbered = titles.mapIndexed { i, t ->
-            TitleData(t.title.copy(index = i), t.segments, t.audio, t.subs, t.palette, t.durationUs)
+            TitleData(t.title.copy(index = i,
+                label = if (similar) "Episode ${i + 1}" else t.title.label),
+                t.segments, t.audio, t.subs, t.palette, t.durationUs)
         }
         discTitleData[uri.toString()] = renumbered
-        // Default: the feature (largest). On episode discs where titles are
-        // all similar length, start at the first episode instead.
+        // Default: the feature (largest). On episode discs, first episode.
         val largest = renumbered.maxByOrNull { it.segments.sumOf { s -> s.second } }!!
-        val similar = renumbered.count {
-            it.segments.sumOf { s -> s.second } > largest.segments.sumOf { s -> s.second } * 0.5 } >= 3
         val start = if (similar) 0 else largest.title.index
         if (discTitleChoice[uri.toString()] == null) setDiscTitle(uri.toString(), start)
         else setDiscTitle(uri.toString(), discTitleChoice[uri.toString()]!!.coerceIn(0, renumbered.lastIndex))
