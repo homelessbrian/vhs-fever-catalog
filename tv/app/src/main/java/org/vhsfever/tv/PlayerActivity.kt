@@ -439,7 +439,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun tryNext(reason: String) {
-        problems += (if (index == 0) "The tape" else "Backup copy $index") + ": $reason"
+        problems += (if (index == 0) (if (dvd) "The disc" else "The tape") else "Backup copy $index") + ": $reason"
         val pos = player.currentPosition
         val next = (index + 1 until urls.size).firstOrNull { it !in discs || it == index }
         if (next != null) {
@@ -450,7 +450,7 @@ class PlayerActivity : ComponentActivity() {
         } else {
             player.stop()
             vcr.gaveUp = true
-            showBanner("This tape won’t play on this TV.\n\n" + problems.joinToString("\n"))
+            showBanner((if (dvd) "This disc won’t play on this TV." else "This tape won’t play on this TV.") + "\n\n" + problems.joinToString("\n"))
             vcr.show("eject")
         }
     }
