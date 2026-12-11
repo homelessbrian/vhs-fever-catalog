@@ -83,7 +83,7 @@ import androidx.media3.ui.PlayerView
  * One file, everything on one screen, no scrolling:
  * a still picture to tap and play · file line · one line saying who thinks what ·
  * the movie (poster, genres, story) · Bad / Good.
- * Bad swaps the movie card for the reasons; one tap on a reason saves and moves on.
+ * Bad marks bad and moves on. No reasons — just bad.
  */
 @Composable
 fun ReviewScreen(m: AppModel, fileId: String) {
@@ -93,10 +93,8 @@ fun ReviewScreen(m: AppModel, fileId: String) {
         return
     }
     val d = m.decisionFor(f)
-    var picking by remember(fileId) { mutableStateOf(false) }      // showing the bad reasons
     var notes by remember(fileId) { mutableStateOf(d?.notes ?: "") }
     var editNotes by remember(fileId) { mutableStateOf(false) }
-    var otherReason by remember(fileId) { mutableStateOf<String?>(null) }
 
     fun goNext(onlyUnreviewed: Boolean = true) {
         val n = m.nextAfter(f.id, onlyUnreviewed)
@@ -119,10 +117,9 @@ fun ReviewScreen(m: AppModel, fileId: String) {
         if (acted) return; acted = true
         m.markGoodShown(f, notes); m.showToast("Marked good"); goNext()
     }
-    fun saveBad(reasons: List<String>, other: String) {
+    fun markBadOnce() {
         if (acted) return; acted = true
-        m.markBad(f, reasons, other, notes)
-        picking = false
+        m.markBad(f, emptyList(), "", notes)
         m.showToast("Marked bad")
         goNext()
     }
@@ -156,15 +153,13 @@ fun ReviewScreen(m: AppModel, fileId: String) {
                     onDragEnd = {
                         when {
                             dragX > 160f -> markGoodOnce()
-                            dragX < -160f -> picking = true
+                            dragX < -160f -> markBadOnce()
                         }
                         dragX = 0f
                     },
                     onHorizontalDrag = { _, amount -> dragX += amount })
             }, verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-            if (picking) BadReasons(m, f, onPick = { saveBad(listOf(it), "") }, onOther = { otherReason = "" },
-                onCancel = { picking = false })
-            else {
+            run {
                 TitleLine(m, f)
                 MediaSwitch(m, f)
                 CoverStrip(m, f)
@@ -182,7 +177,7 @@ fun ReviewScreen(m: AppModel, fileId: String) {
         // ---- bottom bar
         Column(Modifier.background(C.bg).padding(horizontal = Space.sm).padding(bottom = Space.xxs), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             // Match / cover always visible above Bad/Good — never below the fold.
-            if (!picking) {
+            run {
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                     val needsMatch = m.matchState(f) != "matched"
                     Box(Modifier.weight(1f).height(Touch.min).clip(RoundedCornerShape(Radius.md))
@@ -202,12 +197,11 @@ fun ReviewScreen(m: AppModel, fileId: String) {
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                OutlinedButton(onClick = { picking = !picking }, shape = RoundedCornerShape(Radius.lg),
+                OutlinedButton(onClick = { markBadOnce() }, shape = RoundedCornerShape(Radius.lg),
                     border = androidx.compose.foundation.BorderStroke(1.dp, C.bad),
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = if (picking) C.bad else C.badBg,
-                        contentColor = if (picking) C.onBadStrong else C.badText),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = C.badBg, contentColor = C.badText),
                     modifier = Modifier.weight(1f).height(52.dp)) {
-                    Text(when { picking -> "Pick a reason ↑"; d?.status == "good" -> "Remove from store"; else -> "✕  Bad" }, fontWeight = FontWeight.Bold, fontSize = Type.bodyLarge)
+                    Text(if (d?.status == "good") "Remove from store" else "✕  Bad", fontWeight = FontWeight.Bold, fontSize = Type.bodyLarge)
                 }
                 Button(onClick = { markGoodOnce() }, shape = RoundedCornerShape(Radius.lg),
                     colors = ButtonDefaults.buttonColors(containerColor = C.good, contentColor = C.onGood),
@@ -228,15 +222,6 @@ fun ReviewScreen(m: AppModel, fileId: String) {
                 if (notes != (m.decisionFor(f)?.notes ?: "")) { m.update(f.id) { it.copy(notes = notes) }; m.showToast("Notes saved") }
             }) { Text("Save", color = C.gold) } },
             dismissButton = { TextButton(modifier = Modifier.height(Touch.min), onClick = { editNotes = false }) { Text("Cancel", color = C.muted) } })
-    }
-    otherReason?.let { start ->
-        var text by remember { mutableStateOf(start) }
-        AlertDialog(onDismissRequest = { otherReason = null }, containerColor = C.panel,
-            title = { Text("What’s wrong with it?", color = C.text) },
-            text = { OutlinedTextField(text, { text = it }, singleLine = true, colors = fieldColors(), placeholder = { Text("Other reason") }) },
-            confirmButton = { TextButton(modifier = Modifier.height(Touch.min), onClick = { otherReason = null; if (text.isNotBlank()) saveBad(emptyList(), text.trim()) }) {
-                Text("Save · next", color = C.gold) } },
-            dismissButton = { TextButton(modifier = Modifier.height(Touch.min), onClick = { otherReason = null }) { Text("Cancel", color = C.muted) } })
     }
 }
 
@@ -435,7 +420,7 @@ private fun FileLine(m: AppModel, f: FileItem) {
                 if (chosen == null) tn else tn.replace(Regex("\\b(VHS|DVD|Blu-ray)\\b"), chosen)
             } ?: listOfNotNull(f.versionLabel?.let { "“Version $it”" }, f.releaseYear?.let { "$it tape" }).joinToString(" · ").ifEmpty { null },
             mins(f.durationSec),
-            when (d?.status) { "good" -> "Marked good"; "bad" -> "Marked bad: " + (d.reasons + listOfNotNull(d.otherReason.ifBlank { null })).joinToString(", "); else -> null },
+            when (d?.status) { "good" -> "Marked good"; "bad" -> "Marked bad"; else -> null },
         )
         if (warn.isNotEmpty()) Text(warn.joinToString(" · "), color = if (d?.status == "good") C.good else C.warn, fontSize = Type.bodySmall,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -557,24 +542,6 @@ private fun MovieCard(m: AppModel, f: FileItem, onFix: () -> Unit) {
             }
         }
     }
-}
-
-/** Bad reasons in place of the grid. One tap = saved, next file. */
-@Composable
-private fun BadReasons(m: AppModel, f: FileItem, onPick: (String) -> Unit, onOther: () -> Unit, onCancel: () -> Unit) {
-    val sound = m.soundFor(f)?.verdict
-    val hint = when (sound) { "no_audio_track", "silent_audio" -> "No audio"; "no_video_track" -> "No video"; "could_not_open" -> "Won’t play"; else -> null }
-        ?: m.robotFor(f)?.reason
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        SectionLabel("What’s wrong?", C.bad)
-        Spacer(Modifier.weight(1f))
-        Text("Kept and hidden, never deleted", color = C.muted, fontSize = Type.bodySmall)
-    }
-    Grid((BAD_REASONS + "Other…").map { it to it }, columns = 3) { id, label ->
-        Cell(label, selected = false, guess = id == hint, color = C.bad, height = Touch.min,
-            onClick = { if (id == "Other…") onOther() else onPick(id) })
-    }
-    TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().height(Touch.min)) { Text("Cancel", color = C.muted) }
 }
 
 @Composable

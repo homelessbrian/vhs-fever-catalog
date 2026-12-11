@@ -122,7 +122,6 @@ fun QueueScreen(m: AppModel) {
     val home = !m.showLibrary && m.pile == null
     val ready = pileCounts[Pile.READY] ?: 0
     val readyToShow = m.files.isNotEmpty() && m.firstSyncDone
-    var badReasons by remember { mutableStateOf<Set<String>?>(null) }
     LaunchedEffect(m.mode) { m.exitSelectMode() }
 
     Column(Modifier.fillMaxSize()) {
@@ -325,7 +324,10 @@ fun QueueScreen(m: AppModel) {
                                     if (n > 0) m.showToast("Approved $n", durationMs = 5000)
                                 }, modifier = Modifier.weight(1f).height(52.dp),
                                 container = C.good, content = C.onGood, enabled = m.selected.isNotEmpty())
-                            VfButton("Bad", onClick = { badReasons = emptySet() },
+                            VfButton("Bad", onClick = {
+                                    val n = m.markSelectedBad(emptyList())
+                                    if (n > 0) m.showToast("Marked $n bad", durationMs = 5000)
+                                },
                                 modifier = Modifier.weight(1f).height(52.dp),
                                 container = C.bad, content = C.onBad, enabled = m.selected.isNotEmpty())
                         }
@@ -339,36 +341,6 @@ fun QueueScreen(m: AppModel) {
             }
         }
 
-        badReasons?.let { chosen ->
-            Dialog(onDismissRequest = { badReasons = null }) {
-                Column(Modifier.clip(RoundedCornerShape(Radius.md)).background(C.panel).padding(Space.md),
-                    verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    Text("Mark ${m.selected.size} file${if (m.selected.size == 1) "" else "s"} bad", color = C.text,
-                        fontSize = Type.bodyLarge, fontWeight = FontWeight.SemiBold)
-                    Text("Why? Pick any that fit, or none.", color = C.muted, fontSize = Type.body)
-                    Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                        BAD_REASONS.chunked(3).forEach { row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                                row.forEach { reason ->
-                                    Chip(reason, reason in chosen, {
-                                        badReasons = if (reason in chosen) chosen - reason else chosen + reason
-                                    })
-                                }
-                            }
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                        Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { badReasons = null }, modifier = Modifier.height(Touch.min)) { Text("Cancel") }
-                        VfButton("Mark bad", onClick = {
-                                val r = chosen.toList(); badReasons = null
-                                val n = m.markSelectedBad(r)
-                                if (n > 0) m.showToast("Marked $n bad", durationMs = 5000)
-                            }, container = C.bad, content = C.onBad)
-                    }
-                }
-            }
-        }
     }
 }
 

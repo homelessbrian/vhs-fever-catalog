@@ -318,8 +318,7 @@ private fun PosterPicker(m: AppModel, t: ArtTitle, showsPoster: Boolean, onPicke
             // Other poster sources, by IMDb id / Archive item.
             val imdb = b.info[t.key]?.imdbId
             val alt = listOfNotNull(
-                imdb?.let { "btttr.cc" to "https://btttr.cc/poster/imdb/poster-default/$it.jpg" },
-                imdb?.let { "btttr.cc clean" to "https://btttr.cc/poster/imdb/poster-n/$it.jpg" },
+                imdb?.let { "btttr.cc clean" to "https://btttr.cc/poster-n/imdb/poster-default/$it.jpg?tag=none" },
                 imdb?.let { "Metahub" to "https://images.metahub.space/poster/medium/$it/img" },
             )
             alt.forEach { (label, url) ->
