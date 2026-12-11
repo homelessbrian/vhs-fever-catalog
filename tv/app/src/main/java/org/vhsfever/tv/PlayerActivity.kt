@@ -17,9 +17,19 @@ import androidx.activity.ComponentActivity
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -69,7 +79,6 @@ class PlayerActivity : ComponentActivity() {
     private var discPos = 0
     private var changingDisc = androidx.compose.runtime.mutableStateOf<Pair<Int, Int>?>(null)
     private var startWatchdog: kotlinx.coroutines.Job? = null
-    private var audioRetryDone = false
     private var index = 0
     private val problems = mutableListOf<String>()
     private var videoCheckDone = false
@@ -156,6 +165,27 @@ class PlayerActivity : ComponentActivity() {
             setContent {
                 StoreTheme {
                   Box(Modifier.fillMaxSize()) {
+                    // DVD bitmap subtitles, scaled from disc coordinates (720 wide).
+                    var sub by remember { mutableStateOf<DiscSubtitle?>(null) }
+                    LaunchedEffect(Unit) {
+                        while (true) {
+                            val cur = discSubtitle(urls.getOrNull(index) ?: "")
+                            val posUs = player.currentPosition * 1000
+                            sub = cur?.takeIf { posUs in it.startUs until it.endUs }
+                            delay(100)
+                        }
+                    }
+                    sub?.let { ds ->
+                        BoxWithConstraints(Modifier.fillMaxSize()) {
+                            val scaleX = maxWidth / 720f
+                            val scaleY = maxHeight / 480f
+                            Image(ds.bitmap.asImageBitmap(), contentDescription = null,
+                                contentScale = ContentScale.FillBounds,
+                                modifier = Modifier
+                                    .offset(x = scaleX * ds.x, y = scaleY * ds.y)
+                                    .size(width = scaleX * ds.width, height = scaleY * ds.height))
+                        }
+                    }
                     VcrOverlay(vcr, actions())
                     // full screen until the first picture, then a small tape whenever it stops to load more
                     val starting = !vcr.started && !vcr.gaveUp
@@ -262,10 +292,20 @@ class PlayerActivity : ComponentActivity() {
             } else audioRefs.getOrNull(id)?.let { (g, i) -> choose(C.TRACK_TYPE_AUDIO, g, i) }
         },
         subs = { id ->
-            val ref = id?.let { subRefs.getOrNull(it) }
-            if (ref == null) player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
-            else choose(C.TRACK_TYPE_TEXT, ref.first, ref.second)
+            val disc = discSubTracks(urls.getOrNull(index) ?: "")
+            if (disc.isNotEmpty()) {
+                setDiscSub(urls[index], id?.let { disc.getOrNull(it)?.substream })
+                val pos = player.currentPosition
+                start(index, resume = false, fromMs = pos)
+                vcr.subs = disc.mapIndexed { i, t ->
+                    TrackChoice(i, t.label.uppercase(), if (t.forced) "FORCED" else "", i == id)
+                }
+            } else {
+                val ref = id?.let { subRefs.getOrNull(it) }
+                if (ref == null) player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+                else choose(C.TRACK_TYPE_TEXT, ref.first, ref.second)
+            }
         },
     )
 
@@ -338,7 +378,11 @@ class PlayerActivity : ComponentActivity() {
         vcr.audio = if (disc.size > 1) disc.mapIndexed { i, t ->
             TrackChoice(i, t.label.uppercase(), t.detail, t.substream == discAudioSelected(urls[index]))
         } else audio
-        vcr.subs = subs
+        val discSubsList = discSubTracks(urls.getOrNull(index) ?: "")
+        vcr.subs = if (discSubsList.isNotEmpty()) discSubsList.mapIndexed { i, t ->
+            TrackChoice(i, t.label.uppercase(), if (t.forced) "FORCED" else "",
+                t.substream == discSubSelected(urls[index]))
+        } else subs
     }
 
     /**
@@ -421,25 +465,13 @@ class PlayerActivity : ComponentActivity() {
         startWatchdog = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
             delay(30000)
             if (!vcr.started && !vcr.gaveUp && index == startedIndex) {
-                // A 5.1 track can wedge some boxes before the first frame
-                // (AM9 Pro). Retry the same disc on its stereo track once.
-                val url = urls[startedIndex]
-                val tracks = discAudioTracks(url)
-                val current = tracks.firstOrNull { it.substream == discAudioSelected(url) }
-                val stereo = tracks.filter { it.normal && it.channels <= 2 }
-                    .firstOrNull { it.substream != current?.substream }
-                if (isIsoUrl(url) && current != null && current.channels > 2 && stereo != null && !audioRetryDone) {
-                    audioRetryDone = true
-                    setDiscAudio(url, stereo.substream)
-                    showBanner("Still loading — retrying with stereo sound…")
-                    start(startedIndex, resume = false, fromMs = player.currentPosition)
-                } else tryNext("still loading after 30 seconds")
+                tryNext("still loading after 30 seconds")
             }
         }
     }
 
     private fun tryNext(reason: String) {
-        problems += (if (index == 0) (if (dvd) "The disc" else "The tape") else "Backup copy $index") + ": $reason"
+        problems += (if (index == 0) "The tape" else "Backup copy $index") + ": $reason"
         val pos = player.currentPosition
         val next = (index + 1 until urls.size).firstOrNull { it !in discs || it == index }
         if (next != null) {
@@ -450,7 +482,7 @@ class PlayerActivity : ComponentActivity() {
         } else {
             player.stop()
             vcr.gaveUp = true
-            showBanner((if (dvd) "This disc won’t play on this TV." else "This tape won’t play on this TV.") + "\n\n" + problems.joinToString("\n"))
+            showBanner("This tape won’t play on this TV.\n\n" + problems.joinToString("\n"))
             vcr.show("eject")
         }
     }

@@ -2,11 +2,16 @@ package org.vhsfever.review
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -43,6 +48,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -365,6 +372,9 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
     var liveAudio by remember(f.id) { mutableStateOf<Boolean?>(null) }
     var discTracks by remember(f.id) { mutableStateOf<List<DiscAudioTrack>>(emptyList()) }
     var discPick by remember(f.id) { mutableStateOf<Int?>(null) }
+    var subTracks by remember(f.id) { mutableStateOf<List<DiscSubTrack>>(emptyList()) }
+    var subPick by remember(f.id) { mutableStateOf<Int?>(null) }
+    var discSub by remember(f.id) { mutableStateOf<DiscSubtitle?>(null) }
     // Autoplay: Brian checks the video on every card, so it starts on its own.
     // It opens big, with the player controls and seek chips, so there's no
     // extra tap to scrub; Smaller shrinks it back to the strip. The Good/Bad
@@ -389,10 +399,20 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
                 liveAudio = t.groups.any { it.type == MediaC.TRACK_TYPE_AUDIO }
                 discTracks = discAudioTracks(playable.url)
                 discPick = discAudioSelected(playable.url)
+                subTracks = discSubTracks(playable.url)
+                subPick = discSubSelected(playable.url)
             }
         }
         player.addListener(l)
         onDispose { player.removeListener(l); player.release() }
+    }
+    LaunchedEffect(f.id, candidateIndex) {
+        while (true) {
+            val cur = discSubtitle(playable.url)
+            val posUs = player.currentPosition * 1000
+            discSub = cur?.takeIf { posUs in it.startUs until it.endUs }
+            kotlinx.coroutines.delay(100)
+        }
     }
     LaunchedEffect(f.id, candidateIndex) {
         if (isIsoUrl(playable.url)) player.setMediaSource(isoMediaSource(playable.url))
@@ -433,6 +453,17 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
             Box(Modifier.heightIn(max = 210.dp).aspectRatio(16f / 9f)) {
                 AndroidView(factory = { PlayerView(it).apply { this.player = player; useController = true } },
                     update = { it.player = player }, modifier = Modifier.fillMaxSize())
+                discSub?.let { ds ->
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        val scaleX = maxWidth / 720f
+                        val scaleY = maxHeight / 480f
+                        Image(ds.bitmap.asImageBitmap(), contentDescription = null,
+                            contentScale = ContentScale.FillBounds,
+                            modifier = Modifier
+                                .offset(x = scaleX * ds.x, y = scaleY * ds.y)
+                                .size(width = scaleX * ds.width, height = scaleY * ds.height))
+                    }
+                }
                 error?.let { Text(it, color = C.warn, fontSize = 13.sp, modifier = Modifier.align(Alignment.Center).padding(16.dp)) }
             }
         }
@@ -449,6 +480,29 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
                         .clickable {
                             if (!sel) {
                                 setDiscAudio(playable.url, t.substream); discPick = t.substream
+                                val pos = player.currentPosition
+                                player.setMediaSource(isoMediaSource(playable.url))
+                                player.prepare(); player.seekTo(pos); player.play()
+                            }
+                        }
+                        .padding(horizontal = 9.dp, vertical = 4.dp))
+            }
+        }
+        if (subTracks.isNotEmpty()) Row(Modifier.fillMaxWidth().background(C.panel)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Subtitles", color = C.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            val options = listOf<Pair<String, Int?>>("Off" to null) + subTracks.map { it.label to it.substream }
+            options.forEach { (label, sub) ->
+                val sel = sub == subPick
+                Text(label, color = if (sel) Color(0xFF1A1206) else C.text, fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                        .background(if (sel) C.gold else C.panel2)
+                        .clickable {
+                            if (!sel) {
+                                setDiscSub(playable.url, sub); subPick = sub
                                 val pos = player.currentPosition
                                 player.setMediaSource(isoMediaSource(playable.url))
                                 player.prepare(); player.seekTo(pos); player.play()

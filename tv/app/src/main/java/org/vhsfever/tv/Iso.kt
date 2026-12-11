@@ -56,6 +56,39 @@ fun discAudioSelected(url: String): Int? =
 
 fun setDiscAudio(url: String, substream: Int) { discAudioChoice[url] = substream }
 
+/** One subtitle track on a DVD, from the disc's own IFO table. */
+data class DiscSubTrack(val substream: Int, val label: String, val forced: Boolean, val language: String?)
+
+private val discSubs = java.util.concurrent.ConcurrentHashMap<String, List<DiscSubTrack>>()
+private val discSubChoice = java.util.concurrent.ConcurrentHashMap<String, Int>()
+private val discPalettes = java.util.concurrent.ConcurrentHashMap<String, IntArray>()
+
+/** Subtitle tracks the disc itself lists (empty until probed, or none on the disc). */
+fun discSubTracks(url: String): List<DiscSubTrack> = discSubs[url] ?: emptyList()
+
+/** Brian's subtitle pick, or null for off (forced captions still show). */
+fun discSubSelected(url: String): Int? = discSubChoice[url]?.takeIf { it >= 0 }
+
+fun setDiscSub(url: String, substream: Int?) { discSubChoice[url] = substream ?: -1 }
+
+/** A decoded DVD subtitle picture with its display window (microseconds, disc time). */
+class DiscSubtitle(
+    val bitmap: android.graphics.Bitmap,
+    val startUs: Long, val endUs: Long,
+    val x: Int, val y: Int, val width: Int, val height: Int,
+)
+
+private class SubHolder { @Volatile var current: DiscSubtitle? = null }
+private val discSubState = java.util.concurrent.ConcurrentHashMap<String, SubHolder>()
+
+/** Latest decoded subtitle for this disc; UI shows it while position is in its window. */
+fun discSubtitle(url: String): DiscSubtitle? = discSubState[url]?.current
+
+private fun publishSubtitle(url: String, sub: DiscSubtitle?) {
+    discSubState.getOrPut(url) { SubHolder() }.current = sub
+}
+
+
 private class IsoDataSource(private val upstreamFactory: DataSource.Factory) : DataSource {
 
     class Factory(private val upstream: DataSource.Factory) : DataSource.Factory {
@@ -324,6 +357,72 @@ private class IsoDataSource(private val upstreamFactory: DataSource.Factory) : D
                         ?: tracks.first()
                     discAudioChoice.putIfAbsent(uri.toString(), pick.substream)
                 }
+                // Subtitle table right after the audio table (0x254), and the
+                // PGC color palette the bitmap subtitles are drawn with.
+                val subCount = if (head.size > 0x256)
+                    ((head[0x254].toInt() and 0xFF) shl 8) or (head[0x255].toInt() and 0xFF) else 0
+                val subs = mutableListOf<DiscSubTrack>()
+                val seenLabels = mutableMapOf<String, Int>()
+                for (i in 0 until minOf(subCount, 32)) {
+                    val o = 0x256 + i * 6
+                    if (o + 6 > head.size) break
+                    if ((0 until 6).all { head[o + it].toInt() == 0 }) continue // padding
+                    val lang = String(head, o + 2, 2, Charsets.US_ASCII).lowercase()
+                        .takeIf { it.all { c -> c in 'a'..'z' } }
+                    val ext = head[o + 5].toInt() and 0xFF
+                    val langName = lang?.let {
+                        java.util.Locale(it).displayLanguage.replaceFirstChar { c -> c.uppercase() }
+                    } ?: "Subtitles ${i + 1}"
+                    val kind = when (ext) {
+                        5 -> "Captions"
+                        9 -> "Forced"
+                        13, 14 -> "Director's commentary"
+                        else -> null
+                    }
+                    var label = listOfNotNull(langName, kind).joinToString(" · ")
+                    val n = (seenLabels[label] ?: 0) + 1; seenLabels[label] = n
+                    if (n > 1) label = "$label $n"
+                    subs += DiscSubTrack(0x20 + i, label, forced = ext == 9, language = lang)
+                }
+                if (subs.isNotEmpty()) discSubs[uri.toString()] = subs
+                try {
+                    val pgcitSector = if (head.size > 0xD0)
+                        ((head[0xCC].toInt() and 0xFF) shl 24) or ((head[0xCD].toInt() and 0xFF) shl 16) or
+                        ((head[0xCE].toInt() and 0xFF) shl 8) or (head[0xCF].toInt() and 0xFF) else 0
+                    if (pgcitSector > 0) {
+                        val pgcit = fetchRange(uri, ifo.sector * 2048 + pgcitSector * 2048L, 2048)
+                        // The feature PGC is the one listing the most subtitle
+                        // streams (PGC 0 is often a menu/intro with fewer).
+                        val pgcCount = ((pgcit[0].toInt() and 0xFF) shl 8) or (pgcit[1].toInt() and 0xFF)
+                        var pgc = ByteArray(0); var bestSubs = -1
+                        for (e in 0 until minOf(pgcCount, 16)) {
+                            val oo = 8 + e * 8 + 4
+                            if (oo + 4 > pgcit.size) break
+                            val off = ((pgcit[oo].toInt() and 0xFF) shl 24) or
+                                ((pgcit[oo + 1].toInt() and 0xFF) shl 16) or
+                                ((pgcit[oo + 2].toInt() and 0xFF) shl 8) or (pgcit[oo + 3].toInt() and 0xFF)
+                            val cand = fetchRange(uri, ifo.sector * 2048 + pgcitSector * 2048L + off, 0xA4 + 64)
+                            if (cand.size < 0xA4 + 64) continue
+                            val n = (0 until 32).count { (cand[0x1C + it * 4].toInt() and 0x80) != 0 }
+                            if (n >= bestSubs) { bestSubs = n; pgc = cand }
+                        }
+                        if (pgc.size >= 0xA4 + 64) {
+                            val palette = IntArray(16) { i ->
+                                val o = 0xA4 + i * 4
+                                val yv = pgc[o + 1].toInt() and 0xFF
+                                val cr = (pgc[o + 2].toInt() and 0xFF) - 128
+                                val cb = (pgc[o + 3].toInt() and 0xFF) - 128
+                                fun clamp(v: Double) = v.toInt().coerceIn(0, 255)
+                                val r = clamp(1.164 * (yv - 16) + 1.596 * cr)
+                                val g = clamp(1.164 * (yv - 16) - 0.813 * cr - 0.391 * cb)
+                                val b = clamp(1.164 * (yv - 16) + 2.018 * cb)
+                                (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+                            }
+                            discPalettes[uri.toString()] = palette
+                        }
+                    }
+                } catch (e: Exception) {
+                }
             }
         } catch (e: Exception) {
         }
@@ -366,6 +465,8 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
     private var audioBuffer = java.io.ByteArrayOutputStream()
     private var audioPtsUs = C.TIME_UNSET
     private var audioSubstream = discAudioSelected(url) ?: -1
+    private val spuBuffer = java.io.ByteArrayOutputStream()
+    private var spuPtsUs = C.TIME_UNSET
     private var firstPtsUs = C.TIME_UNSET
     private var width = 0
     private var height = 0
@@ -391,7 +492,8 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
 
     override fun seek(position: Long, timeUs: Long) {
         readPos = 0; readLimit = 0; inputEnded = false
-        videoBuffer.reset(); audioBuffer.reset()
+        videoBuffer.reset(); audioBuffer.reset(); spuBuffer.reset(); spuPtsUs = C.TIME_UNSET
+        publishSubtitle(url, null)
         videoPtsUs = C.TIME_UNSET; audioPtsUs = C.TIME_UNSET
         firstPtsUs = C.TIME_UNSET
         seekTimeUs = timeUs
@@ -665,15 +767,122 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
     }
 
     private fun privatePayload(payload: ByteArray, pts: Long) {
-        if (payload.size < 4) return
+        if (payload.size < 2) return
         val substream = payload[0].toInt() and 0xFF
-        if (substream !in 0x80..0x87) return // only Dolby; skip DTS/LPCM/subs
+        if (substream in 0x20..0x3F) { subPayload(payload, pts); return }
+        if (payload.size < 4) return
+        if (substream !in 0x80..0x87) return // only Dolby; skip DTS/LPCM
         if (audioSubstream == -1) audioSubstream = discAudioSelected(url) ?: substream
         if (substream != audioSubstream) return // first Dolby track only
         if (audioPtsUs == C.TIME_UNSET && pts != C.TIME_UNSET) audioPtsUs = pts
         // Skip substream id + access-unit pointer header (4 bytes).
         audioBuffer.write(payload, 4, payload.size - 4)
         flushAudioFrames()
+    }
+
+    // ---- DVD bitmap subtitles (subpicture units) ----
+    // Decode the picked track; with subtitles off, decode a forced track if
+    // the disc has one, else scan the normal English track and show only
+    // forced captions (that's where Elvish-style translations usually live).
+    private fun subPayload(payload: ByteArray, pts: Long) {
+        val tracks = discSubTracks(url)
+        if (tracks.isEmpty()) return
+        val selected = discSubSelected(url)
+        val forcedTrack = tracks.firstOrNull { it.forced }
+        val decodeSub = selected ?: forcedTrack?.substream
+            ?: tracks.firstOrNull { it.language == "en" && !it.label.contains("commentary", true) }?.substream
+            ?: tracks.first().substream
+        if ((payload[0].toInt() and 0xFF) != decodeSub) return
+        val forcedOnly = selected == null && forcedTrack == null
+        if (spuBuffer.size() == 0) spuPtsUs = pts
+        spuBuffer.write(payload, 1, payload.size - 1)
+        val data = spuBuffer.toByteArray()
+        if (data.size < 4) return
+        val total = ((data[0].toInt() and 0xFF) shl 8) or (data[1].toInt() and 0xFF)
+        if (total < 10 || total > 65535) { spuBuffer.reset(); return }
+        if (data.size < total) return
+        spuBuffer.reset()
+        if (data.size > total) spuBuffer.write(data, total, data.size - total)
+        try { decodeSpu(data.copyOf(total), spuPtsUs, forcedOnly) } catch (e: Exception) { }
+    }
+
+    private fun decodeSpu(spu: ByteArray, ptsUs: Long, forcedOnly: Boolean) {
+        fun be16(o: Int) = ((spu[o].toInt() and 0xFF) shl 8) or (spu[o + 1].toInt() and 0xFF)
+        var ctrl = be16(2)
+        var forced = false
+        var startDate = 0; var stopDate = -1
+        var paletteIdx = intArrayOf(0, 1, 2, 3)
+        var alpha = intArrayOf(0, 15, 15, 15)
+        var x1 = 0; var x2 = 719; var y1 = 0; var y2 = 479
+        var topOffset = 4; var bottomOffset = 4
+        var guard = 0
+        while (ctrl in 4 until spu.size - 4 && guard++ < 16) {
+            val date = be16(ctrl); val next = be16(ctrl + 2)
+            var p = ctrl + 4
+            var done = false
+            while (p < spu.size && !done) {
+                when (spu[p].toInt() and 0xFF) {
+                    0x00 -> { forced = true; startDate = date; p++ }
+                    0x01 -> { startDate = date; p++ }
+                    0x02 -> { stopDate = date; p++ }
+                    0x03 -> { val v = be16(p + 1)
+                        paletteIdx = intArrayOf((v shr 12) and 15, (v shr 8) and 15, (v shr 4) and 15, v and 15); p += 3 }
+                    0x04 -> { val v = be16(p + 1)
+                        alpha = intArrayOf((v shr 12) and 15, (v shr 8) and 15, (v shr 4) and 15, v and 15); p += 3 }
+                    0x05 -> { x1 = (spu[p+1].toInt() and 0xFF) shl 4 or ((spu[p+2].toInt() and 0xFF) shr 4)
+                        x2 = ((spu[p+2].toInt() and 0x0F) shl 8) or (spu[p+3].toInt() and 0xFF)
+                        y1 = (spu[p+4].toInt() and 0xFF) shl 4 or ((spu[p+5].toInt() and 0xFF) shr 4)
+                        y2 = ((spu[p+5].toInt() and 0x0F) shl 8) or (spu[p+6].toInt() and 0xFF); p += 7 }
+                    0x06 -> { topOffset = be16(p + 1); bottomOffset = be16(p + 3); p += 5 }
+                    0xFF -> done = true
+                    else -> done = true
+                }
+            }
+            if (next == ctrl || next <= ctrl) break
+            ctrl = next
+        }
+        if (forcedOnly && !forced) return
+        val w = (x2 - x1 + 1).coerceIn(1, 720)
+        val h = (y2 - y1 + 1).coerceIn(1, 576)
+        val palette = discPalettes[url] ?: IntArray(16) { i ->
+            val v = i * 17; (0xFF shl 24) or (v shl 16) or (v shl 8) or v }
+        val colors = IntArray(4) { i -> (alpha[i] * 17 shl 24) or (palette[paletteIdx[i]] and 0xFFFFFF) }
+        val pixels = IntArray(w * h)
+        // RLE: nibble codes, top and bottom fields on alternate lines.
+        for (field in 0..1) {
+            var pos = if (field == 0) topOffset else bottomOffset
+            var nibbleHigh = true
+            fun nibble(): Int {
+                if (pos >= spu.size) return 0
+                val b = spu[pos].toInt() and 0xFF
+                return if (nibbleHigh) { nibbleHigh = false; b shr 4 }
+                    else { nibbleHigh = true; pos++; b and 0x0F }
+            }
+            var line = field
+            while (line < h) {
+                var x = 0
+                while (x < w) {
+                    var v = nibble()
+                    if (v < 0x04) { v = (v shl 4) or nibble()
+                        if (v < 0x10) { v = (v shl 4) or nibble()
+                            if (v < 0x40) v = (v shl 4) or nibble() } }
+                    var run = v shr 2
+                    val color = colors[v and 3]
+                    if (run == 0) run = w - x
+                    val end = minOf(w, x + run)
+                    for (xx in x until end) pixels[line * w + xx] = color
+                    x += run
+                }
+                if (!nibbleHigh) { nibbleHigh = true; pos++ } // byte-align each line
+                line += 2
+            }
+        }
+        val bitmap = android.graphics.Bitmap.createBitmap(pixels, w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val base = if (ptsUs == C.TIME_UNSET) 0L else ptsUs
+        val startUs = base + startDate * 1024L * 1000000L / 90000L
+        val endUs = if (stopDate >= 0) base + stopDate * 1024L * 1000000L / 90000L
+            else startUs + 5_000_000L
+        publishSubtitle(url, DiscSubtitle(bitmap, startUs, endUs, x1, y1, w, h))
     }
 
     private fun flushAudioFrames() {
