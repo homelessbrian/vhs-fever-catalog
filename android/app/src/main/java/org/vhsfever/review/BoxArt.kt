@@ -178,7 +178,11 @@ class BoxArtRepo(private val token: String) {
 
     /** Sets (or with null, removes) the TMDB poster a movie shows when it has no real box. */
     fun savePoster(key: String, path: String?) = change(key, "Poster pick from phone") { e ->
-        if (path == null) e.remove("poster") else e.put("poster", JSONObject().put("path", path))
+        // TMDB picks store their picture path; other sources (btttr.cc,
+        // Metahub, Archive) store the full address.
+        if (path == null) e.remove("poster")
+        else e.put("poster", if (path.startsWith("https://")) JSONObject().put("url", path)
+            else JSONObject().put("path", path))
     }
 
     /** Sets (or with null, removes) the shelf a movie sits on: it wins over the bot's shelf on the TV. */
@@ -556,7 +560,7 @@ class BoxArtModel(private val scope: CoroutineScope, private val token: () -> St
         fun parsePosterPicks(text: String): Map<String, String> {
             val o = JSONObject(text).optJSONObject("titles") ?: return emptyMap()
             return o.keys().asSequence().mapNotNull { k ->
-                o.optJSONObject(k)?.optJSONObject("poster")?.optStringOrNull("path")?.let { k to it } }.toMap()
+                o.optJSONObject(k)?.optJSONObject("poster")?.let { it.optStringOrNull("url") ?: it.optStringOrNull("path") }?.let { k to it } }.toMap()
         }
 
         fun parseShelfMoves(text: String): Map<String, String> {

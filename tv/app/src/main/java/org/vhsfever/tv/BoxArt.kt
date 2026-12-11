@@ -81,12 +81,31 @@ class BoxArtRepo(private val ctx: Context) {
         if (o.outWidth > 0 && o.outHeight > 0) o.outWidth.toFloat() / o.outHeight else VHS_ASPECT
     }.getOrDefault(VHS_ASPECT)
 
-    /** TMDB posters picked in the review app for movies with no real box: title key → picture address. */
-    fun posterPicks(): Map<String, String> = runCatching {
-        val o = JSONObject(indexFile.readText()).optJSONObject("posters") ?: return@runCatching emptyMap<String, String>()
-        o.keys().asSequence().associateWith { o.optString(it) }
-            .filterValues { it.startsWith("https://image.tmdb.org/t/p/") && !it.contains("..") }
-    }.getOrDefault(emptyMap())
+    /** Posters picked in the review app for movies with no real box: title key → picture address. */
+    fun posterPicks(): Map<String, String> {
+        fun ok(u: String) = !u.contains("..") && listOf(
+            "https://image.tmdb.org/t/p/", "https://btttr.cc/", "https://images.metahub.space/",
+            "https://archive.org/").any { u.startsWith(it) }
+        val fromIndex = runCatching {
+            val o = JSONObject(indexFile.readText()).optJSONObject("posters") ?: return@runCatching emptyMap<String, String>()
+            o.keys().asSequence().associateWith { o.optString(it) }.filterValues { ok(it) }
+        }.getOrDefault(emptyMap())
+        // Picks saved since the index was built, straight from choices.json:
+        // TMDB path or full address from another poster source.
+        val fromChoices = runCatching {
+            val titles = JSONObject(choicesFile.readText()).optJSONObject("titles")
+                ?: return@runCatching emptyMap<String, String>()
+            titles.keys().asSequence().mapNotNull { k ->
+                val poster = titles.optJSONObject(k)?.optJSONObject("poster") ?: return@mapNotNull null
+                val url = poster.optString("url").ifBlank {
+                    poster.optString("path").takeIf { it.startsWith("/") }
+                        ?.let { "https://image.tmdb.org/t/p/w500$it" } ?: ""
+                }
+                if (ok(url)) k to url else null
+            }.toMap()
+        }.getOrDefault(emptyMap())
+        return fromIndex + fromChoices
+    }
 
     /** Shelves movies were moved to in the review app, by title key (from the saved choices.json). */
     fun shelfMoves(): Map<String, String> = runCatching { parseShelfMoves(choicesFile.readText()) }.getOrDefault(emptyMap())
