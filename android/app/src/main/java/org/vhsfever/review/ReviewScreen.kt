@@ -68,7 +68,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C as MediaC
 import androidx.media3.common.MediaItem
@@ -88,12 +87,8 @@ import androidx.media3.ui.PlayerView
 @Composable
 fun ReviewScreen(m: AppModel, fileId: String) {
     val f = m.byId[fileId] ?: run {
-        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("That tape isn't in the list anymore.", color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text("It may have been removed on the last refresh.", color = C.muted, fontSize = 13.sp)
-            Button(onClick = { m.back() }, colors = ButtonDefaults.buttonColors(containerColor = C.gold, contentColor = Color(0xFF1A1206))) {
-                Text("Back to the pile", fontWeight = FontWeight.Bold) }
-        }
+        EmptyState("That tape isn't in the list anymore. It may have been removed on the last refresh.",
+            Modifier.fillMaxSize(), actionLabel = "Back to the pile", onAction = { m.back() })
         return
     }
     val d = m.decisionFor(f)
@@ -132,29 +127,29 @@ fun ReviewScreen(m: AppModel, fileId: String) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        Box { VideoPlayer(m, f); IconButton(onClick = { m.back() }, modifier = Modifier.padding(2.dp)) {
+        Box { VideoPlayer(m, f); IconButton(onClick = { m.back() }, modifier = Modifier.padding(Space.xxs)) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = C.text,
-                modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(Color(0x88000000)).padding(5.dp)) } }
+                modifier = Modifier.clip(RoundedCornerShape(Radius.pill)).background(C.scrim).padding(Space.xxs)) } }
         ListStatusBar(m)
         // Prev / Skip / Notes live under the video, far from Bad/Good, as full-size buttons.
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = Space.sm, vertical = Space.xxs),
+            horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
             @Composable fun NavBtn(label: String, weight: Float = 1f, onClick: () -> Unit) {
-                Box(Modifier.weight(weight).height(48.dp).clip(RoundedCornerShape(12.dp))
-                    .background(C.panel).border(1.dp, C.line, RoundedCornerShape(12.dp))
+                Box(Modifier.weight(weight).height(48.dp).clip(RoundedCornerShape(Radius.md))
+                    .background(C.panel).border(1.dp, C.line, RoundedCornerShape(Radius.md))
                     .clickable { onClick() }, contentAlignment = Alignment.Center) {
-                    Text(label, color = C.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
+                    Text(label, color = C.text, fontWeight = FontWeight.SemiBold, fontSize = Type.body) }
             }
             NavBtn("‹ Prev") { m.previousBefore(f.id)?.let { m.replaceTop(Screen.Review(it.id)) } }
             val (i, n) = remember(f.id, m.files) { m.siblingsCount(f) }
-            if (n > 1) Text("$i of $n", color = C.muted, fontSize = 12.sp)
+            if (n > 1) Text("$i of $n", color = C.muted, fontSize = Type.bodySmall)
             NavBtn(if (notes.isNotBlank()) "Notes (1)" else "Notes") { editNotes = true }
             if (m.lastUndoLabel != null) NavBtn("Undo") { m.undoLast()?.let { id -> m.replaceTop(Screen.Review(id)) } }
             // In "To review", Skip goes to the next file that still needs a decision.
             NavBtn("Skip ›") { goNext(onlyUnreviewed = m.mode == QueueMode.REVIEW) }
         }
         var dragX by remember(fileId) { mutableStateOf(0f) }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Space.sm, vertical = Space.xs)
             .pointerInput(fileId) {
                 detectHorizontalDragGestures(
                     onDragEnd = {
@@ -165,7 +160,7 @@ fun ReviewScreen(m: AppModel, fileId: String) {
                         dragX = 0f
                     },
                     onHorizontalDrag = { _, amount -> dragX += amount })
-            }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            }, verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             if (picking) BadReasons(m, f, onPick = { saveBad(listOf(it), "") }, onOther = { otherReason = "" },
                 onCancel = { picking = false })
             else {
@@ -175,49 +170,48 @@ fun ReviewScreen(m: AppModel, fileId: String) {
                 if (d?.status == "good") {
                     var showShelf by remember(fileId) { mutableStateOf(false) }
                     val key = m.movieFor(f).first?.tmdbId?.let { "tmdb:$it" } ?: "title:${f.titleId}"
-                    Text("Shelf: " + (m.boxArt.shelfMoves[key] ?: m.genresFor(f).firstOrNull() ?: "bot's shelf") + "  ·  change ›",
-                        color = C.gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { showShelf = true }.padding(6.dp))
+                    VfLinkButton("Shelf: " + (m.boxArt.shelfMoves[key] ?: m.genresFor(f).firstOrNull() ?: "bot's shelf") + "  ·  change ›",
+                        onClick = { showShelf = true }, alignStart = true)
                     if (showShelf) ShelfPicker(m, key, m.boxArt.shelfMoves[key]) { showShelf = false }
                 }
-                Text("← swipe Bad · swipe Good →", color = C.muted, fontSize = 11.sp,
+                Text("← swipe Bad · swipe Good →", color = C.muted, fontSize = Type.bodySmall,
                     modifier = Modifier.align(Alignment.CenterHorizontally))
             }
         }
         // ---- bottom bar
-        Column(Modifier.background(C.bg).padding(horizontal = 12.dp).padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.background(C.bg).padding(horizontal = Space.sm).padding(bottom = Space.xxs), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             // Match / cover always visible above Bad/Good — never below the fold.
             if (!picking) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                     val needsMatch = m.matchState(f) != "matched"
-                    Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(12.dp))
+                    Box(Modifier.weight(1f).height(Touch.min).clip(RoundedCornerShape(Radius.md))
                         .background(if (needsMatch) C.gold else C.panel)
-                        .border(1.dp, if (needsMatch) C.gold else C.line, RoundedCornerShape(12.dp))
+                        .border(1.dp, if (needsMatch) C.gold else C.line, RoundedCornerShape(Radius.md))
                         .clickable { m.open(Screen.MovieEdit(f.id)) }, contentAlignment = Alignment.Center) {
-                        Text("Match movie", color = if (needsMatch) Color(0xFF1A1206) else C.text,
-                            fontWeight = FontWeight.Bold, fontSize = 14.sp) }
-                    Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(12.dp))
-                        .background(C.panel).border(1.dp, C.line, RoundedCornerShape(12.dp))
+                        Text("Match movie", color = if (needsMatch) C.onGold else C.text,
+                            fontWeight = FontWeight.Bold, fontSize = Type.body) }
+                    Box(Modifier.weight(1f).height(Touch.min).clip(RoundedCornerShape(Radius.md))
+                        .background(C.panel).border(1.dp, C.line, RoundedCornerShape(Radius.md))
                         .clickable {
                             val key = m.movieFor(f).first?.tmdbId?.takeIf { it > 0 }?.let { "tmdb:$it" } ?: "title:${f.titleId}"
                             if (m.boxArt.titles.any { it.key == key }) m.open(Screen.BoxArtPick(key))
                             else m.open(Screen.BoxArt)
                         }, contentAlignment = Alignment.Center) {
-                        Text("Choose / edit cover", color = C.text, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+                        Text("Choose / edit cover", color = C.text, fontWeight = FontWeight.Bold, fontSize = Type.body) }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = { picking = !picking }, shape = RoundedCornerShape(14.dp),
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                OutlinedButton(onClick = { picking = !picking }, shape = RoundedCornerShape(Radius.lg),
                     border = androidx.compose.foundation.BorderStroke(1.dp, C.bad),
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = if (picking) C.bad else Color(0xFF3D1F1B),
-                        contentColor = if (picking) Color(0xFF2A0C08) else Color(0xFFFFB3AA)),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = if (picking) C.bad else C.badBg,
+                        contentColor = if (picking) C.onBadStrong else C.badText),
                     modifier = Modifier.weight(1f).height(52.dp)) {
-                    Text(when { picking -> "Pick a reason ↑"; d?.status == "good" -> "Remove from store"; else -> "✕  Bad" }, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(when { picking -> "Pick a reason ↑"; d?.status == "good" -> "Remove from store"; else -> "✕  Bad" }, fontWeight = FontWeight.Bold, fontSize = Type.bodyLarge)
                 }
-                Button(onClick = { markGoodOnce() }, shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = C.good, contentColor = Color(0xFF0D2416)),
+                Button(onClick = { markGoodOnce() }, shape = RoundedCornerShape(Radius.lg),
+                    colors = ButtonDefaults.buttonColors(containerColor = C.good, contentColor = C.onGood),
                     modifier = Modifier.weight(1f).height(52.dp)) {
-                    Text(if (d?.status == "bad") "✓  Approve again" else "✓  Good", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(if (d?.status == "bad") "✓  Approve again" else "✓  Good", fontWeight = FontWeight.Bold, fontSize = Type.bodyLarge)
                 }
             }
         }
@@ -228,20 +222,20 @@ fun ReviewScreen(m: AppModel, fileId: String) {
             title = { Text("Notes", color = C.text) },
             text = { OutlinedTextField(text, { text = it }, colors = fieldColors(), placeholder = { Text("Timestamps, quality, anything to remember") },
                 modifier = Modifier.fillMaxWidth().height(120.dp)) },
-            confirmButton = { TextButton(onClick = {
+            confirmButton = { TextButton(modifier = Modifier.height(Touch.min), onClick = {
                 notes = text; editNotes = false
                 if (notes != (m.decisionFor(f)?.notes ?: "")) { m.update(f.id) { it.copy(notes = notes) }; m.showToast("Notes saved") }
             }) { Text("Save", color = C.gold) } },
-            dismissButton = { TextButton(onClick = { editNotes = false }) { Text("Cancel", color = C.muted) } })
+            dismissButton = { TextButton(modifier = Modifier.height(Touch.min), onClick = { editNotes = false }) { Text("Cancel", color = C.muted) } })
     }
     otherReason?.let { start ->
         var text by remember { mutableStateOf(start) }
         AlertDialog(onDismissRequest = { otherReason = null }, containerColor = C.panel,
             title = { Text("What’s wrong with it?", color = C.text) },
             text = { OutlinedTextField(text, { text = it }, singleLine = true, colors = fieldColors(), placeholder = { Text("Other reason") }) },
-            confirmButton = { TextButton(onClick = { otherReason = null; if (text.isNotBlank()) saveBad(emptyList(), text.trim()) }) {
+            confirmButton = { TextButton(modifier = Modifier.height(Touch.min), onClick = { otherReason = null; if (text.isNotBlank()) saveBad(emptyList(), text.trim()) }) {
                 Text("Save · next", color = C.gold) } },
-            dismissButton = { TextButton(onClick = { otherReason = null }) { Text("Cancel", color = C.muted) } })
+            dismissButton = { TextButton(modifier = Modifier.height(Touch.min), onClick = { otherReason = null }) { Text("Cancel", color = C.muted) } })
     }
 }
 
@@ -252,20 +246,20 @@ private fun TitleLine(m: AppModel, f: FileItem) {
     val (movie, _) = m.movieFor(f)
     val d = m.decisionFor(f)
     val state = m.matchState(f)
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
         Text(if (movie == null || movie.isNoMatch) f.titleName.ifBlank { f.name } else movie.heading,
-            color = C.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            color = C.text, fontSize = Type.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
             val (label, color) = when {
                 d?.status == "good" -> "Approved" to C.good
                 d?.status == "bad" -> "Marked bad" to C.bad
                 state == "matched" -> "Matched" to C.good
                 state == "check" -> "Check match" to C.warn
-                else -> "Not matched" to Color(0xFFFFAA3C)
+                else -> "Not matched" to C.notMatched
             }
-            Text(label, color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clip(RoundedCornerShape(13.dp)).border(1.dp, color, RoundedCornerShape(13.dp))
-                    .padding(horizontal = 10.dp, vertical = 3.dp))
+            Text(label, color = color, fontSize = Type.bodySmall, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(RoundedCornerShape(Radius.md)).border(1.dp, color, RoundedCornerShape(Radius.md))
+                    .padding(horizontal = Space.xs, vertical = Space.xxs))
             val shelf = if (d?.status == "good") {
                 val key = movie?.tmdbId?.let { "tmdb:$it" } ?: "title:${f.titleId}"
                 m.boxArt.shelfMoves[key] ?: m.genresFor(f).firstOrNull()
@@ -275,9 +269,9 @@ private fun TitleLine(m: AppModel, f: FileItem) {
                 f.tapeName, mins(f.durationSec),
                 if (f.hand) "hand-added" else null,
                 m.foreignReason(f)?.let { "Non-English? $it" },
-            ).joinToString(" · "), color = C.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            ).joinToString(" · "), color = C.muted, fontSize = Type.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (f.name != f.titleName) Text(f.name, color = C.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (f.name != f.titleName) Text(f.name, color = C.muted, fontSize = Type.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -306,13 +300,13 @@ private fun CoverStrip(m: AppModel, f: FileItem) {
     val spinePick = m.boxArt.spines[key]
     val spineBmp = rememberCoverBitmap(spinePick?.first?.url, spinePick?.second?.rotate ?: 0)
     val backPick = m.boxArt.backs[key]
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
         SectionLabel(when {
             shown == null -> "Cover — poster (no box yet)"
             estimate -> "Cover — estimated cut, line it up to be sure"
             else -> "Cover — as it will look on the TV"
         })
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
             // FRONT
             when {
                 shown != null && bmp != null && folds != null ->
@@ -372,8 +366,8 @@ private fun CropPanel(img: ImageBitmap, x: Pair<Float, Float>, y0: Float, y1: Fl
     val sw = ((x.second - x.first) * img.width).roundToInt().coerceIn(1, img.width - sx)
     val sy = (y0 * img.height).roundToInt().coerceIn(0, img.height - 1)
     val sh = ((y1 - y0) * img.height).roundToInt().coerceIn(1, img.height - sy)
-    Box(modifier.height(190.dp).clip(RoundedCornerShape(10.dp)).background(C.panel2)
-        .border(1.dp, C.line, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+    Box(modifier.height(190.dp).clip(RoundedCornerShape(Radius.md)).background(C.panel2)
+        .border(1.dp, C.line, RoundedCornerShape(Radius.md)), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             // fill the panel, cropping the overflow evenly (panel shape differs from cut shape)
             val scale = maxOf(size.width / sw, size.height / sh)
@@ -382,27 +376,26 @@ private fun CropPanel(img: ImageBitmap, x: Pair<Float, Float>, y0: Float, y1: Fl
                 dstOffset = IntOffset(((size.width - dw) / 2).roundToInt(), ((size.height - dh) / 2).roundToInt()),
                 dstSize = IntSize(dw, dh))
         }
-        Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.align(Alignment.BottomCenter).clip(RoundedCornerShape(6.dp))
-                .background(Color(0x99000000)).padding(horizontal = 7.dp, vertical = 2.dp))
+        Text(label, color = Color.White, fontSize = Type.bodySmall, fontWeight = FontWeight.Bold,
+            modifier = Modifier.align(Alignment.BottomCenter).clip(RoundedCornerShape(Radius.sm))
+                .background(C.scrimStrong).padding(horizontal = Space.xs, vertical = Space.xxs))
     }
 }
 
 @Composable
 private fun CoverPanel(url: String?, label: String, modifier: Modifier, alignment: Alignment = Alignment.Center) {
-    Box(modifier.height(190.dp).clip(RoundedCornerShape(10.dp)).background(C.panel2)
-        .border(1.dp, C.line, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+    Box(modifier.height(190.dp).clip(RoundedCornerShape(Radius.md)).background(C.panel2)
+        .border(1.dp, C.line, RoundedCornerShape(Radius.md)), contentAlignment = Alignment.Center) {
         if (url != null) CoverImage(url, Modifier.fillMaxSize(), alignment = alignment)
-        Text(label, color = if (url != null) Color.White else C.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.align(Alignment.BottomCenter).clip(RoundedCornerShape(6.dp))
-                .background(Color(0x99000000)).padding(horizontal = 7.dp, vertical = 2.dp))
+        Text(label, color = if (url != null) Color.White else C.muted, fontSize = Type.bodySmall, fontWeight = FontWeight.Bold,
+            modifier = Modifier.align(Alignment.BottomCenter).clip(RoundedCornerShape(Radius.sm))
+                .background(C.scrimStrong).padding(horizontal = Space.xs, vertical = Space.xxs))
     }
 }
 
 @Composable
 private fun SmallLink(label: String, color: Color = C.muted, onClick: () -> Unit) {
-    Text(label, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 8.dp))
+    VfLinkButton(label, onClick = onClick, color = color)
 }
 
 /** File name, Archive link, and the warnings that matter, in two short lines. */
@@ -410,13 +403,13 @@ private fun SmallLink(label: String, color: Color = C.muted, onClick: () -> Unit
 private fun FileLine(m: AppModel, f: FileItem) {
     val ctx = LocalContext.current
     val d = m.decisionFor(f)
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(f.name, color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            Text(f.name, color = C.text, fontSize = Type.body, fontWeight = FontWeight.SemiBold, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Text("Page ↗", color = C.gold, fontSize = 12.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+            VfLinkButton("Page ↗", onClick = {
                 ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://archive.org/details/${f.archiveItem}")))
-            }.padding(horizontal = 6.dp, vertical = 2.dp))
+            })
         }
         val warn = listOfNotNull(
             m.foreignReason(f)?.let { "Non-English? $it" },
@@ -428,7 +421,7 @@ private fun FileLine(m: AppModel, f: FileItem) {
             mins(f.durationSec),
             when (d?.status) { "good" -> "Marked good"; "bad" -> "Marked bad: " + (d.reasons + listOfNotNull(d.otherReason.ifBlank { null })).joinToString(", "); else -> null },
         )
-        if (warn.isNotEmpty()) Text(warn.joinToString(" · "), color = if (d?.status == "good") C.good else C.warn, fontSize = 12.sp,
+        if (warn.isNotEmpty()) Text(warn.joinToString(" · "), color = if (d?.status == "good") C.good else C.warn, fontSize = Type.bodySmall,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -470,11 +463,11 @@ private fun VerdictLine(m: AppModel, f: FileItem) {
             ?: pick?.why?.takeIf { it.isNotBlank() }
         else -> pick?.why?.takeIf { it.isNotBlank() }
     }
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.panel).border(1.dp, color, RoundedCornerShape(12.dp))
-        .padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(main, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            sub?.let { Text(it, color = C.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.md)).background(C.panel).border(1.dp, color, RoundedCornerShape(Radius.md))
+        .padding(start = Space.xs, end = Space.xs, top = Space.xs, bottom = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+            Text(main, color = color, fontSize = Type.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            sub?.let { Text(it, color = C.muted, fontSize = Type.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }
@@ -502,22 +495,16 @@ private fun MediaSwitch(m: AppModel, f: FileItem) {
         if (cur?.media == null || (isIso && cur.media == "VHS" && !cur.mediaExplicit))
             m.update(f.id) { it.copy(release = m.releaseFor(f).copy(media = chosen, mediaExplicit = false)) }
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Format", color = C.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+        Text("Format", color = C.muted, fontSize = Type.bodySmall, fontWeight = FontWeight.SemiBold)
         listOf("VHS", "DVD", "Blu-ray").forEach { media ->
             val sel = chosen == media
-            Text(media, color = if (sel) Color(0xFF1A1206) else C.text, fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                    .background(if (sel) C.gold else C.panel)
-                    .border(1.dp, if (sel) C.gold else C.panel2, RoundedCornerShape(10.dp))
-                    .clickable {
-                        if (!sel) m.update(f.id) { it.copy(release = m.releaseFor(f).copy(media = media, mediaExplicit = true)) }
-                    }
-                    .padding(horizontal = 16.dp, vertical = 6.dp))
+            Chip(media, sel, {
+                if (!sel) m.update(f.id) { it.copy(release = m.releaseFor(f).copy(media = media, mediaExplicit = true)) }
+            })
         }
         if (m.decisionFor(f)?.release?.mediaExplicit == true)
-            Text("your pick ✓", color = C.good, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text("your pick ✓", color = C.good, fontSize = Type.bodySmall, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -527,13 +514,13 @@ private fun MovieCard(m: AppModel, f: FileItem, onFix: () -> Unit) {
     val (movie, confirmed) = m.movieFor(f)
     val genres = m.genresFor(f)
     var storyFull by remember(f.id) { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.panel).clickable(onClick = onFix).padding(10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(84.dp, 126.dp).clip(RoundedCornerShape(6.dp)).background(C.panel2)) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.md)).background(C.panel).clickable(onClick = onFix).padding(Space.xs),
+        horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+        Box(Modifier.size(84.dp, 126.dp).clip(RoundedCornerShape(Radius.sm)).background(C.panel2)) {
             movie?.poster?.let { CoverImage(it, Modifier.fillMaxSize()) }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(if (movie == null || movie.isNoMatch) f.titleName else movie.heading, color = C.text, fontSize = 16.sp,
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+            Text(if (movie == null || movie.isNoMatch) f.titleName else movie.heading, color = C.text, fontSize = Type.bodyLarge,
                 fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(when {
                 movie?.isNoMatch == true -> "No match (your call)"
@@ -543,14 +530,14 @@ private fun MovieCard(m: AppModel, f: FileItem, onFix: () -> Unit) {
                 movie != null && f.botMovie != null && movie.tmdbId == f.botMovie.tmdbId -> "The bot is sure"
                 movie != null -> "The bot’s best guess — check it"
                 else -> "Not matched yet — tap to find it"
-            }, color = if (confirmed || (f.botMovie != null && movie?.tmdbId == f.botMovie.tmdbId)) C.good else C.warn, fontSize = 12.sp)
-            if (genres.isNotEmpty()) Text(genres.joinToString(" · "), color = C.gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }, color = if (confirmed || (f.botMovie != null && movie?.tmdbId == f.botMovie.tmdbId)) C.good else C.warn, fontSize = Type.bodySmall)
+            if (genres.isNotEmpty()) Text(genres.joinToString(" · "), color = C.gold, fontSize = Type.bodySmall, fontWeight = FontWeight.SemiBold)
             (movie?.overview ?: f.botMovie?.overview ?: f.guess?.overview)?.let {
-                Text(it, color = C.muted, fontSize = 12.sp, maxLines = if (storyFull) 8 else 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.clickable { storyFull = !storyFull })
+                Text(it, color = C.muted, fontSize = Type.body, maxLines = if (storyFull) 8 else 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.heightIn(min = Touch.min).clickable { storyFull = !storyFull }.padding(vertical = Space.xs))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Change movie ›", color = C.gold, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text("Change movie ›", color = C.gold, fontWeight = FontWeight.SemiBold, fontSize = Type.body)
             }
         }
     }
@@ -565,20 +552,20 @@ private fun BadReasons(m: AppModel, f: FileItem, onPick: (String) -> Unit, onOth
     Row(verticalAlignment = Alignment.CenterVertically) {
         SectionLabel("What’s wrong?", C.bad)
         Spacer(Modifier.weight(1f))
-        Text("Kept and hidden, never deleted", color = C.muted, fontSize = 11.sp)
+        Text("Kept and hidden, never deleted", color = C.muted, fontSize = Type.bodySmall)
     }
     Grid((BAD_REASONS + "Other…").map { it to it }, columns = 3) { id, label ->
-        Cell(label, selected = false, guess = id == hint, color = C.bad, height = 44.dp,
+        Cell(label, selected = false, guess = id == hint, color = C.bad, height = Touch.min,
             onClick = { if (id == "Other…") onOther() else onPick(id) })
     }
-    TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Cancel", color = C.muted) }
+    TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().height(Touch.min)) { Text("Cancel", color = C.muted) }
 }
 
 @Composable
 private fun Grid(items: List<Pair<String, String>>, columns: Int, cell: @Composable (String, String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
         items.chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                 row.forEach { (id, label) -> Box(Modifier.weight(1f)) { cell(id, label) } }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
@@ -589,12 +576,12 @@ private fun Grid(items: List<Pair<String, String>>, columns: Int, cell: @Composa
 /** A small square button. [guess] outlines the robot's guess when nothing is picked yet. */
 @Composable
 private fun Cell(label: String, selected: Boolean, guess: Boolean, onClick: () -> Unit, color: Color = C.gold,
-                 modifier: Modifier = Modifier, height: Dp = 36.dp) {
-    Box(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(9.dp))
+                 modifier: Modifier = Modifier, height: Dp = Touch.min) {
+    Box(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(Radius.sm))
         .background(if (selected) color else C.panel)
-        .border(if (guess && !selected) 2.dp else 1.dp, if (selected || guess) color else C.line, RoundedCornerShape(9.dp))
-        .clickable(onClick = onClick).padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
-        Text(label, color = if (selected) Color(0xFF1A1206) else C.text, fontSize = 12.sp, lineHeight = 13.sp,
+        .border(if (guess && !selected) 2.dp else 1.dp, if (selected || guess) color else C.line, RoundedCornerShape(Radius.sm))
+        .clickable(onClick = onClick).padding(horizontal = Space.xxs), contentAlignment = Alignment.Center) {
+        Text(label, color = if (selected) C.onGold else C.text, fontSize = Type.label, lineHeight = Type.bodyLarge,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, textAlign = TextAlign.Center, maxLines = 2)
     }
 }
@@ -687,15 +674,13 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
             Box(Modifier.fillMaxWidth().height(96.dp).background(Color.Black), contentAlignment = Alignment.Center) {
                 AndroidView(factory = { PlayerView(it).apply { this.player = player; useController = false } },
                     update = { it.player = player }, modifier = Modifier.fillMaxSize())
-                error?.let { Text(it, color = C.warn, fontSize = 13.sp, modifier = Modifier.align(Alignment.Center).padding(16.dp)) }
+                error?.let { Text(it, color = C.warn, fontSize = Type.body, modifier = Modifier.align(Alignment.Center).padding(Space.md)) }
             }
-            Row(Modifier.fillMaxWidth().background(C.panel).padding(horizontal = 8.dp, vertical = 3.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().background(C.panel).padding(horizontal = Space.xs, vertical = Space.xxs),
+                horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
                 Text(listOfNotNull(mins(f.durationSec), bits.joinToString(" · ").ifEmpty { null }).joinToString(" · "),
-                    color = if (badSound) C.warn else C.muted, fontSize = 11.sp, maxLines = 1, modifier = Modifier.weight(1f))
-                Text("Enlarge ▸", color = C.gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { expanded = true }
-                        .background(C.panel2).padding(horizontal = 9.dp, vertical = 4.dp))
+                    color = if (badSound) C.warn else C.muted, fontSize = Type.bodySmall, maxLines = 1, modifier = Modifier.weight(1f))
+                VfLinkButton("Enlarge ▸", onClick = { expanded = true }, background = C.panel2)
             }
         }
         return
@@ -716,87 +701,69 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
                                 .size(width = scaleX * ds.width, height = scaleY * ds.height))
                     }
                 }
-                error?.let { Text(it, color = C.warn, fontSize = 13.sp, modifier = Modifier.align(Alignment.Center).padding(16.dp)) }
+                error?.let { Text(it, color = C.warn, fontSize = Type.body, modifier = Modifier.align(Alignment.Center).padding(Space.md)) }
             }
         }
         if (titles.size > 1) Row(Modifier.fillMaxWidth().background(C.panel)
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Episodes", color = C.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            .padding(horizontal = Space.xs, vertical = Space.xxs),
+            horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
+            Text("Episodes", color = C.muted, fontSize = Type.bodySmall, fontWeight = FontWeight.SemiBold)
             titles.forEach { t ->
                 val sel = t.index == titlePick
-                Text(t.label + (t.durationSec?.let { " · ${it / 60} min" } ?: ""),
-                    color = if (sel) Color(0xFF1A1206) else C.text, fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold, maxLines = 1,
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                        .background(if (sel) C.gold else C.panel2)
-                        .clickable {
-                            if (!sel) {
-                                setDiscTitle(playable.url, t.index); titlePick = t.index
-                                player.setMediaSource(isoMediaSource(playable.url))
-                                player.prepare(); player.seekTo(0); player.play()
-                            }
-                        }
-                        .padding(horizontal = 9.dp, vertical = 4.dp))
+                Chip(t.label + (t.durationSec?.let { " · ${it / 60} min" } ?: ""), sel, {
+                    if (!sel) {
+                        setDiscTitle(playable.url, t.index); titlePick = t.index
+                        player.setMediaSource(isoMediaSource(playable.url))
+                        player.prepare(); player.seekTo(0); player.play()
+                    }
+                })
             }
         }
         if (discTracks.size > 1) Row(Modifier.fillMaxWidth().background(C.panel)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Audio", color = C.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = Space.xs, vertical = Space.xxs),
+            horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
+            Text("Audio", color = C.muted, fontSize = Type.bodySmall, fontWeight = FontWeight.SemiBold)
             discTracks.forEach { t ->
                 val sel = t.substream == discPick
-                Text(t.label, color = if (sel) Color(0xFF1A1206) else C.text, fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold, maxLines = 1,
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                        .background(if (sel) C.gold else C.panel2)
-                        .clickable {
-                            if (!sel) {
-                                setDiscAudio(playable.url, t.substream); discPick = t.substream
-                                val pos = player.currentPosition
-                                player.setMediaSource(isoMediaSource(playable.url))
-                                player.prepare(); player.seekTo(pos); player.play()
-                            }
-                        }
-                        .padding(horizontal = 9.dp, vertical = 4.dp))
+                Chip(t.label, sel, {
+                    if (!sel) {
+                        setDiscAudio(playable.url, t.substream); discPick = t.substream
+                        val pos = player.currentPosition
+                        player.setMediaSource(isoMediaSource(playable.url))
+                        player.prepare(); player.seekTo(pos); player.play()
+                    }
+                })
             }
         }
         if (subTracks.isNotEmpty()) Row(Modifier.fillMaxWidth().background(C.panel)
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Subtitles", color = C.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            .padding(horizontal = Space.xs, vertical = Space.xxs),
+            horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
+            Text("Subtitles", color = C.muted, fontSize = Type.bodySmall, fontWeight = FontWeight.SemiBold)
             val options = listOf<Pair<String, Int?>>("Off" to null) + subTracks.map { it.label to it.substream }
             options.forEach { (label, sub) ->
                 val sel = sub == subPick
-                Text(label, color = if (sel) Color(0xFF1A1206) else C.text, fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold, maxLines = 1,
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                        .background(if (sel) C.gold else C.panel2)
-                        .clickable {
-                            if (!sel) {
-                                setDiscSub(playable.url, sub); subPick = sub
-                                val pos = player.currentPosition
-                                player.setMediaSource(isoMediaSource(playable.url))
-                                player.prepare(); player.seekTo(pos); player.play()
-                            }
-                        }
-                        .padding(horizontal = 9.dp, vertical = 4.dp))
+                Chip(label, sel, {
+                    if (!sel) {
+                        setDiscSub(playable.url, sub); subPick = sub
+                        val pos = player.currentPosition
+                        player.setMediaSource(isoMediaSource(playable.url))
+                        player.prepare(); player.seekTo(pos); player.play()
+                    }
+                })
             }
         }
-        Row(Modifier.fillMaxWidth().background(C.panel).padding(horizontal = 8.dp, vertical = 3.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().background(C.panel).padding(horizontal = Space.xs, vertical = Space.xxs),
+            horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
             listOf("Start" to 0.02, "Mid" to 0.5, "End" to 0.95).forEach { (label, frac) ->
-                Text(label, color = C.gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                    .clickable { val dur = player.duration; if (dur > 0) player.seekTo((dur * frac).toLong()) }
-                    .background(C.panel2).padding(horizontal = 9.dp, vertical = 4.dp))
+                VfLinkButton(label, onClick = { val dur = player.duration; if (dur > 0) player.seekTo((dur * frac).toLong()) },
+                    background = C.panel2)
             }
             Spacer(Modifier.weight(1f))
-            Text("Smaller ▾", color = C.gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { expanded = false }
-                    .background(C.panel2).padding(horizontal = 9.dp, vertical = 4.dp))
-            Text(bits.joinToString(" · "), color = if (badSound) C.warn else C.muted, fontSize = 11.sp, maxLines = 1)
+            VfLinkButton("Smaller ▾", onClick = { expanded = false }, background = C.panel2)
+            Text(bits.joinToString(" · "), color = if (badSound) C.warn else C.muted, fontSize = Type.bodySmall, maxLines = 1)
         }
     }
 }
