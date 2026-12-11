@@ -259,7 +259,20 @@ private fun TapeChooser(t: Title, currentTape: Int, currentSource: Int, onPick: 
                 // Every file on record is an option, not just every tape: the Archive's
                 // converted copy of a recording can be picked on its own, in case the
                 // original won't play on this TV.
-                t.tapes.forEachIndexed { i, tp ->
+                // Sources grouped under their format: VHS tapes under a VHS heading,
+                // DVDs under DVD, so both existing is clear at a glance.
+                val ordered = t.tapes.withIndex().sortedBy { if (it.value.media == "DVD") 1 else 0 }
+                var lastMedia: String? = null
+                ordered.forEach { (i, tp) ->
+                    val media = tp.media ?: "VHS"
+                    if (media != lastMedia) {
+                        lastMedia = media
+                        item(key = "head:$media") {
+                            Text(media, style = TextStyle(fontFamily = Type.Oswald, fontWeight = FontWeight.Bold,
+                                fontSize = 20.fs, letterSpacing = 3f.fs, color = Ink.Gold),
+                                modifier = Modifier.padding(top = 10.px, bottom = 2.px))
+                        }
+                    }
                     itemsIndexed(tp.sources, key = { _, s -> tp.fileId + ":" + s.id }) { j, _ ->
                         val sel = i == currentTape && j == currentSource
                         Surface(onClick = { onPick(i, j) }, modifier = (if (sel) Modifier.focusRequester(fr) else Modifier).fillMaxWidth(),

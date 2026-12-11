@@ -443,7 +443,8 @@ data class Catalog(val titles: List<Title>, val curtain: List<Title> = emptyList
          * Lists from before the bot named tapes have no groups: then each file is its own tape.
          */
         fun tapesOf(tapes: List<Tape>, names: Map<String, String>, files: Map<String, List<JSONObject>>): List<Tape> {
-            val merged = tapes.groupBy { it.group }.map { (g, members) ->
+            val merged = tapes.groupBy { it.group + "|" + (it.media ?: "") }.map { (key, members) ->
+                val g = key.substringBefore("|")
                 val ms = members.sortedBy { it.rank }
                 val lead = ms.firstOrNull { it.pinnedAt != null } ?: ms.first()
                 val backups = files[g].orEmpty().sortedBy { if (it.has("pk")) it.optInt("pk") else Int.MAX_VALUE }
