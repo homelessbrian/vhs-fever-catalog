@@ -119,6 +119,16 @@ class AppModel(private val ctx: Context) {
     private val undo = ArrayDeque<Pair<String, FileDecision?>>()
     var lastUndoLabel by mutableStateOf<String?>(null)
 
+    /** Brief confirmation pill shown over whatever screen is up ("Cover saved"). */
+    var toast by mutableStateOf<String?>(null); private set
+    private var toastJob: Job? = null
+    fun showToast(msg: String) {
+        toast = msg
+        toastJob?.cancel()
+        toastJob = scope.launch { delay(2800); if (toast == msg) toast = null }
+    }
+    fun dismissToast() { toastJob?.cancel(); toast = null }
+
     // ---- the red curtain (adult tapes)
     /** Is a curtain PIN set on this phone? */
     var curtainPinSet by mutableStateOf(!prefs.getString("curtain_pin", null).isNullOrEmpty()); private set

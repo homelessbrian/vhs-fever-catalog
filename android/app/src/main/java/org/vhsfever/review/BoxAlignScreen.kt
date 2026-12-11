@@ -272,7 +272,14 @@ fun BoxAlignScreen(m: AppModel, key: String, spineFrom: String? = null) {
             }
             if (b.status.isNotEmpty()) Text(b.status, color = C.muted, fontSize = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 24.dp)) {
-                Button(onClick = { if (spineMode) { b.setSpine(key, c, a); m.back() } else b.saveAdjust(key, c, a) }, enabled = bmp != null,
+                var saving by remember(key, c.id, spineMode) { mutableStateOf(false) }
+                Button(onClick = {
+                        if (saving) return@Button
+                        saving = true
+                        if (spineMode) { b.setSpine(key, c, a); m.showToast("Spine saved") }
+                        else { b.saveAdjust(key, c, a); m.showToast("Cover saved") }
+                        m.back()
+                    }, enabled = bmp != null && !saving,
                     colors = ButtonDefaults.buttonColors(containerColor = C.gold, contentColor = Color(0xFF1A1206))) { Text("Save") }
                 OutlinedButton(onClick = { a = start; selected = null }) { Text("Undo changes", color = C.text) }
                 OutlinedButton(onClick = {
@@ -280,7 +287,7 @@ fun BoxAlignScreen(m: AppModel, key: String, spineFrom: String? = null) {
                     selected = null
                 }) { Text("Start over", color = C.text) }
             }
-            if (spineMode && b.spines[key] != null) TextButton(onClick = { b.setSpine(key, null, null); m.back() },
+            if (spineMode && b.spines[key] != null) TextButton(onClick = { b.setSpine(key, null, null); m.showToast("Spine removed"); m.back() },
                 modifier = Modifier.padding(bottom = 24.dp)) {
                 Text("Remove the spine (use the box's own)", color = C.warn)
             }

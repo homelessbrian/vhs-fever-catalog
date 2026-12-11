@@ -82,7 +82,7 @@ fun SettingsScreen(m: AppModel, installApk: (File) -> Unit) {
                         visualTransformation = PasswordVisualTransformation(), colors = fieldColors(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
                     err?.let { Text(it, color = C.bad, fontSize = 13.sp) }
-                    Button(enabled = token.isNotBlank() && !busy, onClick = { busy = true; m.saveToken(token) { e -> err = e; busy = false } },
+                    Button(enabled = token.isNotBlank() && !busy, onClick = { busy = true; m.saveToken(token) { e -> err = e; busy = false; if (e == null) { token = ""; m.showToast("Token saved") } } },
                         colors = ButtonDefaults.buttonColors(containerColor = C.gold, contentColor = Color(0xFF1A1206))) { Text(if (busy) "Checking…" else "Save token") }
                 }
             }

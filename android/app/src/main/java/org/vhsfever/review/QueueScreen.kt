@@ -218,7 +218,10 @@ fun QueueScreen(m: AppModel) {
         if (!m.firstSyncDone && m.files.isNotEmpty()) {
             // Don't show anything to review until saved reviews are loaded, or reviewed files look new again.
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text("Loading your saved reviews…", color = C.muted, fontSize = 14.sp)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    androidx.compose.material3.CircularProgressIndicator(color = C.gold)
+                    Text("Loading your saved reviews…", color = C.muted, fontSize = 14.sp)
+                }
             }
         } else {
         // Coming back from a card: land on the file just opened. If it was decided
@@ -248,7 +251,7 @@ fun QueueScreen(m: AppModel) {
                         fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 6.dp))
                 }
             }
-            if (list.isEmpty() && m.files.isNotEmpty()) item { Text("Nothing here.", color = C.muted, modifier = Modifier.padding(24.dp)) }
+            if (list.isEmpty() && m.files.isNotEmpty()) item { Text(if (m.search.isNotBlank()) "Nothing matches \"${m.search}\". Try fewer words." else "Nothing here — this pile is done. Nice work.", color = C.muted, modifier = Modifier.padding(24.dp)) }
         }
         var confirmGood by remember { mutableStateOf(false) }
         var badReasons by remember { mutableStateOf<Set<String>?>(null) }
@@ -285,7 +288,7 @@ fun QueueScreen(m: AppModel) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Spacer(Modifier.weight(1f))
                         TextButton(onClick = { confirmGood = false }) { Text("Cancel") }
-                        Button(onClick = { confirmGood = false; m.markSelectedGood() },
+                        Button(onClick = { val n = m.selected.size; confirmGood = false; m.markSelectedGood(); m.showToast("Approved $n") },
                             colors = ButtonDefaults.buttonColors(containerColor = C.good, contentColor = Color(0xFF0E2413))) {
                             Text("Mark good", fontWeight = FontWeight.Bold)
                         }
@@ -314,7 +317,7 @@ fun QueueScreen(m: AppModel) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Spacer(Modifier.weight(1f))
                         TextButton(onClick = { badReasons = null }) { Text("Cancel") }
-                        Button(onClick = { val r = chosen.toList(); badReasons = null; m.markSelectedBad(r) },
+                        Button(onClick = { val r = chosen.toList(); val n = m.selected.size; badReasons = null; m.markSelectedBad(r); m.showToast("Marked $n bad") },
                             colors = ButtonDefaults.buttonColors(containerColor = C.bad, contentColor = Color(0xFF2B100C))) {
                             Text("Mark bad", fontWeight = FontWeight.Bold)
                         }
@@ -409,13 +412,13 @@ fun ShelfPicker(m: AppModel, key: String, current: String?, onDone: () -> Unit) 
                 item {
                     Text("Bot's shelf", color = if (current == null) C.gold else C.text, fontSize = 15.sp,
                         fontWeight = if (current == null) FontWeight.SemiBold else FontWeight.Normal,
-                        modifier = Modifier.fillMaxWidth().clickable { m.boxArt.setShelf(key, null); onDone() }
+                        modifier = Modifier.fillMaxWidth().clickable { m.boxArt.setShelf(key, null); m.showToast("Back on the bot's shelf"); onDone() }
                             .padding(vertical = 10.dp))
                 }
                 items(SHELVES) { shelf ->
                     Text(shelf, color = if (current == shelf) C.gold else C.text, fontSize = 15.sp,
                         fontWeight = if (current == shelf) FontWeight.SemiBold else FontWeight.Normal,
-                        modifier = Modifier.fillMaxWidth().clickable { m.boxArt.setShelf(key, shelf); onDone() }
+                        modifier = Modifier.fillMaxWidth().clickable { m.boxArt.setShelf(key, shelf); m.showToast("Moved to $shelf"); onDone() }
                             .padding(vertical = 10.dp))
                 }
             }

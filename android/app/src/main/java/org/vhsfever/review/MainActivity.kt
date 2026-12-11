@@ -11,6 +11,22 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import coil.Coil
+import coil.ImageLoader
+import coil.compose.SubcomposeAsyncImage
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -67,11 +83,43 @@ class MainActivity : ComponentActivity() {
             }
             previous?.uncaughtException(thread, error)
         }
+        // One image loader for the whole app: a real User-Agent (the Archive
+        // serves some pictures slowly or not at all to anonymous clients),
+        // crossfade so pictures arrive instead of popping, disk cache kept.
+        Coil.setImageLoader(ImageLoader.Builder(applicationContext)
+            .okHttpClient {
+                OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
+                    chain.proceed(chain.request().newBuilder()
+                        .header("User-Agent", "VHS-FEVER-Review-Android").build())
+                }).build()
+            }
+            .crossfade(true)
+            .build())
         val m = model ?: AppModel(applicationContext).also { model = it }
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = C.gold, background = C.bg, surface = C.panel,
                 onSurface = C.text, onBackground = C.text, secondary = C.blue)) {
-                Box(Modifier.fillMaxSize().background(C.bg).safeDrawingPadding()) { App(m, ::installApk) }
+                Box(Modifier.fillMaxSize().background(C.bg).safeDrawingPadding()) {
+                    App(m, ::installApk)
+                    // Confirmation pill: every save/pick says so, wherever it lands.
+                    m.toast?.let { msg ->
+                        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 84.dp)
+                            .clip(RoundedCornerShape(24.dp)).background(Color(0xF02A2530))
+                            .padding(horizontal = 18.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Text("✓  $msg", color = C.text, fontSize = 14.sp)
+                            if (m.lastUndoLabel != null && (msg.startsWith("Marked") || msg.startsWith("Approved")))
+                                Text("Undo", color = C.gold, fontSize = 14.sp,
+                                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                                        m.dismissToast()
+                                        m.undoLast()?.let { id ->
+                                            if (m.stack.last() is Screen.Review) m.replaceTop(Screen.Review(id))
+                                        }
+                                    }.padding(horizontal = 6.dp, vertical = 2.dp))
+                        }
+                    }
+                }
             }
         }
     }
@@ -138,4 +186,52 @@ fun App(m: AppModel, installApk: (File) -> Unit) {
         is Screen.BoxAlign -> BoxAlignScreen(m, s.key)
         is Screen.BoxSpine -> BoxAlignScreen(m, s.key, spineFrom = s.id)
     }
+}
+
+/**
+ * The Archive's own small derivative of a picture ("X.jpg" -> "X_thumb.jpg").
+ * Cover candidates point at the full-size original — often several MB — so a
+ * list of icons each downloaded a poster-sized file and sat black until the
+ * editor warmed the cache. Icons load the derivative instead; if there is
+ * none, CoverImage falls back to the original.
+ */
+fun archiveThumb(url: String): String {
+    if (!url.contains("archive.org/download/")) return url
+    val clean = url.substringBefore('?')
+    val ext = clean.substringAfterLast('.', "").lowercase()
+    if (ext !in setOf("jpg", "jpeg", "png", "webp") || clean.contains("_thumb.")) return url
+    return clean.dropLast(ext.length + 1) + "_thumb.jpg"
+}
+
+/** A cover/poster picture with a loading state instead of a black box, and a plain note if it can't load. */
+@Composable
+fun CoverImage(url: String, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop,
+               alignment: Alignment = Alignment.Center, small: Boolean = true) {
+    val shown = if (small) archiveThumb(url) else url
+    SubcomposeAsyncImage(model = shown, contentDescription = null, contentScale = contentScale,
+        alignment = alignment, modifier = modifier.background(C.panel2),
+        loading = {
+            Box(Modifier.fillMaxSize().background(C.panel2), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = C.gold, strokeWidth = 2.dp,
+                    modifier = Modifier.size(22.dp))
+            }
+        },
+        error = {
+            if (shown != url) SubcomposeAsyncImage(model = url, contentDescription = null,
+                contentScale = contentScale, alignment = alignment, modifier = Modifier.fillMaxSize(),
+                loading = {
+                    Box(Modifier.fillMaxSize().background(C.panel2), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = C.gold, strokeWidth = 2.dp,
+                            modifier = Modifier.size(22.dp))
+                    }
+                },
+                error = {
+                    Box(Modifier.fillMaxSize().background(C.panel2), contentAlignment = Alignment.Center) {
+                        Text("No picture", color = C.muted, fontSize = 11.sp)
+                    }
+                })
+            else Box(Modifier.fillMaxSize().background(C.panel2), contentAlignment = Alignment.Center) {
+                Text("No picture", color = C.muted, fontSize = 11.sp)
+            }
+        })
 }

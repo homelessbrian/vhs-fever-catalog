@@ -69,7 +69,6 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
-import coil.compose.AsyncImage
 
 /**
  * One file, everything on one screen, no scrolling:
@@ -79,7 +78,15 @@ import coil.compose.AsyncImage
  */
 @Composable
 fun ReviewScreen(m: AppModel, fileId: String) {
-    val f = m.byId[fileId] ?: run { Text("File not found", color = C.text, modifier = Modifier.padding(24.dp)); return }
+    val f = m.byId[fileId] ?: run {
+        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("That tape isn't in the list anymore.", color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text("It may have been removed on the last refresh.", color = C.muted, fontSize = 13.sp)
+            Button(onClick = { m.back() }, colors = ButtonDefaults.buttonColors(containerColor = C.gold, contentColor = Color(0xFF1A1206))) {
+                Text("Back to the pile", fontWeight = FontWeight.Bold) }
+        }
+        return
+    }
     val d = m.decisionFor(f)
     var picking by remember(fileId) { mutableStateOf(false) }      // showing the bad reasons
     var notes by remember(fileId) { mutableStateOf(d?.notes ?: "") }
@@ -94,12 +101,24 @@ fun ReviewScreen(m: AppModel, fileId: String) {
     LaunchedEffect(fileId) {
         if (!m.boxArt.loaded) m.boxArt.load()
         // Preload the next title's poster so advancing feels instant.
-        m.nextAfter(f.id)?.let { n -> m.movieFor(n).first?.poster?.let { url ->
-            coil.Coil.imageLoader(ctx0).enqueue(coil.request.ImageRequest.Builder(ctx0).data(url).build()) } }
+        m.nextAfter(f.id)?.let { n ->
+            val key = m.movieFor(n).first?.tmdbId?.takeIf { it > 0 }?.let { "tmdb:$it" } ?: "title:${n.titleId}"
+            val t = m.boxArt.titles.firstOrNull { it.key == key }
+            val url = t?.let { m.boxArt.shown(it)?.thumb } ?: m.movieFor(n).first?.poster
+            url?.let { coil.Coil.imageLoader(ctx0).enqueue(
+                coil.request.ImageRequest.Builder(ctx0).data(archiveThumb(it)).build()) }
+        }
+    }
+    var acted by remember(fileId) { mutableStateOf(false) }
+    fun markGoodOnce() {
+        if (acted) return; acted = true
+        m.markGoodShown(f, notes); m.showToast("Marked good"); goNext()
     }
     fun saveBad(reasons: List<String>, other: String) {
+        if (acted) return; acted = true
         m.markBad(f, reasons, other, notes)
         picking = false
+        m.showToast("Marked bad")
         goNext()
     }
 
@@ -114,7 +133,7 @@ fun ReviewScreen(m: AppModel, fileId: String) {
                 detectHorizontalDragGestures(
                     onDragEnd = {
                         when {
-                            dragX > 160f -> { m.markGoodShown(f, notes); goNext() }
+                            dragX > 160f -> markGoodOnce()
                             dragX < -160f -> picking = true
                         }
                         dragX = 0f
@@ -169,7 +188,7 @@ fun ReviewScreen(m: AppModel, fileId: String) {
                     modifier = Modifier.weight(1f).height(52.dp)) {
                     Text(when { picking -> "Pick a reason ↑"; d?.status == "good" -> "Remove from store"; else -> "✕  Bad" }, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
-                Button(onClick = { m.markGoodShown(f, notes); goNext() }, shape = RoundedCornerShape(14.dp),
+                Button(onClick = { markGoodOnce() }, shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = C.good, contentColor = Color(0xFF0D2416)),
                     modifier = Modifier.weight(1f).height(52.dp)) {
                     Text(if (d?.status == "bad") "✓  Approve again" else "✓  Good", fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -196,7 +215,7 @@ fun ReviewScreen(m: AppModel, fileId: String) {
                 modifier = Modifier.fillMaxWidth().height(120.dp)) },
             confirmButton = { TextButton(onClick = {
                 notes = text; editNotes = false
-                if (notes != (m.decisionFor(f)?.notes ?: "")) m.update(f.id) { it.copy(notes = notes) }
+                if (notes != (m.decisionFor(f)?.notes ?: "")) { m.update(f.id) { it.copy(notes = notes) }; m.showToast("Notes saved") }
             }) { Text("Save", color = C.gold) } },
             dismissButton = { TextButton(onClick = { editNotes = false }) { Text("Cancel", color = C.muted) } })
     }
@@ -281,8 +300,7 @@ private fun CoverStrip(m: AppModel, f: FileItem) {
 private fun CoverPanel(url: String?, label: String, modifier: Modifier, alignment: Alignment = Alignment.Center) {
     Box(modifier.height(190.dp).clip(RoundedCornerShape(10.dp)).background(C.panel2)
         .border(1.dp, C.line, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-        if (url != null) AsyncImage(model = url, contentDescription = label,
-            contentScale = ContentScale.Crop, alignment = alignment, modifier = Modifier.fillMaxSize())
+        if (url != null) CoverImage(url, Modifier.fillMaxSize(), alignment = alignment)
         Text(label, color = if (url != null) Color.White else C.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.align(Alignment.BottomCenter).clip(RoundedCornerShape(6.dp))
                 .background(Color(0x99000000)).padding(horizontal = 7.dp, vertical = 2.dp))
@@ -407,7 +425,7 @@ private fun MediaSwitch(m: AppModel, f: FileItem) {
                     .padding(horizontal = 16.dp, vertical = 6.dp))
         }
         if (m.decisionFor(f)?.release?.mediaExplicit == true)
-            Text("your pick", color = C.muted, fontSize = 11.sp)
+            Text("your pick ✓", color = C.good, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -420,7 +438,7 @@ private fun MovieCard(m: AppModel, f: FileItem, onFix: () -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.panel).clickable(onClick = onFix).padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(84.dp, 126.dp).clip(RoundedCornerShape(6.dp)).background(C.panel2)) {
-            movie?.poster?.let { AsyncImage(model = it, contentDescription = null, modifier = Modifier.fillMaxSize()) }
+            movie?.poster?.let { CoverImage(it, Modifier.fillMaxSize()) }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(if (movie == null || movie.isNoMatch) f.titleName else movie.heading, color = C.text, fontSize = 16.sp,

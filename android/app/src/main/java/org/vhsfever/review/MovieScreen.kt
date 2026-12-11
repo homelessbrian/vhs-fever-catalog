@@ -51,7 +51,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -83,11 +82,11 @@ fun MovieScreen(m: AppModel, fileId: String) {
 
     fun runSearch() {
         searchError = null; expanded = null
-        if (!Tmdb.available) { searchError = "This build has no TMDB key"; return }
+        if (!Tmdb.available) { searchError = "This build has no TMDB key, so search is off. Name it yourself below."; return }
         searching = true
         scope.launch {
             val r = withContext(Dispatchers.IO) { runCatching { Tmdb.search(query, ceiling) } }
-            r.onSuccess { results = it; if (it.isEmpty()) searchError = "No results" }.onFailure { searchError = it.message }
+            r.onSuccess { results = it; if (it.isEmpty()) searchError = "No results. Try fewer words, or add the year." }.onFailure { searchError = it.message }
             searching = false
         }
     }
@@ -101,11 +100,24 @@ fun MovieScreen(m: AppModel, fileId: String) {
         }
     }
 
+    var saving by remember(fileId) { mutableStateOf(false) }
+    fun saveAndBack(movie: Movie?) {
+        if (saving) return; saving = true
+        val rel = ReleaseInfo("VHS", year.ifBlank { null }, region.ifBlank { null },
+            distributor.ifBlank { null }, notes.ifBlank { null })
+        if (allInRelease && f.editionId != null) m.setReleaseDecision(f.editionId, movie, rel)
+        else m.update(f.id) { it.copy(movie = movie, release = rel) }
+        m.showToast("Match saved")
+        m.back()
+    }
     fun pick(mv: Movie) {
         val det = details[mv.key]
-        chosen = mv.copy(overview = null, imdbId = det?.imdbId ?: mv.imdbId, tooNew = false,
+        val picked = mv.copy(overview = null, imdbId = det?.imdbId ?: mv.imdbId, tooNew = false,
             genres = det?.genres?.takeIf { it.isNotEmpty() } ?: mv.genres)
+        chosen = picked
         expanded = null
+        // One tap is the whole job: save and go straight back to reviewing.
+        saveAndBack(picked)
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -121,7 +133,7 @@ fun MovieScreen(m: AppModel, fileId: String) {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.panel).padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(46.dp, 69.dp).clip(RoundedCornerShape(5.dp)).background(C.panel2)) {
-                    chosen?.poster?.let { AsyncImage(it, null, Modifier.fillMaxSize()) }
+                    chosen?.poster?.let { CoverImage(it, Modifier.fillMaxSize()) }
                 }
                 Column(Modifier.weight(1f)) {
                     Text(chosen?.heading ?: "Nothing chosen", color = C.text, fontWeight = FontWeight.SemiBold)
@@ -160,7 +172,7 @@ fun MovieScreen(m: AppModel, fileId: String) {
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.alpha(if (mv.tooNew) 0.65f else 1f)) {
                         Box(Modifier.size(if (open) 70.dp else 46.dp, if (open) 105.dp else 69.dp).clip(RoundedCornerShape(5.dp)).background(C.panel2)) {
-                            mv.poster?.let { AsyncImage(it, null, Modifier.fillMaxSize()) }
+                            mv.poster?.let { CoverImage(it, Modifier.fillMaxSize()) }
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(mv.title, color = C.text, fontWeight = FontWeight.SemiBold)
@@ -206,11 +218,11 @@ fun MovieScreen(m: AppModel, fileId: String) {
                     modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { chosen = Movie.noMatch() }, shape = RoundedCornerShape(12.dp),
+                OutlinedButton(onClick = { chosen = Movie.noMatch(); saveAndBack(Movie.noMatch()) }, shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f).height(46.dp)) {
                     Text(if (chosen?.isNoMatch == true) "✓ No match" else "No match", color = C.text)
                 }
-                Button(onClick = { chosen = Movie.manual(ownTitle, ownYear) },
+                Button(onClick = { val manual = Movie.manual(ownTitle, ownYear); chosen = manual; saveAndBack(manual) },
                     enabled = ownTitle.isNotBlank(), shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = C.good, contentColor = Color(0xFF0D2416)),
                     modifier = Modifier.weight(1f).height(46.dp)) {
@@ -253,12 +265,7 @@ fun MovieScreen(m: AppModel, fileId: String) {
                 ScopeOption("All $n files of this ${f.releaseYear ?: ""} tape".replace("  ", " "), allInRelease) { allInRelease = true }
             }
         }
-        Button(onClick = {
-            val rel = ReleaseInfo("VHS", year.ifBlank { null }, region.ifBlank { null }, distributor.ifBlank { null }, notes.ifBlank { null })
-            if (allInRelease && f.editionId != null) m.setReleaseDecision(f.editionId, chosen, rel)
-            else m.update(f.id) { it.copy(movie = chosen, release = rel) }
-            m.back()
-        }, colors = ButtonDefaults.buttonColors(containerColor = C.gold, contentColor = Color(0xFF1A1206)), shape = RoundedCornerShape(14.dp),
+        Button(onClick = { saveAndBack(chosen) }, enabled = !saving, colors = ButtonDefaults.buttonColors(containerColor = C.gold, contentColor = Color(0xFF1A1206)), shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth().padding(16.dp).height(52.dp)) { Text("Save", fontWeight = FontWeight.Bold) }
     }
 }
