@@ -316,7 +316,7 @@ private class IsoDataSource(private val upstreamFactory: DataSource.Factory) : D
                         channels = channels, language = lang)
                 }
                 if (tracks.isNotEmpty()) {
-                    discAudio[uri.toString()] = tracks
+                    discAudio[uri.toString()] = tracks.distinctBy { it.label to it.detail }
                     // Default: normal track, English first, most channels — never commentary.
                     val pick = tracks.filter { it.normal }
                         .sortedWith(compareByDescending<DiscAudioTrack> { it.language == "en" }
@@ -336,7 +336,7 @@ private class IsoDataSource(private val upstreamFactory: DataSource.Factory) : D
             val tail = fetchRange(uri, last.first + last.second - tailLength, tailLength)
             val first = scanPtsUs(head, wantMax = false)
             val end = scanPtsUs(tail, wantMax = true)
-            if (first != null && end != null && end > first) {
+            if (first != null && end != null && end > first && end - first < 8L * 3600 * 1000000) {
                 discDurationsUs[uri.toString()] = end - first
             }
         } catch (e: Exception) {
