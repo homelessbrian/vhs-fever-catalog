@@ -79,6 +79,7 @@ class PlayerActivity : ComponentActivity() {
     private var discPos = 0
     private var changingDisc = androidx.compose.runtime.mutableStateOf<Pair<Int, Int>?>(null)
     private var startWatchdog: kotlinx.coroutines.Job? = null
+    private var audioRetryDone = false
     private var index = 0
     private val problems = mutableListOf<String>()
     private var videoCheckDone = false
@@ -465,13 +466,25 @@ class PlayerActivity : ComponentActivity() {
         startWatchdog = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
             delay(30000)
             if (!vcr.started && !vcr.gaveUp && index == startedIndex) {
-                tryNext("still loading after 30 seconds")
+                // A 5.1 track can wedge some boxes before the first frame
+                // (AM9 Pro). Retry the same disc on its stereo track once.
+                val url = urls[startedIndex]
+                val tracks = discAudioTracks(url)
+                val current = tracks.firstOrNull { it.substream == discAudioSelected(url) }
+                val stereo = tracks.filter { it.normal && it.channels <= 2 }
+                    .firstOrNull { it.substream != current?.substream }
+                if (isIsoUrl(url) && current != null && current.channels > 2 && stereo != null && !audioRetryDone) {
+                    audioRetryDone = true
+                    setDiscAudio(url, stereo.substream)
+                    showBanner("Still loading — retrying with stereo sound…")
+                    start(startedIndex, resume = false, fromMs = player.currentPosition)
+                } else tryNext("still loading after 30 seconds")
             }
         }
     }
 
     private fun tryNext(reason: String) {
-        problems += (if (index == 0) "The tape" else "Backup copy $index") + ": $reason"
+        problems += (if (index == 0) (if (dvd) "The disc" else "The tape") else "Backup copy $index") + ": $reason"
         val pos = player.currentPosition
         val next = (index + 1 until urls.size).firstOrNull { it !in discs || it == index }
         if (next != null) {
@@ -482,7 +495,7 @@ class PlayerActivity : ComponentActivity() {
         } else {
             player.stop()
             vcr.gaveUp = true
-            showBanner("This tape won’t play on this TV.\n\n" + problems.joinToString("\n"))
+            showBanner((if (dvd) "This disc won’t play on this TV." else "This tape won’t play on this TV.") + "\n\n" + problems.joinToString("\n"))
             vcr.show("eject")
         }
     }
