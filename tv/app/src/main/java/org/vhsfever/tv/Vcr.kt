@@ -128,9 +128,9 @@ class VcrActions(
 /** The tape counter: always H:MM:SS, like a VCR. */
 private fun counter(ms: Long) = clock(ms.coerceAtLeast(0))
 
-private val Vfd = Color(0xFF5CF2E0)
-private val Amber = Color(0xFFFFB64A)
-private val OsdBlue = Color(0xFF1B2FC9)
+private val Vfd = Ink.OsdCyan
+private val Amber = Ink.OsdAmber
+private val OsdBlue = Ink.OsdBlue
 private fun glow(c: Color) = Shadow(c.alpha(0.8f), Offset.Zero, 10f)
 
 /** Everything drawn over the movie: the on-screen display, the VCR menus and the VCR deck itself. */
@@ -152,7 +152,7 @@ fun VcrOverlay(s: VcrState, act: VcrActions) {
     Box(Modifier.fillMaxSize()) {
         if (showOsd) {
             Text(osd, modifier = Modifier.padding(start = 44.px, top = 34.px),
-                style = TextStyle(fontFamily = Type.Vt, fontSize = 44.fs, letterSpacing = 2f.fs, color = Color(0xFF7CFF8A),
+                style = TextStyle(fontFamily = Type.Vt, fontSize = 44.fs, letterSpacing = 2f.fs, color = Ink.OsdGreen,
                     shadow = Shadow(Color.Black, Offset(3f, 3f), 0f)))
             Text("SP", modifier = Modifier.align(Alignment.TopEnd).padding(end = 44.px, top = 38.px),
                 style = TextStyle(fontFamily = Type.Vt, fontSize = 30.fs, letterSpacing = 2f.fs, color = Color.White,
@@ -312,7 +312,7 @@ private fun TransportKey(label: String, icon: String, fr: FocusRequester, onHold
     val path = remember(icon) { PathParser().parsePathString(icon).toPath() }
     var on by remember { mutableStateOf(false) }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.px)) {
-        Text(label, style = TextStyle(fontFamily = Type.Mono, fontSize = 9.fs, letterSpacing = 1f.fs, color = Color(0xFFB9BCC6)))
+        Text(label, style = TextStyle(fontFamily = Type.Mono, fontSize = 9.fs, letterSpacing = 1f.fs, color = Ink.OsdMuted))
         Surface(onClick = onClick,
             modifier = Modifier.size(86.px, 44.px).focusRequester(fr).onFocusChanged { on = it.isFocused }.semantics { contentDescription = label }
                 .onPreviewKeyEvent { e ->
@@ -354,10 +354,10 @@ private fun RubberKey(label: String, value: String, fr: FocusRequester, onClick:
         Row(Modifier.fillMaxHeight().background(Brush.verticalGradient(listOf(Color(0xFF3A3C44), Color(0xFF1E1F24))), shape)
             .border(if (on) Hi.ring.px else 1.dp, if (on) Ink.Gold else Color.White.alpha(0.08f), shape)
             .padding(horizontal = 14.px), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = TextStyle(fontFamily = Type.Condensed, fontWeight = FontWeight.Bold, fontSize = 14.fs,
-                letterSpacing = 1.5f.fs, color = Color(0xFFE6E8EE)))
+            Text(label, style = TextStyle(fontFamily = Type.Condensed, fontWeight = FontWeight.Bold, fontSize = TextSize.Caption,
+                letterSpacing = 1.5f.fs, color = Ink.KeyLabel))
             Text(value, modifier = Modifier.padding(start = 6.px), maxLines = 1,
-                style = TextStyle(fontFamily = Type.Vt, fontSize = 18.fs, color = Amber))
+                style = TextStyle(fontFamily = Type.Vt, fontSize = TextSize.Body, color = Amber))
         }
     }
 }
@@ -366,7 +366,7 @@ private fun RubberKey(label: String, value: String, fr: FocusRequester, onClick:
 @Composable
 private fun TapeBar(s: VcrState, act: VcrActions, fr: FocusRequester, modifier: Modifier) {
     var focused by remember { mutableStateOf(false) }
-    val t = TextStyle(fontFamily = Type.Vt, fontSize = 18.fs, color = if (focused) Ink.Gold else Color(0xFFB9BCC6))
+    val t = TextStyle(fontFamily = Type.Vt, fontSize = TextSize.Body, color = if (focused) Ink.Gold else Ink.OsdMuted)
     Row(modifier.fillMaxWidth().height(24.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
         Text(counter(s.positionMs), style = t)
         Box(Modifier.weight(1f).fillMaxHeight().focusRequester(fr).onFocusChanged { focused = it.isFocused }
@@ -387,7 +387,7 @@ private fun TapeBar(s: VcrState, act: VcrActions, fr: FocusRequester, modifier: 
                 if (focused) drawRoundRect(Ink.Gold.alpha(0.35f), Offset(-4.px.toPx(), y - 4.px.toPx()),
                     Size(size.width + 8.px.toPx(), h + 8.px.toPx()), CornerRadius(8.px.toPx()))
                 drawRoundRect(Color(0xFF050506), Offset(0f, y), Size(size.width, h), CornerRadius(h / 2))
-                drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFFB8860B), Ink.Gold)), Offset(0f, y), Size(size.width * frac, h), CornerRadius(h / 2))
+                drawRoundRect(Brush.horizontalGradient(listOf(Ink.GoldDeep, Ink.Gold)), Offset(0f, y), Size(size.width * frac, h), CornerRadius(h / 2))
                 val r = (if (focused) 12 else 9).px.toPx()
                 val cx = size.width * frac
                 drawCircle(Color.Black.alpha(0.6f), r, Offset(cx, size.height / 2 + 2f))
@@ -438,14 +438,14 @@ private fun OsdMenu(s: VcrState, m: VcrMenu, act: VcrActions, modifier: Modifier
                 Row(Modifier.fillMaxSize().background(if (on) Color.White else Color.Transparent).padding(horizontal = 6.px),
                     verticalAlignment = Alignment.CenterVertically) {
                     val c = if (on) OsdBlue else if (r.enabled) Color.White else Color.White.alpha(0.6f)
-                    Text(if (r.chosen) "▶" else "", modifier = Modifier.width(24.px), style = TextStyle(fontFamily = Type.Vt, fontSize = 26.fs, color = c))
+                    Text(if (r.chosen) "▶" else "", modifier = Modifier.width(24.px), style = TextStyle(fontFamily = Type.Vt, fontSize = TextSize.Title, color = c))
                     Text(r.label, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(fontFamily = Type.Vt, fontSize = 26.fs, letterSpacing = 2f.fs, color = c))
+                        style = TextStyle(fontFamily = Type.Vt, fontSize = TextSize.Title, letterSpacing = 2f.fs, color = c))
                     Text(r.hint, maxLines = 1, style = TextStyle(fontFamily = Type.Vt, fontSize = 19.fs, color = c.alpha(0.75f)))
                 }
             }
         }
         Text("▲▼ SELECT · OK SET · BACK EXIT", modifier = Modifier.padding(top = 8.px),
-            style = TextStyle(fontFamily = Type.Vt, fontSize = 18.fs, letterSpacing = 1f.fs, color = Color.White.alpha(0.75f)))
+            style = TextStyle(fontFamily = Type.Vt, fontSize = TextSize.Body, letterSpacing = 1f.fs, color = Color.White.alpha(0.75f)))
     }
 }
