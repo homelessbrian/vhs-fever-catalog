@@ -57,7 +57,7 @@ class HandAdded(unittest.TestCase):
         self.assertIsNone(vm.hand_entry_for({"un": [], "eds": []}, ENTRIES))
 
     def test_tmdb_find_uses_the_cache_first(self):
-        cache = {"100": {"imdb_id": "tt0159273"}}
+        cache = {"100": {"imdb_id": "tt0159273"}, "handmovie:example": 329}
         self.assertEqual(vm.tmdb_find(["tt0159273", "tt1"], cache, None), {"tt0159273": 100})
 
     def test_the_real_list_is_well_formed(self):

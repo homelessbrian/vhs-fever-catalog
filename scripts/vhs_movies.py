@@ -328,7 +328,7 @@ def tmdb_search_hand(entries: list[dict[str, Any]], cache: dict[str, Any],
 
 def tmdb_find(imdb_ids: list[str], cache: dict[str, Any], token: str | None, delay: float = 0.05) -> dict[str, int]:
     """TMDB's movie id for each IMDb id (from the cache when it is there, else looked up). Misses are left out."""
-    found = {v["imdb_id"]: int(k) for k, v in cache.items() if v.get("imdb_id") and str(k).isdigit()}
+    found = {v["imdb_id"]: int(k) for k, v in cache.items() if isinstance(v, dict) and v.get("imdb_id") and str(k).isdigit()}
     out = {i: found[i] for i in imdb_ids if i in found}
     for imdb in imdb_ids:
         if imdb in out or not token:
