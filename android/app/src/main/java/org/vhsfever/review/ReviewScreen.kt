@@ -76,7 +76,10 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 
 /**
@@ -602,10 +605,28 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
     // buttons sit in the pinned bottom bar, so they stay on screen either way.
     var expanded by remember(f.id) { mutableStateOf(true) }
     val player = remember(f.id) {
+        // Same Archive-tuned loading as the TV and the ISO path. The plain
+        // defaults (8s timeouts, no cross-protocol redirects, a 50s buffer
+        // target) fail good files on slow Archive nodes: 2001 Faces is a
+        // clean H.264/AAC MP4 whose 2 MB index sits at the end of the
+        // original (front of the IA copy) on a node serving ~0.2-0.5 MB/s,
+        // and both copies errored on the phone while decoding fine
+        // elsewhere. Longer timeouts let the index arrive; the smaller
+        // start buffer lets playback begin instead of waiting to fill.
+        val http = DefaultHttpDataSource.Factory()
+            .setUserAgent("VideoFever")
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(20000)
+            .setReadTimeoutMs(30000)
         // Software decoding for MPEG-2/Dolby files the phone can't play itself.
         ExoPlayer.Builder(ctx)
+            .setLoadControl(DefaultLoadControl.Builder()
+                .setBufferDurationsMs(15000, 60000, 1500, 3000)
+                .setPrioritizeTimeOverSizeThresholds(true)
+                .build())
             .setRenderersFactory(FeverRenderersFactory(ctx).setEnableDecoderFallback(true)
                 .setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(http))
             .build()
     }
     DisposableEffect(player) {
@@ -616,7 +637,10 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
                 error = when {
                     "403" in msg -> "This file won't load — the Archive refused it (403). It may have been removed. Try another copy, or mark it Bad."
                     "404" in msg -> "This file won't load — it's gone from the Archive (404). Try another copy, or mark it Bad."
-                    e.errorCodeName.contains("IO") -> "This file won't load — the Archive didn't answer. Check your connection, then Retry."
+                    e.errorCodeName.contains("IO") || "TIMEOUT" in e.errorCodeName || "STUCK" in e.errorCodeName ->
+                        "This file won't load — the Archive is answering too slowly. Tap Retry, or try another copy."
+                    "DECODER" in e.errorCodeName -> "The phone's decoder rejected this file. Try another copy, or mark it Bad."
+                    "PARSING" in e.errorCodeName -> "This file's container looks damaged. Try another copy, or mark it Bad."
                     else -> "This file won't play on the phone. Try another copy, or mark it Bad."
                 } }
             override fun onTracksChanged(t: Tracks) {
