@@ -319,17 +319,17 @@ fun QueueScreen(m: AppModel) {
                                 modifier = Modifier.height(Touch.min)) { Text("Done") }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                            VfButton("Good", onClick = {
-                                    val n = m.markSelectedGood()
-                                    if (n > 0) m.showToast("Approved $n", durationMs = 5000)
-                                }, modifier = Modifier.weight(1f).height(52.dp),
-                                container = C.good, content = C.onGood, enabled = m.selected.isNotEmpty())
                             VfButton("Bad", onClick = {
                                     val n = m.markSelectedBad(emptyList())
                                     if (n > 0) m.showToast("Marked $n bad", durationMs = 5000)
                                 },
                                 modifier = Modifier.weight(1f).height(52.dp),
                                 container = C.bad, content = C.onBad, enabled = m.selected.isNotEmpty())
+                            VfButton("Good", onClick = {
+                                    val n = m.markSelectedGood()
+                                    if (n > 0) m.showToast("Approved $n", durationMs = 5000)
+                                }, modifier = Modifier.weight(1f).height(52.dp),
+                                container = C.good, content = C.onGood, enabled = m.selected.isNotEmpty())
                         }
                     }
                 } else {
