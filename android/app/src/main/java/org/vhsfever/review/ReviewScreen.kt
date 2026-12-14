@@ -652,6 +652,7 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
                 if (candidateIndex < candidates.lastIndex) { candidateIndex++; return }
                 val msg = generateSequence(e.cause) { it.cause }.mapNotNull { it.message }.joinToString(" ")
                 error = when {
+                    "copy-protected" in msg -> "This disc is copy-protected (CSS), so it plays as streaky garbage. It needs a clean copy — marking it Bad is fine."
                     "403" in msg -> "This file won't load — the Archive refused it (403). It may have been removed. Try another copy, or mark it Bad."
                     "404" in msg -> "This file won't load — it's gone from the Archive (404). Try another copy, or mark it Bad."
                     e.errorCodeName.contains("IO") || "TIMEOUT" in e.errorCodeName || "STUCK" in e.errorCodeName ->

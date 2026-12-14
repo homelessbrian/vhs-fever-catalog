@@ -225,6 +225,7 @@ class PlayerActivity : ComponentActivity() {
             override fun onPlayerError(error: PlaybackException) {
                 val msg = generateSequence(error.cause) { it.cause }.mapNotNull { it.message }.joinToString(" ")
                 tryNext(when {
+                    "copy-protected" in msg -> "this disc is copy-protected (CSS) and needs a clean copy"
                     "403" in msg -> "the Archive refused it (403) — it may have been removed"
                     "404" in msg -> "it's gone from the Archive (404)"
                     error.errorCodeName.contains("IO") -> "the Archive didn't answer"

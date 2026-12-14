@@ -552,6 +552,8 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
     private var spuPtsUs = C.TIME_UNSET
     private var firstPtsUs = C.TIME_UNSET
     private var lastRelUs = C.TIME_UNSET
+    private var scrambledPes = 0
+    private var bufferHasPicture = false
     private var width = 0
     private var height = 0
     private var videoFormatSent = false
@@ -583,6 +585,7 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
         lastRelUs = C.TIME_UNSET
         seekTimeUs = timeUs
         lastVideoPtsUs = timeUs
+        scrambledPes = 0; bufferHasPicture = false
     }
 
     override fun release() {}
@@ -736,6 +739,12 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
         // PES header: '10' flags, PTS/DTS flags, header data length.
         if (!readFully(input, scratch, 0, 3)) return
         length -= 3
+        // CSS copy protection scrambles most packs (PES scrambling bits).
+        // Feeding scrambled data to the decoder plays as streaky garbage
+        // (Mighty Boosh ISOs), so name it plainly instead.
+        if ((scratch[0].toInt() shr 4 and 0x03) != 0 && ++scrambledPes >= 3) {
+            throw IOException("copy-protected disc (CSS scrambled)")
+        }
         val ptsDtsFlags = (scratch[1].toInt() shr 6) and 0x03
         val headerLength = scratch[2].toInt() and 0xFF
         var pts = C.TIME_UNSET
@@ -776,10 +785,13 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
             if (payload[i].toInt() == 0 && payload[i + 1].toInt() == 0 &&
                 payload[i + 2].toInt() == 1) {
                 val code = payload[i + 3].toInt() and 0xFF
-                if (code == 0x00 && (videoBuffer.size() > 0 || i > segmentStart)) {
-                    videoBuffer.write(payload, segmentStart, i - segmentStart)
-                    flushVideo()
-                    segmentStart = i
+                if (code == 0x00) {
+                    if (bufferHasPicture) {
+                        videoBuffer.write(payload, segmentStart, i - segmentStart)
+                        flushVideo()
+                        segmentStart = i
+                    }
+                    bufferHasPicture = true
                     // Pictures arrive in decode order (B-frames out of
                     // display order), so time each by its temporal
                     // reference within the GOP, anchored to PES timestamps.
@@ -825,9 +837,21 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
                         5 -> 33333L; 6 -> 20000L; 7 -> 16683L; 8 -> 16667L
                         else -> frameDurationUs
                     }
+                    if (bufferHasPicture) {
+                        videoBuffer.write(payload, segmentStart, i - segmentStart)
+                        flushVideo()
+                        segmentStart = i
+                    }
                     videoKeyFrame = true
                 }
-                if (code == 0xB8) videoKeyFrame = true // GOP header
+                if (code == 0xB8) { // GOP header
+                    if (bufferHasPicture) {
+                        videoBuffer.write(payload, segmentStart, i - segmentStart)
+                        flushVideo()
+                        segmentStart = i
+                    }
+                    videoKeyFrame = true
+                }
                 if (code == 0xB5 && i + 8 < payload.size &&
                     (payload[i + 4].toInt() shr 4 and 0x0F) == 8) {
                     // Picture coding extension: repeat_first_field is bit 5
@@ -852,6 +876,7 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
                 .setSampleMimeType(androidx.media3.common.MimeTypes.VIDEO_MPEG2)
                 .setWidth(if (width > 0) width else 720)
                 .setHeight(if (height > 0) height else 480)
+                .setFrameRate(1_000_000f / frameDurationUs)
                 .build())
         }
         val data = videoBuffer.toByteArray()
@@ -866,6 +891,7 @@ private class DvdExtractor(private val url: String) : androidx.media3.extractor.
             data.size, 0, null)
         videoPtsUs = C.TIME_UNSET
         videoKeyFrame = false
+        bufferHasPicture = false
     }
 
     private fun privatePayload(payload: ByteArray, pts: Long) {
