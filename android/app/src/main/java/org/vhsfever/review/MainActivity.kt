@@ -162,7 +162,7 @@ fun App(m: AppModel, installApk: (File) -> Unit) {
         is Screen.MovieEdit -> MovieScreen(m, s.fileId)
         Screen.Settings -> SettingsScreen(m, installApk)
         Screen.BoxArt -> BoxArtListScreen(m)
-        is Screen.BoxArtPick -> BoxArtPickScreen(m, s.key)
+        is Screen.BoxArtPick -> BoxArtPickScreen(m, s.key, s.disc)
         is Screen.BoxAlign -> BoxAlignScreen(m, s.key)
         is Screen.BoxSpine -> BoxAlignScreen(m, s.key, spineFrom = s.id)
     }

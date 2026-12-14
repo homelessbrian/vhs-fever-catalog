@@ -82,7 +82,7 @@ class Extras(cachedBoxes: Map<String, BoxScan>, cachedShots: Map<String, List<ja
     /** A movie with its TMDB info, real box (never for adult tapes, which stay plain boxes), screenshots and colours. */
     fun dress(t: Title, artRepo: ArtRepo, posterColors: PosterColors): Title {
         val a = t.withArt(art[t.key] ?: art[t.key.removeSuffix(Catalog.DVD_KEY)] ?: artRepo.cached(t))
-            // real box scans are VHS sleeves: never on a DVD case
+            // real box scans are VHS sleeves: never on a DVD / Blu-ray case
             .let { a -> if (a.adult || isDvd(a)) a else a.copy(box = boxes[a.key] ?: a.tmdbId?.takeIf { a.tmdbType == "movie" }?.let { boxes["tmdb:$it"] }) }
         // no real box: the TMDB poster picked in the review app, else btttr.cc's when there is one, else TMDB's
         val picked = if (a.box == null && !a.adult) pickedPoster(a) else null
@@ -101,9 +101,10 @@ class Extras(cachedBoxes: Map<String, BoxScan>, cachedShots: Map<String, List<ja
 
     private fun pickedPoster(t: Title): String? = posterPicks[t.key] ?: t.tmdbId?.let { posterPicks["tmdb:$it"] }
 
-    /** IMDb ids of the movies that have no real box yet (and no poster picked), for btttr.cc posters. */
+    /** IMDb ids of the movies that will show a poster (no box, or a disc), for btttr.cc posters. */
     fun wantsPoster(titles: List<Title>, artRepo: ArtRepo): List<String> = titles.mapNotNull { t ->
-        if (t.adult || boxes[t.key] != null || t.tmdbId?.let { boxes["tmdb:$it"] } != null || pickedPoster(t) != null) null
+        if (t.adult || pickedPoster(t) != null) null
+        else if (!isDvd(t) && (boxes[t.key] != null || t.tmdbId?.let { boxes["tmdb:$it"] } != null)) null
         else (art[t.key] ?: artRepo.cached(t))?.imdbId
     }
 

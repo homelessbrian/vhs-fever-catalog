@@ -55,10 +55,10 @@ import kotlin.math.sin
 
 fun coverText(t: Title) = t.name
 fun yearText(t: Title) = t.year ?: t.tapes.firstNotNullOfOrNull { it.releaseYear } ?: ""
-/** VHS or DVD: whichever most of this title's good tapes are. */
+/** VHS or DVD: whichever most of this title's good tapes are. A Blu-ray stands in a disc case too. */
 fun mediaTag(t: Title): String {
     val m = t.tapes.mapNotNull { it.media }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
-    return if (m == "DVD") "DVD" else "VHS"
+    return if (m == "DVD" || m == "Blu-ray") "DVD" else "VHS"
 }
 fun isDvd(t: Title) = mediaTag(t) == "DVD"
 

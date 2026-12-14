@@ -193,7 +193,7 @@ fun ReviewScreen(m: AppModel, fileId: String) {
                         .background(C.panel).border(1.dp, C.line, RoundedCornerShape(Radius.md))
                         .clickable {
                             val key = m.movieFor(f).first?.tmdbId?.takeIf { it > 0 }?.let { "tmdb:$it" } ?: "title:${f.titleId}"
-                            if (m.boxArt.titles.any { it.key == key }) m.open(Screen.BoxArtPick(key))
+                            if (m.boxArt.titles.any { it.key == key }) m.open(Screen.BoxArtPick(key, isDisc(m, f)))
                             else m.open(Screen.BoxArt)
                         }, contentAlignment = Alignment.Center) {
                         Text("Choose / edit cover", color = C.text, fontWeight = FontWeight.Bold, fontSize = Type.body) }
@@ -276,7 +276,10 @@ private fun CoverStrip(m: AppModel, f: FileItem) {
     val (movie, _) = m.movieFor(f)
     val key = movie?.tmdbId?.takeIf { it > 0 }?.let { "tmdb:$it" } ?: "title:${f.titleId}"
     val t = m.boxArt.titles.firstOrNull { it.key == key }
-    val shown = t?.let { m.boxArt.shown(it) }
+    // A DVD / Blu-ray never wears a videotapes.io VHS sleeve: poster front
+    // only. Switching the format back to VHS brings the box straight back.
+    val disc = isDisc(m, f)
+    val shown = if (disc) null else t?.let { m.boxArt.shown(it) }
     val pick = m.boxArt.posterPicks[key]
     val poster = pick?.let { if (it.startsWith("https://")) it else "https://image.tmdb.org/t/p/w342$it" } ?: movie?.poster
     val saved = shown?.let { m.boxArt.adjustFor(key, it) }
@@ -287,9 +290,9 @@ private fun CoverStrip(m: AppModel, f: FileItem) {
         it.copy(folds = folds, flip = it.flip ?: shown?.let { c -> m.boxArt.isFlipped(key, c) })
     }
     val bmp = rememberCoverBitmap(shown?.url, a.rotate)
-    val spinePick = m.boxArt.spines[key]
+    val spinePick = if (disc) null else m.boxArt.spines[key]
     val spineBmp = rememberCoverBitmap(spinePick?.first?.url, spinePick?.second?.rotate ?: 0)
-    val backPick = m.boxArt.backs[key]
+    val backPick = if (disc) null else m.boxArt.backs[key]
     // Sequel-number mismatch: box says III / 3 / Part 2 but matched title doesn't (or vice versa).
     fun sequelOf(text: String?): String? {
         val t = " " + (text ?: "").lowercase().replace(Regex("[^a-z0-9 ]"), " ") + " "
@@ -301,16 +304,21 @@ private fun CoverStrip(m: AppModel, f: FileItem) {
     val titleSequel = sequelOf(movie?.title ?: f.titleName)
     val coverMismatch = shown != null && coverSequel != null && coverSequel != titleSequel
     Column(Modifier.clickable {
-        if (m.boxArt.titles.any { it.key == key }) m.open(Screen.BoxArtPick(key)) else m.open(Screen.BoxArt)
+        if (m.boxArt.titles.any { it.key == key }) m.open(Screen.BoxArtPick(key, disc)) else m.open(Screen.BoxArt)
     }, verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
         if (coverMismatch) Text("⚠ Cover may be the wrong movie — it looks like part $coverSequel",
             color = C.warn, fontSize = Type.body, fontWeight = FontWeight.Bold)
         SectionLabel(when {
+            disc -> "Cover — ${chosenMedia(m, f)} poster"
             shown == null -> "Cover — poster (no box yet)"
             estimate -> "Cover — estimated cut, line it up to be sure"
             else -> "Cover — as it will look on the TV"
         })
         Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+            if (disc) {
+                CoverPanel(poster, "FRONT", Modifier.weight(1.4f))
+                return@Row
+            }
             // FRONT
             when {
                 shown != null && bmp != null && folds != null ->
@@ -479,19 +487,28 @@ private fun VerdictLine(m: AppModel, f: FileItem) {
 
 /** VHS or DVD, switchable before marking good (Brian, 2026-12-10). Saved on the
  *  file's decision; the bot names the tape from it on the next publish. */
-@Composable
-private fun MediaSwitch(m: AppModel, f: FileItem) {
+/** The format shown for this file: Brian's pick, else the bot's tape name, else VHS. An .iso is a DVD. */
+private fun chosenMedia(m: AppModel, f: FileItem): String {
     val saved = m.decisionFor(f)?.release
     val isIso = f.name.endsWith(".iso", true)
-    // An .iso is a DVD. A VHS value auto-saved before that was understood
-    // (it showed as "your pick" when Brian never picked it) is ignored and
-    // migrated; only a format Brian taps himself (mediaExplicit) sticks.
-    val chosen = when {
+    // A VHS value auto-saved before .iso meant DVD (it showed as "your pick"
+    // when Brian never picked it) is ignored; only a format Brian taps
+    // himself (mediaExplicit) sticks over the disc itself.
+    return when {
         saved?.media != null && (saved.mediaExplicit || !(isIso && saved.media == "VHS")) -> saved.media
         f.tapeName?.contains("Blu-ray") == true && !isIso -> "Blu-ray"
         isIso || f.tapeName?.contains("DVD") == true -> "DVD"
         else -> "VHS"
     }
+}
+
+/** DVD / Blu-ray: a disc case with a poster, never a videotapes.io VHS sleeve. */
+private fun isDisc(m: AppModel, f: FileItem) = chosenMedia(m, f) in setOf("DVD", "Blu-ray")
+
+@Composable
+private fun MediaSwitch(m: AppModel, f: FileItem) {
+    val isIso = f.name.endsWith(".iso", true)
+    val chosen = chosenMedia(m, f)
     // Save the shown format right away, so going off to pick a match and
     // coming back doesn't reset it. Auto-saves are not marked as his pick.
     LaunchedEffect(f.id) {

@@ -147,7 +147,7 @@ private fun ArtRow(m: AppModel, t: ArtTitle, defaultPoster: String?) {
 
 /** All the boxes found for one movie; tap one to show it on the TV. */
 @Composable
-fun BoxArtPickScreen(m: AppModel, key: String) {
+fun BoxArtPickScreen(m: AppModel, key: String, disc: Boolean = false) {
     val b = m.boxArt
     val t = b.titles.firstOrNull { it.key == key } ?: run { LaunchedEffect(key) { m.back() }; return }
     val picked = b.picks[key]
@@ -155,7 +155,7 @@ fun BoxArtPickScreen(m: AppModel, key: String) {
     var big by remember { mutableStateOf<ArtCandidate?>(null) }
     var bigPoster by remember { mutableStateOf<Tmdb.Poster?>(null) }
     var query by remember(key) { mutableStateOf(t.name) }
-    var tab by remember(key) { mutableStateOf(0) }  // 0 = VHS covers, 1 = posters
+    var tab by remember(key, disc) { mutableStateOf(if (disc) 1 else 0) }  // 0 = VHS covers, 1 = posters; a disc opens on posters
     LaunchedEffect(key) { b.clearSearchFor(key); b.loadInfo(t); b.loadPosters(t) }
     val listed = b.candidatesOf(t)
     val uri = LocalUriHandler.current
@@ -166,10 +166,11 @@ fun BoxArtPickScreen(m: AppModel, key: String) {
             horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
             listOf("VHS covers", "Posters").forEachIndexed { i, label ->
                 val sel = tab == i
-                val enabled = i == 1 || listed.isNotEmpty()
+                val enabled = i == 1 || (!disc && listed.isNotEmpty())
                 Chip(label, sel, { tab = i }, enabled = enabled)
             }
-            if (listed.isEmpty()) Text("No VHS covers found", color = C.muted, fontSize = Type.bodySmall)
+            if (disc) Text("Disc — poster cover, no VHS sleeve", color = C.muted, fontSize = Type.bodySmall)
+            else if (listed.isEmpty()) Text("No VHS covers found", color = C.muted, fontSize = Type.bodySmall)
         }
         LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize().padding(horizontal = Space.sm),
             horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
@@ -177,6 +178,7 @@ fun BoxArtPickScreen(m: AppModel, key: String) {
             item(span = { GridItemSpan(2) }) { MovieContext(m, t) }
             item(span = { GridItemSpan(2) }) { Column {
                 Text(when {
+                    disc -> "This is a disc, so it shows a poster — never a VHS sleeve. Pick the poster below."
                     picked == "none" -> "Showing the TMDB poster. Tap a box to use it instead."
                     picked != null -> "Showing your pick. Tap another box to change it."
                     onTv != null -> "Showing the box on the TV now. Tap another to change it."
@@ -186,7 +188,7 @@ fun BoxArtPickScreen(m: AppModel, key: String) {
                 } + if (listed.any { it.kind != "wrap" }) " Two pictures? Tap the front, then “Use as the back” on the other. " +
                     "Spine on the front or back? Tap that picture, then “Use as spine”." else "", color = C.muted, fontSize = Type.body, modifier = Modifier.padding(vertical = Space.xs))
                 // straighten up the box that's showing: spine lines and trimmed edges
-                if (b.shown(t) != null && picked != "none") TextButton(modifier = Modifier.height(Touch.min), onClick = { m.open(Screen.BoxAlign(key)) }) {
+                if (!disc && b.shown(t) != null && picked != "none") TextButton(modifier = Modifier.height(Touch.min), onClick = { m.open(Screen.BoxAlign(key)) }) {
                     Text("Edit lineup — spine and edges", color = C.gold)
                 }
                 b.spines[key]?.let { (sp, _) ->
@@ -216,7 +218,7 @@ fun BoxArtPickScreen(m: AppModel, key: String) {
             }
             // which TMDB poster goes on the VHS sleeve when there's no real box
             if (tab == 1) item(span = { GridItemSpan(2) }) {
-                PosterPicker(m, t, showsPoster = picked == "none" || b.shown(t) == null,
+                PosterPicker(m, t, showsPoster = disc || picked == "none" || b.shown(t) == null,
                         onPicked = { m.showToast("Poster saved"); m.back() }) { big = null; bigPoster = it }
             }
             // look for a box yourself: any words, or paste an Archive link or item id
@@ -300,7 +302,7 @@ private fun PosterPicker(m: AppModel, t: ArtTitle, showsPoster: Boolean, onPicke
     val mine = b.posterPicks[t.key]
     Column(Modifier.padding(top = Space.xs), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
         SectionLabel("Posters")
-        Text(if (showsPoster) "This movie shows a poster on a VHS sleeve. Tap one to use it; tap the picture to see it bigger."
+        Text(if (showsPoster) "This movie shows a poster. Tap one to use it; tap the picture to see it bigger."
             else "Only used if this movie has no real box (or you pick \"No box: use the poster\"). Tap one to use it.",
             color = C.muted, fontSize = Type.bodySmall)
         b.postersNote[t.key]?.takeIf { it.isNotEmpty() }?.let { Text(it, color = C.muted, fontSize = Type.bodySmall) }
