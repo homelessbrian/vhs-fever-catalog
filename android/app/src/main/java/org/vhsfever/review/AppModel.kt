@@ -836,14 +836,29 @@ class AppModel(private val ctx: Context) {
         if (s is Screen.Review) persistResume(s.fileId)
     }
 
-    /** Next file in the current list after [fileId], skipping ones already decided. */
-    fun nextAfter(fileId: String, onlyUnreviewed: Boolean = true): FileItem? {
-        pile?.let { p ->
-            val list = pileList(p)
+    /**
+     * Next file in the current list after [fileId], skipping ones already decided.
+     * Marking Good/Bad removes the tape from its pile before this is called, so
+     * position is found by queue order, not by looking the marked tape up in the
+     * list — the next tape slides into its place. (Looking it up failed and the
+     * old fallback restarted at the beginning of the pile.)
+     * [moveToNextPile] is false for look-aheads (poster preload) so peeking at
+     * the last tape doesn't switch piles or clear the resume spot.
+     */
+    fun nextAfter(fileId: String, onlyUnreviewed: Boolean = true, moveToNextPile: Boolean = true): FileItem? {
+        val file = byId[fileId]
+        fun after(list: List<FileItem>): FileItem? {
             val i = list.indexOfFirst { it.id == fileId }
-            val next = list.drop(i + 1).firstOrNull { !onlyUnreviewed || decisionFor(it)?.status == null }
-                ?: if (i < 0) list.firstOrNull { decisionFor(it)?.status == null } else null
-            if (next != null) return next
+            val rest = when {
+                i >= 0 -> list.drop(i + 1)
+                file != null -> list.filter { order.compare(it, file) > 0 }
+                else -> list
+            }
+            return rest.firstOrNull { !onlyUnreviewed || decisionFor(it)?.status == null }
+        }
+        pile?.let { p ->
+            after(pileList(p))?.let { return it }
+            if (!moveToNextPile) return null
             // Pile done: fall through to the next pile that still needs him.
             for (np in Pile.entries.drop(p.ordinal + 1)) pileList(np).firstOrNull()?.let { pile = np; return it }
             clearResume()   // every pile is done: nothing to come back to
@@ -852,14 +867,17 @@ class AppModel(private val ctx: Context) {
         val q = files.asSequence().filter { visibleInQueue(it) }
             .filter { mode == QueueMode.ALL || mode == QueueMode.DONE || mode == QueueMode.CURTAIN || inMode(it, mode) || it.id == fileId }
             .sortedWith(order).toList()
-        val i = q.indexOfFirst { it.id == fileId }
-        return q.drop(i + 1).firstOrNull { !onlyUnreviewed || decisionFor(it)?.status == null }
+        return after(q)
     }
 
     fun previousBefore(fileId: String): FileItem? {
-        val q = queue().ifEmpty { files }
+        val file = byId[fileId]
+        val q = pile?.let { pileList(it) } ?: queue().ifEmpty { files }
         val i = q.indexOfFirst { it.id == fileId }
-        return if (i > 0) q[i - 1] else null
+        if (i > 0) return q[i - 1]
+        if (i == 0) return null
+        // Tape left the list (just decided): nearest one before where it sat.
+        return file?.let { f -> q.lastOrNull { order.compare(it, f) < 0 } }
     }
 
     fun siblingsCount(f: FileItem): Pair<Int, Int> {

@@ -107,7 +107,7 @@ fun ReviewScreen(m: AppModel, fileId: String) {
     LaunchedEffect(fileId) {
         if (!m.boxArt.loaded) m.boxArt.load()
         // Preload the next title's poster so advancing feels instant.
-        m.nextAfter(f.id)?.let { n ->
+        m.nextAfter(f.id, moveToNextPile = false)?.let { n ->
             val key = m.movieFor(n).first?.tmdbId?.takeIf { it > 0 }?.let { "tmdb:$it" } ?: "title:${n.titleId}"
             val t = m.boxArt.titles.firstOrNull { it.key == key }
             val url = t?.let { m.boxArt.shown(it)?.thumb } ?: m.movieFor(n).first?.poster
