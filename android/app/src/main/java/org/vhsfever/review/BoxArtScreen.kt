@@ -145,7 +145,7 @@ private fun ArtRow(m: AppModel, t: ArtTitle, defaultPoster: String?) {
     }
 }
 
-/** All the boxes found for one movie; tap one to show it on the TV. */
+/** Pick the cover: every choice on one scroll, artwork first — no tabs to hunt through. */
 @Composable
 fun BoxArtPickScreen(m: AppModel, key: String, disc: Boolean = false) {
     val b = m.boxArt
@@ -155,94 +155,147 @@ fun BoxArtPickScreen(m: AppModel, key: String, disc: Boolean = false) {
     var big by remember { mutableStateOf<ArtCandidate?>(null) }
     var bigPoster by remember { mutableStateOf<Tmdb.Poster?>(null) }
     var query by remember(key) { mutableStateOf(t.name) }
-    var tab by remember(key, disc) { mutableStateOf(if (disc) 1 else 0) }  // 0 = VHS covers, 1 = posters; a disc opens on posters
     LaunchedEffect(key) { b.clearSearchFor(key); b.loadInfo(t); b.loadPosters(t) }
     val listed = b.candidatesOf(t)
     val uri = LocalUriHandler.current
+    val showsPoster = disc || picked == "none" || b.shown(t) == null
+    val mine = b.posterPicks[key]
+    val tmdbPosters = b.tmdbPosters[key].orEmpty()
+    val imdb = b.info[key]?.imdbId
+    val altPosters = listOfNotNull(
+        imdb?.let { "btttr.cc clean" to "https://btttr.cc/poster-n/imdb/poster-default/$it.jpg?tag=none" },
+        imdb?.let { "Metahub" to "https://images.metahub.space/poster/medium/$it/img" },
+    )
     Column(Modifier.fillMaxSize()) {
         TopBar(t.name, listOfNotNull(t.year, if (listed.size == 1) "1 version" else "${listed.size} versions").joinToString(" · "), { m.back() })
-        if (b.status.isNotEmpty()) Text(b.status, color = C.muted, fontSize = Type.body, modifier = Modifier.padding(horizontal = Space.md))
-        Row(Modifier.padding(horizontal = Space.md, vertical = Space.xs),
-            horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
-            listOf("VHS covers", "Posters").forEachIndexed { i, label ->
-                val sel = tab == i
-                val enabled = i == 1 || (!disc && listed.isNotEmpty())
-                Chip(label, sel, { tab = i }, enabled = enabled)
-            }
-            if (disc) Text("Disc — poster cover, no VHS sleeve", color = C.muted, fontSize = Type.bodySmall)
-            else if (listed.isEmpty()) Text("No VHS covers found", color = C.muted, fontSize = Type.bodySmall)
-        }
-        LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize().padding(horizontal = Space.sm),
+        if (b.status.isNotEmpty()) Text(b.status, color = C.muted, fontSize = Type.bodySmall, modifier = Modifier.padding(horizontal = Space.md))
+        // 6 columns: posters take 2 (three across), VHS boxes take 3 (two across), headings all 6.
+        LazyVerticalGrid(GridCells.Fixed(6), Modifier.fillMaxSize().padding(horizontal = Space.sm),
             horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-            // which movie and which tape this is, so the right version's box gets picked
-            item(span = { GridItemSpan(2) }) { MovieContext(m, t) }
-            item(span = { GridItemSpan(2) }) { Column {
-                Text(when {
-                    disc -> "This is a disc, so it shows a poster — never a VHS sleeve. Pick the poster below."
-                    picked == "none" -> "Showing the TMDB poster. Tap a box to use it instead."
-                    picked != null -> "Showing your pick. Tap another box to change it."
-                    onTv != null -> "Showing the box on the TV now. Tap another to change it."
-                    t.sure -> "Best pick is highlighted. Tap any box to use it."
-                    listed.isEmpty() -> "No boxes found yet — the TV shows the TMDB poster. Try searching below."
-                    else -> "The bot isn't sure. Tap the right box — a full wrap gives the TV a real back and spine too."
-                } + if (listed.any { it.kind != "wrap" }) " Two pictures? Tap the front, then “Use as the back” on the other. " +
-                    "Spine on the front or back? Tap that picture, then “Use as spine”." else "", color = C.muted, fontSize = Type.body, modifier = Modifier.padding(vertical = Space.xs))
-                // straighten up the box that's showing: spine lines and trimmed edges
-                if (!disc && b.shown(t) != null && picked != "none") TextButton(modifier = Modifier.height(Touch.min), onClick = { m.open(Screen.BoxAlign(key)) }) {
-                    Text("Edit lineup — spine and edges", color = C.gold)
+            // what's showing now, compact, with the lineup editor right beside it
+            item(span = { GridItemSpan(6) }) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.md)).background(C.panel).padding(Space.xs),
+                    horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(44.dp, 66.dp).clip(RoundedCornerShape(Radius.sm)).background(C.panel2), contentAlignment = Alignment.Center) {
+                        val shown = b.shown(t)
+                        when {
+                            !showsPoster && shown != null -> CoverImage(shown.thumb, Modifier.fillMaxSize(), alignment = frontSide(shown, b.isFlipped(key, shown)))
+                            b.info[key]?.poster != null -> CoverImage(b.info[key]!!.poster!!, Modifier.fillMaxSize())
+                            else -> Text("No\ncover", color = C.muted, fontSize = Type.bodySmall)
+                        }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+                        Text(when {
+                            disc -> "Disc — poster cover, no VHS sleeve"
+                            picked == "none" -> "Showing the poster on a VHS sleeve"
+                            picked != null -> "Showing your pick"
+                            onTv != null -> "Showing the box on the TV now"
+                            listed.isEmpty() -> "No VHS covers found — showing the poster"
+                            t.sure -> "Best pick is highlighted"
+                            else -> "The bot isn't sure — tap the right box"
+                        }, color = C.text, fontSize = Type.body, fontWeight = FontWeight.SemiBold)
+                        Text("Tap any cover below to use it. Tap a picture to see it bigger.",
+                            color = C.muted, fontSize = Type.bodySmall)
+                    }
+                    if (!disc && b.shown(t) != null && picked != "none")
+                        TextButton(modifier = Modifier.height(Touch.min), onClick = { m.open(Screen.BoxAlign(key)) }) {
+                            Text("Edit\nlineup", color = C.gold, fontSize = Type.bodySmall)
+                        }
+                }
+            }
+            if (!disc) {
+                item(span = { GridItemSpan(6) }) { SectionLabel("VHS covers") }
+                if (listed.isEmpty()) item(span = { GridItemSpan(6) }) {
+                    Text("No boxes found yet — pick a poster below, or search the Archive at the bottom.",
+                        color = C.muted, fontSize = Type.bodySmall)
+                }
+                items(listed, key = { it.id }, span = { GridItemSpan(3) }) { c ->
+                    val chosen = picked == c.id || (picked == null && onTv == c.id)
+                    ArtCard(c, chosen = chosen || (t.botPick == c.id && t.sure), bot = t.botPick == c.id && t.sure, onTv = onTv == c.id, flipped = b.isFlipped(key, c),
+                        isBack = b.backs[key]?.id == c.id, isSpine = b.spines[key]?.first?.id == c.id,
+                        onPick = { if (!chosen) { b.pick(key, c.id, c.takeIf { it.source == "manual" }); m.showToast("Cover saved"); m.back() } }, onLook = { big = c },
+                        onBack = if (chosen || c.kind == "wrap") null else ({ b.setBack(key, if (b.backs[key]?.id == c.id) null else c) }))
+                }
+                item(span = { GridItemSpan(3) }) {
+                    val chosen = picked == "none"
+                    Column(Modifier.clip(RoundedCornerShape(Radius.md)).background(C.panel)
+                        .border(if (chosen) 3.dp else 1.dp, if (chosen) C.gold else C.line, RoundedCornerShape(Radius.md))
+                        .clickable { b.pick(key, "none"); m.showToast("Poster saved"); m.back() }.padding(Space.xs)) {
+                        Box(Modifier.fillMaxWidth().aspectRatio(0.62f).clip(RoundedCornerShape(Radius.sm)).background(C.panel2),
+                            contentAlignment = Alignment.Center) { Text("Poster\non a VHS sleeve", color = C.muted, fontSize = Type.body) }
+                        Text("No box: use the poster", color = C.text, fontSize = Type.body, modifier = Modifier.padding(top = Space.xs))
+                    }
+                }
+                if (picked != null) item(span = { GridItemSpan(6) }) {
+                    TextButton(modifier = Modifier.height(Touch.min), onClick = { b.pick(key, null); m.showToast("Bot will choose"); m.back() }) { Text("Let the bot choose again", color = C.gold) }
                 }
                 b.spines[key]?.let { (sp, _) ->
-                    TextButton(modifier = Modifier.height(Touch.min), onClick = { m.open(Screen.BoxSpine(key, sp.id)) }) { Text("Change where the spine is", color = C.gold) }
+                    item(span = { GridItemSpan(6) }) {
+                        TextButton(modifier = Modifier.height(Touch.min), onClick = { m.open(Screen.BoxSpine(key, sp.id)) }) { Text("Change where the spine is", color = C.gold) }
+                    }
                 }
+            }
+            item(span = { GridItemSpan(6) }) { Column {
+                SectionLabel(if (disc) "Posters" else "Posters — for when there's no box")
+                if (!showsPoster) Text("Only used if there's no real box, or you pick \"No box: use the poster\" above.",
+                    color = C.muted, fontSize = Type.bodySmall)
+                b.postersNote[key]?.takeIf { it.isNotEmpty() }?.let { Text(it, color = C.muted, fontSize = Type.bodySmall) }
             } }
-            if (tab == 0) items(listed, key = { it.id }) { c ->
-                val chosen = picked == c.id || (picked == null && onTv == c.id)
-                ArtCard(c, chosen = chosen || (t.botPick == c.id && t.sure), bot = t.botPick == c.id && t.sure, onTv = onTv == c.id, flipped = b.isFlipped(key, c),
-                    isBack = b.backs[key]?.id == c.id, isSpine = b.spines[key]?.first?.id == c.id,
-                    onPick = { if (!chosen) { b.pick(key, c.id, c.takeIf { it.source == "manual" }); m.showToast("Cover saved"); m.back() } }, onLook = { big = c },
-                    onBack = if (chosen || c.kind == "wrap") null else ({ b.setBack(key, if (b.backs[key]?.id == c.id) null else c) }))
-            }
-            if (tab == 0) item {
-                // keep the poster instead of any box
-                val chosen = picked == "none"
-                Column(Modifier.clip(RoundedCornerShape(Radius.md)).background(C.panel)
-                    .border(if (chosen) 3.dp else 1.dp, if (chosen) C.gold else C.line, RoundedCornerShape(Radius.md))
-                    .clickable { b.pick(key, "none"); m.showToast("Poster saved"); m.back() }.padding(Space.xs)) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(0.62f).clip(RoundedCornerShape(Radius.sm)).background(C.panel2),
-                        contentAlignment = Alignment.Center) { Text("Poster\non a VHS sleeve", color = C.muted, fontSize = Type.body) }
-                    Text("No box: use the poster", color = C.text, fontSize = Type.body, modifier = Modifier.padding(top = Space.xs))
+            item(span = { GridItemSpan(2) }) {
+                PosterTile(chosen = mine == null, label = "Usual poster",
+                    onPick = { if (mine != null) { b.setPoster(key, null); m.showToast("Poster saved"); m.back() } }) {
+                    Box(Modifier.fillMaxSize().background(C.panel2), contentAlignment = Alignment.Center) {
+                        Text("Usual\nposter", color = C.muted, fontSize = Type.body)
+                    }
                 }
             }
-            if (tab == 0 && picked != null) item(span = { GridItemSpan(2) }) {
-                TextButton(modifier = Modifier.height(Touch.min), onClick = { b.pick(key, null); m.showToast("Bot will choose"); m.back() }) { Text("Let the bot choose again", color = C.gold) }
-            }
-            // which TMDB poster goes on the VHS sleeve when there's no real box
-            if (tab == 1) item(span = { GridItemSpan(2) }) {
-                PosterPicker(m, t, showsPoster = disc || picked == "none" || b.shown(t) == null,
-                        onPicked = { m.showToast("Poster saved"); m.back() }) { big = null; bigPoster = it }
-            }
-            // look for a box yourself: any words, or paste an Archive link or item id
-            if (tab == 0) item(span = { GridItemSpan(2) }) {
-                Column(Modifier.padding(top = Space.xs), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    SectionLabel("Search the Archive yourself")
-                    OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true,
-                        placeholder = { Text("Words, or paste an Archive link") },
-                        trailingIcon = { IconButton(onClick = { b.searchArchive(query, key) }, enabled = !b.searching) {
-                            Icon(Icons.Filled.Search, "Search", tint = C.gold) } },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { b.searchArchive(query, key) }),
-                        colors = fieldColors(), shape = RoundedCornerShape(Radius.md), modifier = Modifier.fillMaxWidth())
-                    if (b.searchNote.isNotEmpty()) Text(b.searchNote, color = C.muted, fontSize = Type.bodySmall)
-                    if (b.searchResults.isNotEmpty()) Text("Tap a picture to use it. A tall picture becomes the front; " +
-                        "a wide scan of the whole sleeve gives the back and spine too.", color = C.muted, fontSize = Type.bodySmall)
+            if (mine != null && tmdbPosters.none { it.path == mine } && !mine.startsWith("https://"))
+                item(span = { GridItemSpan(2) }) {
+                    PosterTile(chosen = true, onPick = {}, label = "TMDB") {
+                        CoverImage("https://image.tmdb.org/t/p/w342$mine", Modifier.fillMaxSize())
+                    }
+                }
+            items(altPosters, key = { it.second }, span = { GridItemSpan(2) }) { (label, url) ->
+                PosterTile(chosen = mine == url, label = label,
+                    onPick = { if (mine != url) { b.setPoster(key, url); m.showToast("Poster saved"); m.back() } }) {
+                    CoverImage(url, Modifier.fillMaxSize())
                 }
             }
-            if (tab == 0) items(b.searchResults.filter { r -> listed.none { it.id == r.id } }, key = { "s-" + it.id }) { c ->
-                ArtCard(c, chosen = picked == c.id, bot = false, onTv = false, isBack = b.backs[key]?.id == c.id,
-                    isSpine = b.spines[key]?.first?.id == c.id,
-                    onPick = { b.pick(key, c.id, c); m.showToast("Cover saved"); m.back() }, onLook = { big = c },
-                    onBack = { b.setBack(key, if (b.backs[key]?.id == c.id) null else c) })
+            items(tmdbPosters, key = { it.path }, span = { GridItemSpan(2) }) { p ->
+                PosterTile(chosen = mine == p.path, label = "TMDB",
+                    onPick = { if (mine != p.path) { b.setPoster(key, p.path); m.showToast("Poster saved"); m.back() } },
+                    tag = if (p.language == null) "NO WORDS" else null) {
+                    CoverImage(p.thumb, Modifier.fillMaxSize().clickable { bigPoster = p })
+                }
             }
+            if (tmdbPosters.isNotEmpty()) item(span = { GridItemSpan(6) }) {
+                Text("${tmdbPosters.size} posters on TMDB, plus other sources above", color = C.muted, fontSize = Type.bodySmall)
+            }
+            if (!disc) {
+                item(span = { GridItemSpan(6) }) {
+                    Column(Modifier.padding(top = Space.xs), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                        SectionLabel("Search the Archive yourself")
+                        OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true,
+                            placeholder = { Text("Words, or paste an Archive link") },
+                            trailingIcon = { IconButton(onClick = { b.searchArchive(query, key) }, enabled = !b.searching) {
+                                Icon(Icons.Filled.Search, "Search", tint = C.gold) } },
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { b.searchArchive(query, key) }),
+                            colors = fieldColors(), shape = RoundedCornerShape(Radius.md), modifier = Modifier.fillMaxWidth())
+                        if (b.searchNote.isNotEmpty()) Text(b.searchNote, color = C.muted, fontSize = Type.bodySmall)
+                        if (b.searchResults.isNotEmpty()) Text("Tap a picture to use it. A tall picture becomes the front; " +
+                            "a wide scan of the whole sleeve gives the back and spine too.", color = C.muted, fontSize = Type.bodySmall)
+                    }
+                }
+                items(b.searchResults.filter { r -> listed.none { it.id == r.id } }, key = { "s-" + it.id }, span = { GridItemSpan(3) }) { c ->
+                    ArtCard(c, chosen = picked == c.id, bot = false, onTv = false, isBack = b.backs[key]?.id == c.id,
+                        isSpine = b.spines[key]?.first?.id == c.id,
+                        onPick = { b.pick(key, c.id, c); m.showToast("Cover saved"); m.back() }, onLook = { big = c },
+                        onBack = { b.setBack(key, if (b.backs[key]?.id == c.id) null else c) })
+                }
+            }
+            // the movie itself, compact, after the artwork it explains
+            item(span = { GridItemSpan(6) }) { MovieContext(m, t) }
         }
     }
     bigPoster?.let { p ->
@@ -294,55 +347,9 @@ fun BoxArtPickScreen(m: AppModel, key: String, disc: Boolean = false) {
     }
 }
 
-/** The movie's TMDB posters to choose from; the picked one goes on the VHS sleeve whenever there's no real box. */
-@Composable
-private fun PosterPicker(m: AppModel, t: ArtTitle, showsPoster: Boolean, onPicked: () -> Unit, onLook: (Tmdb.Poster) -> Unit) {
-    val b = m.boxArt
-    val list = b.tmdbPosters[t.key].orEmpty()
-    val mine = b.posterPicks[t.key]
-    Column(Modifier.padding(top = Space.xs), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-        SectionLabel("Posters")
-        Text(if (showsPoster) "This movie shows a poster. Tap one to use it; tap the picture to see it bigger."
-            else "Only used if this movie has no real box (or you pick \"No box: use the poster\"). Tap one to use it.",
-            color = C.muted, fontSize = Type.bodySmall)
-        b.postersNote[t.key]?.takeIf { it.isNotEmpty() }?.let { Text(it, color = C.muted, fontSize = Type.bodySmall) }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-            // the poster the TV picks by itself: btttr.cc's, or TMDB's main one
-            PosterTile(chosen = mine == null, onPick = { if (mine != null) { b.setPoster(t.key, null); onPicked() } }) {
-                Box(Modifier.fillMaxSize().background(C.panel2), contentAlignment = Alignment.Center) {
-                    Text("Usual\nposter", color = C.muted, fontSize = Type.body)
-                }
-            }
-            if (mine != null && list.none { it.path == mine } && !mine.startsWith("https://"))
-                PosterTile(chosen = true, onPick = {}, label = "TMDB") {
-                CoverImage("https://image.tmdb.org/t/p/w342$mine", Modifier.fillMaxSize())
-            }
-            // Other poster sources, by IMDb id / Archive item.
-            val imdb = b.info[t.key]?.imdbId
-            val alt = listOfNotNull(
-                imdb?.let { "btttr.cc clean" to "https://btttr.cc/poster-n/imdb/poster-default/$it.jpg?tag=none" },
-                imdb?.let { "Metahub" to "https://images.metahub.space/poster/medium/$it/img" },
-            )
-            alt.forEach { (label, url) ->
-                PosterTile(chosen = mine == url, label = label,
-                    onPick = { if (mine != url) { b.setPoster(t.key, url); onPicked() } }) {
-                    CoverImage(url, Modifier.fillMaxSize())
-                }
-            }
-            list.forEach { p ->
-                PosterTile(chosen = mine == p.path, label = "TMDB", onPick = { if (mine != p.path) { b.setPoster(t.key, p.path); onPicked() } },
-                    tag = if (p.language == null) "NO WORDS" else null) {
-                    CoverImage(p.thumb, Modifier.fillMaxSize().clickable { onLook(p) })
-                }
-            }
-        }
-        if (list.isNotEmpty()) Text("${list.size} posters on TMDB, plus other sources above", color = C.muted, fontSize = Type.bodySmall)
-    }
-}
-
 @Composable
 private fun PosterTile(chosen: Boolean, onPick: () -> Unit, tag: String? = null, label: String? = null, picture: @Composable () -> Unit) {
-    Column(Modifier.size(width = 112.dp, height = 196.dp).clip(RoundedCornerShape(Radius.md)).background(C.panel)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.md)).background(C.panel)
         .border(if (chosen) 3.dp else 1.dp, if (chosen) C.gold else C.line, RoundedCornerShape(Radius.md))
         .clickable(onClick = onPick).padding(Space.xs), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(Radius.sm)).background(Color.Black)) {
@@ -407,12 +414,11 @@ private fun MovieContext(m: AppModel, t: ArtTitle) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.md)).background(C.panel).padding(Space.sm),
         verticalArrangement = Arrangement.spacedBy(Space.xs)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-            Box(Modifier.size(70.dp, 105.dp).clip(RoundedCornerShape(Radius.sm)).background(C.panel2), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(48.dp, 72.dp).clip(RoundedCornerShape(Radius.sm)).background(C.panel2), contentAlignment = Alignment.Center) {
                 if (info?.poster != null) CoverImage(info.poster, Modifier.fillMaxSize())
                 else Text(if (t.tmdb == null) "No TMDB\nmatch" else "…", color = C.muted, fontSize = Type.bodySmall)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
-                SectionLabel("The movie")
                 Text(listOfNotNull(info?.title ?: t.name, (info?.year ?: t.year)?.let { "($it)" }).joinToString(" "),
                     color = C.text, fontSize = Type.bodyLarge, fontWeight = FontWeight.SemiBold)
                 val facts = listOfNotNull(info?.runtime?.let { "$it min" }, info?.genres?.take(3)?.joinToString(", ")?.ifBlank { null })
@@ -426,14 +432,14 @@ private fun MovieContext(m: AppModel, t: ArtTitle) {
             }
         }
         info?.overview?.let {
-            Text(it, color = C.text, fontSize = Type.body, maxLines = if (more) 20 else 3, overflow = TextOverflow.Ellipsis,
+            Text(it, color = C.text, fontSize = Type.body, maxLines = if (more) 20 else 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.heightIn(min = Touch.min).clickable { more = !more }.padding(vertical = Space.xs))
         }
         if (tapes.isNotEmpty() || shots.isNotEmpty()) {
             SectionLabel(if (tapes.size > 1) "Your tapes (${tapes.size})" else "Your tape")
             tapes.take(3).forEach { f ->
-                Text(listOfNotNull(f.name, f.releaseYear, mins(f.durationSec)).joinToString(" · "), color = C.muted, fontSize = Type.body,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                Text(listOfNotNull(f.name, f.releaseYear, mins(f.durationSec)).joinToString(" · "), color = C.muted, fontSize = Type.bodySmall,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.heightIn(min = Touch.min)
                         .clickable { uri.openUri("https://archive.org/details/${f.archiveItem}") }
                         .padding(vertical = Space.xs))
