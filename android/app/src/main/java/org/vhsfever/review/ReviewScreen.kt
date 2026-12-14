@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
@@ -39,6 +40,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -59,6 +62,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import coil.imageLoader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import kotlin.math.roundToInt
@@ -257,12 +262,63 @@ private fun TitleLine(m: AppModel, f: FileItem) {
             } else null
             Text(listOfNotNull(
                 shelf?.let { "on shelf: $it" },
-                f.tapeName, mins(f.durationSec),
+                f.tapeName,
                 if (f.hand) "hand-added" else null,
                 m.foreignReason(f)?.let { "Non-English? $it" },
             ).joinToString(" · "), color = C.muted, fontSize = Type.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        LengthLine(f, movie)
     }
+}
+
+/**
+ * File length next to the matched movie's length, always visible: this is
+ * how Brian tells whether the match can be right. It used to be buried in
+ * the tape line above, where a long tape name pushed it off the end, and
+ * the movie's runtime was stripped from the feed entirely.
+ */
+@Composable
+private fun LengthLine(f: FileItem, movie: Movie?) {
+    var fetched by remember(movie?.key) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(movie?.key) {
+        // Feed runtime when the bot has it; older feeds / Brian's own picks
+        // may not carry it, so ask TMDB once for this movie.
+        if (movie != null && movie.runtimeMin == null && movie.source == "tmdb" &&
+            movie.tmdbId > 0 && Tmdb.available) {
+            fetched = withContext(Dispatchers.IO) {
+                runCatching { Tmdb.details(movie).runtime }.getOrNull()
+            }
+        }
+    }
+    val fileMin = f.durationSec?.let { (it / 60).roundToInt() }
+    val movieMin = movie?.runtimeMin ?: fetched
+    val (text, color) = when {
+        fileMin == null && movieMin == null -> "Length unknown" to C.warn
+        fileMin == null -> "File length ? · Movie $movieMin min" to C.warn
+        movie == null || movie.isNoMatch -> "File $fileMin min · no movie matched yet" to C.muted
+        movieMin == null -> "File $fileMin min · movie length unknown" to C.muted
+        movie.type == "tv" -> "File $fileMin min · episode about $movieMin min" to C.muted
+        else -> {
+            val diff = fileMin - movieMin
+            val pct = kotlin.math.abs(diff).toDouble() / movieMin
+            when {
+                kotlin.math.abs(diff) <= 3 || pct <= 0.04 ->
+                    "File $fileMin min · Movie $movieMin min ✓ lengths match" to C.good
+                pct <= 0.10 -> {
+                    val dir = if (diff < 0) "${-diff} min shorter" else "$diff min longer"
+                    "File $fileMin min · Movie $movieMin min · $dir — close, check the cut" to C.warn
+                }
+                else -> {
+                    val dir = if (diff < 0) "${-diff} min shorter" else "$diff min longer"
+                    "⚠ File $fileMin min · Movie $movieMin min — $dir. Check the match." to C.bad
+                }
+            }
+        }
+    }
+    Text(text, color = color, fontSize = Type.body, fontWeight = FontWeight.Bold,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.sm))
+            .background(C.panel).border(1.dp, C.line, RoundedCornerShape(Radius.sm))
+            .padding(horizontal = Space.xs, vertical = Space.xxs))
 }
 
 /**
@@ -621,6 +677,10 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
     // extra tap to scrub; Smaller shrinks it back to the strip. The Good/Bad
     // buttons sit in the pinned bottom bar, so they stay on screen either way.
     var expanded by remember(f.id) { mutableStateOf(true) }
+    var posMs by remember(f.id) { mutableStateOf(0L) }
+    var durMs by remember(f.id) { mutableStateOf(0L) }
+    var playing by remember(f.id) { mutableStateOf(false) }
+    var scrub by remember(f.id) { mutableStateOf<Float?>(null) }
     val player = remember(f.id) {
         // Same Archive-tuned loading as the TV and the ISO path. The plain
         // defaults (8s timeouts, no cross-protocol redirects, a 50s buffer
@@ -688,6 +748,26 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
         else player.setMediaItem(MediaItem.fromUri(playable.url))
         player.prepare(); player.play()
     }
+    // Our own transport bar, always on screen under the video. The old
+    // controls were Media3's overlay: they auto-hide after a few seconds
+    // and a tap that should bring them back could land on the subtitle /
+    // error layers instead, so in practice there were no controls and no
+    // running time. Nothing here hides, and the seek bar shows
+    // current / total the whole time.
+    LaunchedEffect(player) {
+        while (true) {
+            posMs = player.currentPosition.coerceAtLeast(0)
+            durMs = player.duration.takeIf { it > 0 }
+                ?: ((f.durationSec ?: 0.0) * 1000).toLong()
+            playing = player.isPlaying
+            kotlinx.coroutines.delay(250)
+        }
+    }
+    fun fmtMs(ms: Long): String {
+        val sec = (ms / 1000).coerceAtLeast(0)
+        val h = sec / 3600; val min = (sec % 3600) / 60; val ss = sec % 60
+        return if (h > 0) "%d:%02d:%02d".format(h, min, ss) else "%d:%02d".format(min, ss)
+    }
     val bits = listOfNotNull(
         when {
             sound == null -> null
@@ -699,11 +779,60 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
         if (playable.id != f.id) "MP4 copy" else null,
     )
     val badSound = sound?.verdict in SOUND_PROBLEMS || liveAudio == false
+    @Composable
+    fun Controls() {
+        Column(Modifier.fillMaxWidth().background(C.panel)
+            .padding(horizontal = Space.xs, vertical = Space.xxs),
+            verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+            Row(verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                Box(Modifier.size(48.dp).clip(RoundedCornerShape(Radius.md)).background(C.panel2)
+                    .border(1.dp, C.line, RoundedCornerShape(Radius.md))
+                    .clickable {
+                        if (error != null) retryTick++
+                        else if (player.isPlaying) player.pause() else player.play()
+                    }, contentAlignment = Alignment.Center) {
+                    Text(if (playing) "❚❚" else "▶", color = C.text,
+                        fontSize = Type.bodyLarge, fontWeight = FontWeight.Bold)
+                }
+                Text(fmtMs(scrub?.let { (durMs * it).toLong() } ?: posMs),
+                    color = C.text, fontSize = Type.bodySmall, fontWeight = FontWeight.SemiBold)
+                Slider(
+                    value = scrub ?: if (durMs > 0) (posMs.toFloat() / durMs).coerceIn(0f, 1f) else 0f,
+                    onValueChange = { scrub = it },
+                    onValueChangeFinished = {
+                        scrub?.let { if (durMs > 0) player.seekTo((durMs * it).toLong()) }
+                        scrub = null
+                    },
+                    valueRange = 0f..1f, enabled = durMs > 0,
+                    colors = SliderDefaults.colors(thumbColor = C.gold, activeTrackColor = C.gold,
+                        inactiveTrackColor = C.line),
+                    modifier = Modifier.weight(1f).height(48.dp))
+                Text(fmtMs(durMs), color = C.muted, fontSize = Type.bodySmall)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                listOf("Start" to 0.02, "Mid" to 0.5, "End" to 0.95).forEach { (label, frac) ->
+                    VfLinkButton(label, onClick = {
+                        if (durMs > 0) { player.seekTo((durMs * frac).toLong()); player.play() }
+                    }, background = C.panel2)
+                }
+                Text(bits.joinToString(" · "), color = if (badSound) C.warn else C.muted,
+                    fontSize = Type.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f))
+                VfLinkButton(if (expanded) "Smaller ▾" else "Enlarge ▸",
+                    onClick = { expanded = !expanded }, background = C.panel2)
+            }
+        }
+    }
     if (!expanded) {
         Column {
             Box(Modifier.fillMaxWidth().height(96.dp).background(Color.Black), contentAlignment = Alignment.Center) {
                 AndroidView(factory = { PlayerView(it).apply { this.player = player; useController = false } },
                     update = { it.player = player }, modifier = Modifier.fillMaxSize())
+                Box(Modifier.fillMaxSize().clickable(
+                    interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                    if (player.isPlaying) player.pause() else player.play() })
                 error?.let { msg ->
                     Column(Modifier.align(Alignment.Center).padding(Space.md),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -717,19 +846,14 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().background(C.panel).padding(horizontal = Space.xs, vertical = Space.xxs),
-                horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
-                Text(listOfNotNull(mins(f.durationSec), bits.joinToString(" · ").ifEmpty { null }).joinToString(" · "),
-                    color = if (badSound) C.warn else C.muted, fontSize = Type.bodySmall, maxLines = 1, modifier = Modifier.weight(1f))
-                VfLinkButton("Enlarge ▸", onClick = { expanded = true }, background = C.panel2)
-            }
+            Controls()
         }
         return
     }
     Column {
         Box(Modifier.fillMaxWidth().background(Color.Black), contentAlignment = Alignment.Center) {
             Box(Modifier.heightIn(max = 180.dp).aspectRatio(16f / 9f)) {
-                AndroidView(factory = { PlayerView(it).apply { this.player = player; useController = true } },
+                AndroidView(factory = { PlayerView(it).apply { this.player = player; useController = false } },
                     update = { it.player = player }, modifier = Modifier.fillMaxSize())
                 discSub?.let { ds ->
                     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -742,6 +866,9 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
                                 .size(width = scaleX * ds.width, height = scaleY * ds.height))
                     }
                 }
+                Box(Modifier.fillMaxSize().clickable(
+                    interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                    if (player.isPlaying) player.pause() else player.play() })
                 error?.let { msg ->
                     Column(Modifier.align(Alignment.Center).padding(Space.md),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -756,6 +883,7 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
                 }
             }
         }
+        Controls()
         var discOpen by remember(f.id) { mutableStateOf(false) }
         if (titles.size > 1 || discTracks.size > 1 || subTracks.isNotEmpty())
             Row(Modifier.fillMaxWidth().background(C.panel).padding(horizontal = Space.xs, vertical = Space.xxs)) {
@@ -812,16 +940,6 @@ fun VideoPlayer(m: AppModel, f: FileItem) {
                     }
                 })
             }
-        }
-        Row(Modifier.fillMaxWidth().background(C.panel).padding(horizontal = Space.xs, vertical = Space.xxs),
-            horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
-            listOf("Start" to 0.02, "Mid" to 0.5, "End" to 0.95).forEach { (label, frac) ->
-                VfLinkButton(label, onClick = { val dur = player.duration; if (dur > 0) player.seekTo((dur * frac).toLong()) },
-                    background = C.panel2)
-            }
-            Spacer(Modifier.weight(1f))
-            VfLinkButton("Smaller ▾", onClick = { expanded = false }, background = C.panel2)
-            Text(bits.joinToString(" · "), color = if (badSound) C.warn else C.muted, fontSize = Type.bodySmall, maxLines = 1)
         }
     }
 }

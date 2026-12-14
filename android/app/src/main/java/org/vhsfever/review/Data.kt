@@ -53,6 +53,7 @@ data class Movie(
     val tooNew: Boolean = false,
     val source: String = "tmdb",    // tmdb | manual (named by the reviewer) | none (reviewer said no match)
     val genres: List<String> = emptyList(),
+    val runtimeMin: Int? = null,   // TMDB runtime, to check the file's length against the match
 ) {
     /** The reviewer said nothing on TMDB matches this file. */
     val isNoMatch get() = source == "none"
@@ -66,7 +67,7 @@ data class Movie(
     }
 
     fun toJson(): JSONObject = JSONObject().put("tmdb_id", tmdbId).put("type", type).put("title", title)
-        .put("year", year).put("poster", poster).put("imdb_id", imdbId).put("source", source)
+        .put("year", year).put("poster", poster).put("imdb_id", imdbId).put("source", source).put("runtime", runtimeMin)
         .put("genres", JSONArray(genres))
 
     companion object {
@@ -80,13 +81,15 @@ data class Movie(
         fun fromJson(o: JSONObject?): Movie? = o?.let {
             Movie(it.optInt("tmdb_id"), it.optString("type", "movie"), it.optString("title"),
                 it.optStringOrNull("year"), it.optStringOrNull("poster"), null, it.optStringOrNull("imdb_id"),
-                source = it.optString("source", "tmdb"), genres = it.optJSONArray("genres").strings())
+                source = it.optString("source", "tmdb"), genres = it.optJSONArray("genres").strings(),
+                runtimeMin = it.optInt("runtime").takeIf { r -> r > 0 })
         }
 
         /** The bot's movie info (tmdb_id, title, year, genres, poster, overview). */
         fun fromBot(o: JSONObject?): Movie? = o?.takeIf { it.optInt("tmdb_id") > 0 }?.let {
             Movie(it.optInt("tmdb_id"), it.optString("type", "movie"), it.optString("title"), it.optStringOrNull("year"),
-                it.optStringOrNull("poster"), it.optStringOrNull("overview"), genres = it.optJSONArray("genres").strings())
+                it.optStringOrNull("poster"), it.optStringOrNull("overview"), genres = it.optJSONArray("genres").strings(),
+                runtimeMin = it.optInt("runtime").takeIf { r -> r > 0 })
         }
     }
 }
@@ -402,6 +405,7 @@ private fun parseCandidates(r: com.google.gson.stream.JsonReader): List<Movie> {
         var releaseDate: String? = null
         var poster: String? = null
         var overview: String? = null
+        var runtimeMin: Int? = null
         var yearConsistentSeen = false
         var yearConsistent: Boolean? = null
         if (r.peek() == com.google.gson.stream.JsonToken.BEGIN_OBJECT) {
@@ -414,6 +418,7 @@ private fun parseCandidates(r: com.google.gson.stream.JsonReader): List<Movie> {
                     "release_date" -> releaseDate = r.nextStringOrNull()
                     "poster" -> poster = r.nextStringOrNull()
                     "overview" -> overview = r.nextStringOrNull()
+                    "runtime" -> runtimeMin = r.nextIntOrNull()?.takeIf { it > 0 }
                     "year_consistent" -> {
                         yearConsistentSeen = true
                         yearConsistent = when (r.peek()) {
@@ -430,7 +435,7 @@ private fun parseCandidates(r: com.google.gson.stream.JsonReader): List<Movie> {
         } else r.skipValue()
         if (mediaType in setOf("movie", "tv") && tmdbId > 0) {
             out += Movie(tmdbId, mediaType, title, releaseDate?.take(4), poster, overview, null,
-                yearConsistentSeen && yearConsistent != null && yearConsistent == false)
+                yearConsistentSeen && yearConsistent != null && yearConsistent == false, runtimeMin = runtimeMin)
         }
     }
     r.endArray()
@@ -447,6 +452,7 @@ private fun parseBotMovie(r: com.google.gson.stream.JsonReader): Movie? {
     var poster: String? = null
     var overview: String? = null
     var genres: List<String> = emptyList()
+    var runtimeMin: Int? = null
     r.beginObject()
     while (r.hasNext()) {
         when (r.nextName()) {
@@ -457,12 +463,13 @@ private fun parseBotMovie(r: com.google.gson.stream.JsonReader): Movie? {
             "poster" -> poster = r.nextStringOrNull()
             "overview" -> overview = r.nextStringOrNull()
             "genres" -> genres = r.readStrings()
+            "runtime" -> runtimeMin = r.nextIntOrNull()?.takeIf { it > 0 }
             else -> r.skipValue()
         }
     }
     r.endObject()
     if (tmdbId <= 0) return null
-    return Movie(tmdbId, type, title, year, poster, overview, genres = genres)
+    return Movie(tmdbId, type, title, year, poster, overview, genres = genres, runtimeMin = runtimeMin)
 }
 
 private fun parseEdition(r: com.google.gson.stream.JsonReader, segments: MutableList<SegFiles>) {

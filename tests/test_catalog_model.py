@@ -563,15 +563,17 @@ class SlimReviewerFeed(unittest.TestCase):
         self.assertEqual(t["tmdb"]["ceiling"], 1995)
         c = t["tmdb"]["c"][0]
         self.assertEqual(set(c), {"tmdb_id", "title", "media_type", "release_date", "poster",
-                                  "year_consistent"})
+                                  "year_consistent", "runtime"})
+        self.assertEqual(c["runtime"], 78)
         # The guess loses its backdrop (never shown); the confirmed movie
-        # keeps its backdrop for the TV app. Neither needs imdb_id/runtime.
+        # keeps its backdrop for the TV app. Neither needs imdb_id, but
+        # runtime stays: the review card compares file vs movie length.
         self.assertNotIn("backdrop", t["guess"])
         self.assertNotIn("imdb_id", t["guess"])
-        self.assertNotIn("runtime", t["guess"])
+        self.assertEqual(t["guess"]["runtime"], 78)
         self.assertEqual(t["movie"]["backdrop"], "b")
         self.assertNotIn("imdb_id", t["movie"])
-        self.assertNotIn("runtime", t["movie"])
+        self.assertEqual(t["movie"]["runtime"], 78)
         # The story line on the review card still has its overview.
         self.assertEqual(t["movie"]["overview"], "A story")
         self.assertEqual(t["guess"]["overview"], "A story")

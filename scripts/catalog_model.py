@@ -1502,7 +1502,7 @@ def build_reviewer_feed(model_dir: str) -> dict[str, Any]:
 # items / dur) and before writing reviewer-feed.json.
 _TITLE_DROP = ("similar", "hint", "years", "series", "dash", "cats", "nrec", "nsrc")
 _TMDB_DROP = ("status", "q", "kind", "src", "conf", "found_with")
-_CANDIDATE_KEEP = ("tmdb_id", "title", "media_type", "release_date", "poster", "year_consistent")
+_CANDIDATE_KEEP = ("tmdb_id", "title", "media_type", "release_date", "poster", "year_consistent", "runtime")
 _REC_DROP = ("also", "name", "items", "flags", "why", "dur", "ident", "parts", "tv")
 
 
@@ -1528,14 +1528,16 @@ def slim_reviewer_feed(feed: dict[str, Any]) -> dict[str, Any]:
             for k in [k for k in c if k not in _CANDIDATE_KEEP]:
                 c.pop(k, None)
         # The guess's backdrop is never shown (the TV only takes the
-        # confirmed movie's backdrop); neither guess nor movie needs the
-        # IMDb id or runtime in the feed. The story line on the review card
+        # confirmed movie's backdrop), and neither guess nor movie needs the
+        # IMDb id in the feed. Runtime stays: the review card shows file
+        # length next to movie length so a wrong match is obvious. The
+        # story line on the review card
         # still gets its overview from guess/movie. The one visible loss is
         # the expandable story blurb on a suggestion row in the movie
         # picker (it came only from the candidate overview); the row still
         # shows title, year, poster and genres, and picking still works.
-        for key, drop in (("guess", ("backdrop", "imdb_id", "runtime")),
-                          ("movie", ("imdb_id", "runtime"))):
+        for key, drop in (("guess", ("backdrop", "imdb_id")),
+                          ("movie", ("imdb_id",))):
             info = t.get(key)
             if info:
                 for k in drop:
