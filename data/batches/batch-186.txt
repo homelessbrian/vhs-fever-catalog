@@ -1,0 +1,29 @@
+# Batch 186: 27 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+g-street-live-v-2.18-glens-room-twin-peaks
+g-street-live-v-2.17
+g-street-live-v-2.16
+g-street-live-v-2.15-cruising
+g-street-live-v-2.14
+g-street-live-v-2.13-alien-3
+g-street-live-v-2.12
+g-street-live-v-2.11
+g-street-live-v-2.10
+g-street-live-v-2.7
+g-street-live-v-2.6
+g-street-live-v-2.5
+g-street-live-v-2.4
+g-street-live-v-2.3
+g-street-live-v-2.2
+g-street-live-v-2.1
+g-street-live-1.12
+g-street-live-1.11
+g-street-live-1.09
+g-street-live-1.08
+g-street-live-1.07
+g-street-live-1.06
+g-street-live-1.05
+g-street-live-1.04
+g-street-live-1.03
+g-street-live-1.02
+g-street-live-1.01-rick-derringer
