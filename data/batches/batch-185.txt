@@ -1,0 +1,26 @@
+# Batch 185: 24 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+how-the-grinch-stole-christmas-plus-horton-hears-a-who-1999-vhs-rip
+unknown-gig-mid-90s
+copy_1D02BB53-F687-4977-9BA8-9D1268A215CB
+my-sesame-street-home-video-big-birds-favorite-party-games_202612
+my-sesame-street-home-video-the-best-of-ernie-and-bert-1988-vhs
+my-sesame-street-home-video-the-alphabet-game-1988-vhs
+the_brain_pbs_1984
+betamax-vitinho-intervalo-casa-cheia-toto-sorteio-publicidade-08031993
+wire-art-jewelry-norm-sears
+wtxx-tv-20-basketball-1988-wfsb-tv-3-cbs-basketball-5-22-1988-60-minutes-4-17-1988
+piglets-big-movie-2003-vhs-rip
+scooby-doo-2002-vhs-rip
+scooby-doo-meets-batman-2002-vhs-rip
+recess-christmas-miracle-on-the-third-street-2001-vhs-rip
+recess-schools-out-2001-vhs-rip
+scooby-doos-greatest-mysteries-version-1
+scooby-doo-and-the-reluctant-werewolf-2002-vhs-rip
+scooby-doo-and-the-alien-invaders-2000-vhs-0004
+scooby-doos-creepiest-capers-2000-vhs-0003
+scooby-doo-and-the-witchs-ghost-1999-vhs_202612
+scooby-doo-goes-hollywood-1998-vhs-0005
+betamax-intervalo-rtp-1-agosto-1993
+rap-rat-the-video-board-game-ntsc-pal
+tom-jerry-whiskers-away-2003-vhs-rip
