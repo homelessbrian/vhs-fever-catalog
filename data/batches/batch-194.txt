@@ -1,0 +1,4 @@
+# Batch 194: 2 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+the-obscure-90s-cartoon-iceberg-explained-1-of-2
+sesame-street-william-wegmans-mother-goose-1997-full-remake-super-16mm-hd-version
