@@ -1,0 +1,4 @@
+# Batch 202: 2 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+1-fish-2-fish-red-fish-blue-fish
+blue-s-clues-blue-s-play-2001-vhs
