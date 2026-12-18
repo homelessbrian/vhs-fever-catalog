@@ -1,0 +1,4 @@
+# Batch 205: 2 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+g4tv.com-video16612
+g4tv.com-video16585
