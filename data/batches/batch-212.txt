@@ -1,0 +1,9 @@
+# Batch 212: 7 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+betamax-intervalo-rtp-2-1988
+betamax-apanhados-joaquim-letria-canal-1-1993
+betamax-anuncio-inquerito-nacional-de-saude-1987
+postman-pat-marks-spencer-vhs-1986
+clue-ii-murder-in-disguise
+vts-01-1_20261219
+next-camera-20260817-190924
