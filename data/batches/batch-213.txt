@@ -1,0 +1,16 @@
+# Batch 213: 14 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+ctv-cjoh-christmas-special
+s7middleburykilledfrat_FMMC_2020
+1993-cbc-christmas-special
+a7-ii_dater_1992_season-of-celebration
+c181_2026_06_06_diana-shulman
+f6ff-Japanese-19900000-3rdYearProjects
+f6ff-Japanese-19860718-ObonFestival
+a7-ii_dater-tapes_1998-05-24_commencement-preparations
+a7-ii_dater-tapes_1992-09-20_tape-7_mccardell-inauguration_ron-brown-speech
+a7-ii_dater-tapes_1992-09-20_tape-3_mccardell-inauguration_robing-town-ceremony
+a7-ii_dater-tapes_1992-09-20_tape-2_mccardell-inauguration_chapel-service
+a7-ii_dater-tapes_1992-09-19_tape-1_mccardell-inauguration_dance-fireworks
+a7-ii_dater-tapes_1992_liebowitz-and-classroom-scenes
+s9-iii_middlebury-students-protest-college-administration_2017-11-13
