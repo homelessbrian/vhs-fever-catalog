@@ -1,0 +1,13 @@
+# Batch 216: 11 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+long-20th-century-fox_202511
+americas-funniest-home-videos-s-35-e-01-the-joy-of-parenting-up-to-snow-good-and-meow-mix
+americas-funniest-home-videos-s-34-e-01-sassy-seniors-garbage-day-and-bonehead-bonanza
+americas-funniest-home-videos-s-33-e-01-bonehead-brigade-magic-and-look-on-the-bright-side_202510
+americas-funniest-home-videos-season-11-episode-12
+americas-funniest-home-videos-season-11-episode-11
+americas-funniest-home-videos-season-11-episode-9
+americas-funniest-home-videos-season-11-episode-8
+americas-funniest-home-videos-season-11-episode-7
+americas-funniest-home-videos-season-11-episode-6
+americas-funniest-home-videos-season-11-episode-5
