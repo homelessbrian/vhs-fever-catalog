@@ -1,0 +1,11 @@
+# Batch 223: 9 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+christmas-classics-1992-vhs
+camp-candy-xmas-rare-vhs-rip
+kidsongs-america-1986-vhs
+berlin-express-1948-robt-ryan-merle-oberon-amc-480p-92min-lt-vhs
+sesame-songs-home-video-sing-yourself-silly-1990_202612
+sesame-songs-home-video-monster-hits-1990_202612
+professional-killers-1973-worldwide-video-productions-nl-pal-vhs
+betamax-tauromaquia-canal-2-1990
+jap-ep-017-18
