@@ -345,7 +345,7 @@ fun QueueScreen(m: AppModel) {
                             verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                             Text("Remove $movies movie${if (movies == 1) "" else "s"} from the shelves?",
                                 color = C.text, fontSize = Type.title, fontWeight = FontWeight.Bold)
-                            Text("They come off the TV and go back to your review piles — not marked Bad. " +
+                            Text("They come off the TV and are marked Bad, so they won't come back in review. " +
                                 "Match, cover and notes are kept, and Undo puts them back.",
                                 color = C.muted, fontSize = Type.body)
                             Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
@@ -355,7 +355,7 @@ fun QueueScreen(m: AppModel) {
                                 VfButton("Remove", onClick = {
                                         confirmRemove = false
                                         val n = m.removeSelectedFromShelves()
-                                        if (n > 0) m.showToast("Removed $movies from shelves — back in review", durationMs = 6000)
+                                        if (n > 0) m.showToast("Removed $movies from shelves — marked Bad", durationMs = 6000)
                                     }, modifier = Modifier.weight(1f).height(52.dp),
                                     container = C.bad, content = C.onBad)
                             }
@@ -381,7 +381,7 @@ fun QueueScreen(m: AppModel) {
                             VfButton("Remove from shelves", onClick = { confirmRemove = true },
                                 modifier = Modifier.fillMaxWidth().height(52.dp),
                                 container = C.bad, content = C.onBad, enabled = m.selected.isNotEmpty())
-                            Text("Off the TV, back to review — not marked Bad.",
+                            Text("Off the TV and marked Bad — won't come back in review.",
                                 color = C.muted, fontSize = Type.bodySmall)
                         } else Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                             VfButton("Bad", onClick = {

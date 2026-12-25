@@ -586,20 +586,20 @@ class AppModel(private val ctx: Context) {
     }
 
     /**
-     * Take movies off the TV shelves without calling them bad: the good stamp
-     * comes off every shelved copy, so they go back to the review piles
-     * (Bot sure / To review) with match, cover and notes kept. One Undo
-     * puts the whole batch back on the shelves.
+     * Take movies off the TV shelves for good: every shelved copy is marked
+     * Bad, so it comes off TV and does not come back in the review piles.
+     * Match, cover and notes stay in the data; one Undo puts the whole
+     * batch back on the shelves.
      */
     fun removeFromShelves(targets: List<FileItem>): Int {
-        val shelved = targets.distinctBy { it.id }.filter { decisionFor(it)?.status == "good" }
+        val shelved = targets.distinctBy { it.id }.filter { decisionFor(it)?.status != "bad" }
         if (shelved.isEmpty()) return 0
         batchSessionGood = 0; batchSessionBad = 0
         inBatch = true
         try {
             shelved.forEach { f ->
                 update(f.id, "Removed from shelves") {
-                    it.copy(status = null, reasons = emptyList(), otherReason = "",
+                    it.copy(status = "bad", reasons = emptyList(), otherReason = "",
                         playFirst = false, managerPick = false)
                 }
             }
@@ -609,16 +609,17 @@ class AppModel(private val ctx: Context) {
         return shelved.size
     }
 
-    /** Every shelved copy of the same movie as [f], so removing a movie really takes it off TV. */
-    fun shelvedCopiesOf(f: FileItem): List<FileItem> {
+    /** Every copy of the same movie as [f] — shelved or not — so removing a
+     *  movie takes it off TV and no undecided copy resurfaces in review. */
+    fun copiesOfMovie(f: FileItem): List<FileItem> {
         val movie = movieFor(f).first?.tmdbId?.takeIf { it > 0 }
-        return files.filter { decisionFor(it)?.status == "good" &&
-            (it.titleId == f.titleId || (movie != null && movieFor(it).first?.tmdbId == movie)) }
+        return files.filter {
+            it.titleId == f.titleId || (movie != null && movieFor(it).first?.tmdbId == movie) }
     }
 
     fun removeSelectedFromShelves(): Int {
-        // Expand to every shelved copy, even ones a search/filter hid.
-        val n = removeFromShelves(selected.mapNotNull { byId[it] }.flatMap { shelvedCopiesOf(it) })
+        // Expand to every copy of each movie, even ones a search/filter hid.
+        val n = removeFromShelves(selected.mapNotNull { byId[it] }.flatMap { copiesOfMovie(it) })
         exitSelectMode()
         return n
     }
@@ -798,7 +799,7 @@ class AppModel(private val ctx: Context) {
             if (!inBatch) { batchUndoIds = null; batchSessionGood = 0; batchSessionBad = 0 }
             undo.addLast(fileId to old)
             // Keep the whole batch undoable, however many were shown and ticked.
-            val cap = if (inBatch) selected.size + 20 else 10_000
+            val cap = 10_000
             while (undo.size > cap) undo.removeFirst()
             lastUndoLabel = label
         }

@@ -128,9 +128,9 @@ fun ReviewScreen(m: AppModel, fileId: String) {
     fun markBadOnce() {
         if (acted) return; acted = true
         if (d?.status == "good") {
-            // Remove from store: off the shelves, back to review — not Bad.
-            m.removeFromShelves(m.shelvedCopiesOf(f))
-            m.showToast("Removed from shelves — back in review", durationMs = 6000)
+            // Remove from store: off the shelves and marked Bad — not back in review.
+            m.removeFromShelves(m.copiesOfMovie(f))
+            m.showToast("Removed from shelves — marked Bad", durationMs = 6000)
         } else {
             m.markBad(f, emptyList(), "", notes)
             m.showToast("Marked bad")
