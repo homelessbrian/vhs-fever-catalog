@@ -1,0 +1,36 @@
+# Batch 225: 34 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+barneys-christmas-star-2002-2002-vhs-release-canadian-release
+analog-tv-static
+novell-netware-4.11-intranetware-administration-series-1997-vhs
+hort-wham
+nextel-i-700-plus-2000-vhs
+zzz_20250615
+whistle-and-ill-come-to-you-1968_202612
+sss_20250614
+barneys-round-and-round-we-go-2002-vhs-release-canadian-release
+bangers_20250611
+vhs-1984-vid-20261221-114520
+video-rela
+xxx_20250608_20250608_0945
+pU-tooB
+ddd_20250604
+ddd_20250529
+bbb_20250528
+jjj_20250526
+youtube-EQDbDzYLzeU
+youtube-ygyJeirlr14
+youtube-OnZ-oZDjCFw
+youtube-S9SVvQigS10
+youtube-7jcZavtNg5k
+youtube-5jkOJaDa-3I
+youtube-nZFPqwUkTU4
+youtube-vyyRiexQAXU
+youtube-lxLugkUPQJE
+youtube-yqTG345TdA8
+youtube-yTRTS8t9VDE
+youtube-Z3Bg2LG2IqY
+youtube-nqUBTYdI_GA
+youtube-AlSrCZmM0b8
+youtube-aU7cxrPA7jk
+youtube-QxC61ozSOgs
