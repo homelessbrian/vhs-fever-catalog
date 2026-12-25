@@ -585,6 +585,44 @@ class AppModel(private val ctx: Context) {
         return targets.size
     }
 
+    /**
+     * Take movies off the TV shelves without calling them bad: the good stamp
+     * comes off every shelved copy, so they go back to the review piles
+     * (Bot sure / To review) with match, cover and notes kept. One Undo
+     * puts the whole batch back on the shelves.
+     */
+    fun removeFromShelves(targets: List<FileItem>): Int {
+        val shelved = targets.distinctBy { it.id }.filter { decisionFor(it)?.status == "good" }
+        if (shelved.isEmpty()) return 0
+        batchSessionGood = 0; batchSessionBad = 0
+        inBatch = true
+        try {
+            shelved.forEach { f ->
+                update(f.id, "Removed from shelves") {
+                    it.copy(status = null, reasons = emptyList(), otherReason = "",
+                        playFirst = false, managerPick = false)
+                }
+            }
+        } finally { inBatch = false }
+        batchUndoIds = shelved.map { it.id }
+        saveLocal(); scheduleSync()
+        return shelved.size
+    }
+
+    /** Every shelved copy of the same movie as [f], so removing a movie really takes it off TV. */
+    fun shelvedCopiesOf(f: FileItem): List<FileItem> {
+        val movie = movieFor(f).first?.tmdbId?.takeIf { it > 0 }
+        return files.filter { decisionFor(it)?.status == "good" &&
+            (it.titleId == f.titleId || (movie != null && movieFor(it).first?.tmdbId == movie)) }
+    }
+
+    fun removeSelectedFromShelves(): Int {
+        // Expand to every shelved copy, even ones a search/filter hid.
+        val n = removeFromShelves(selected.mapNotNull { byId[it] }.flatMap { shelvedCopiesOf(it) })
+        exitSelectMode()
+        return n
+    }
+
     /** Copies are hidden unless their sound/picture check differs from the original's. */
     private fun visibleInQueue(f: FileItem, inList: QueueMode = mode): Boolean {
         // Adult tapes only ever show in the curtain list, and only while it's open.
@@ -592,7 +630,7 @@ class AppModel(private val ctx: Context) {
         // A movie Brian has already decided on always shows, so he can always
         // find it again (for example to change its poster). The English-only
         // filter and the copy rule below only hide undecided files.
-        if (decisions[f.id]?.status != null) return true
+        if (decisionFor(f)?.status != null) return true
         if (englishOnly && f.id in foreign) return false
         if (!f.isCopy) return true
         val orig = f.originalId?.let { byId[it] } ?: return true
@@ -630,7 +668,8 @@ class AppModel(private val ctx: Context) {
     fun queue(): List<FileItem> {
         val q = search.trim().lowercase()
         return files.asSequence().filter { visibleInQueue(it) }.filter { inMode(it, mode) }
-            .filter { q.isEmpty() || it.name.lowercase().contains(q) || it.titleName.lowercase().contains(q) || it.archiveItem.lowercase().contains(q) }
+            .filter { q.isEmpty() || it.name.lowercase().contains(q) || it.titleName.lowercase().contains(q) ||
+                it.archiveItem.lowercase().contains(q) || movieFor(it).first?.title?.lowercase()?.contains(q) == true }
             .sortedWith(order).toList()
     }
 

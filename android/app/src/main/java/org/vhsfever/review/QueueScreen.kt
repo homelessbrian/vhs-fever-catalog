@@ -109,14 +109,34 @@ fun QueueScreen(m: AppModel) {
         Pile.entries.associateWith { m.pileCount(it) } }
     var libFilter by remember { mutableStateOf<String?>("good") }
     var shelfFilter by remember { mutableStateOf<String?>(null) }
-    val shownList = remember(list, libFilter, shelfFilter, m.showLibrary, m.decisions, m.boxArt.shelfMoves) {
-        list.filter { f ->
+    var libSort by remember { mutableStateOf("title") }  // title | year | newest
+    var confirmRemove by remember { mutableStateOf(false) }
+    // On the shelves = every movie marked good (what the TV shows), one row
+    // per movie with all its shelved copies, so removing a row takes the
+    // whole movie off TV, not just one copy.
+    val onShelves = m.showLibrary && libFilter == "good"
+    val shownList = remember(list, libFilter, shelfFilter, libSort, m.showLibrary, m.decisions, m.boxArt.shelfMoves) {
+        val filtered = list.filter { f ->
             (!m.showLibrary || libFilter == null || m.decisionFor(f)?.status == libFilter) &&
             (shelfFilter == null || run {
                 val key = m.movieFor(f).first?.tmdbId?.let { "tmdb:$it" } ?: "title:${f.titleId}"
                 (m.boxArt.shelfMoves[key] ?: m.genresFor(f).firstOrNull()) == shelfFilter
             })
         }
+        if (!m.showLibrary) filtered else when (libSort) {
+            "year" -> filtered.sortedWith(compareByDescending<FileItem> {
+                m.movieFor(it).first?.year?.toIntOrNull() ?: it.releaseYear?.toIntOrNull() ?: 0 }
+                .thenBy { (m.movieFor(it).first?.title ?: it.titleName).lowercase() })
+            "newest" -> filtered.sortedByDescending { m.decisionFor(it)?.addedAt ?: "" }
+            else -> filtered.sortedBy { (m.movieFor(it).first?.title ?: it.titleName).lowercase()
+                .removePrefix("the ").removePrefix("a ").removePrefix("an ") }
+        }
+    }
+    // Shelved movies grouped: representative file -> all its shelved copies shown.
+    val shelvedMovies = remember(shownList, onShelves) {
+        if (!onShelves) emptyList() else shownList.groupBy { f ->
+            m.movieFor(f).first?.tmdbId?.takeIf { it > 0 }?.let { "tmdb:$it" } ?: "title:${f.titleId}"
+        }.values.toList()
     }
     val (good, bad, total) = remember(m.files, m.decisions, m.audio, m.englishOnly, m.foreign, m.mode, m.curtainOpen) { m.progress() }
     val home = !m.showLibrary && m.pile == null
@@ -132,13 +152,15 @@ fun QueueScreen(m: AppModel) {
                     Text("VIDEO FEVER", color = C.gold, fontSize = Type.labelSmall,
                         fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
                     Text(when {
+                        onShelves -> "On the shelves"
                         m.showLibrary -> "Library"
                         m.pile != null -> m.pile!!.label
                         else -> "Tonight at the counter"
                     }, color = C.text, fontSize = Type.titleLarge, fontWeight = FontWeight.Bold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(when {
-                        m.showLibrary -> "Everything on the shelves · $good approved"
+                        onShelves -> "%,d movies on TV · %,d copies — select trash and pull it".format(shelvedMovies.size, shownList.size)
+                        m.showLibrary -> "Everything decided · $good approved"
                         m.pile != null -> "${list.size} tapes · ${m.pile!!.sub}"
                         !readyToShow -> m.loadStatus.ifEmpty { "Loading movies…" }
                         ready > 0 -> "%,d tapes ready for your stamp.".format(ready)
@@ -163,16 +185,21 @@ fun QueueScreen(m: AppModel) {
                 }
                 OutlinedTextField(value = m.search, onValueChange = { m.search = it }, singleLine = true,
                     leadingIcon = { Icon(Icons.Filled.Search, null, tint = C.muted) },
-                    placeholder = { Text(if (m.showLibrary) "Search approved, bad, everything" else "Search this pile") },
+                    placeholder = { Text(when { onShelves -> "Search movies on the shelves"; m.showLibrary -> "Search approved, bad, everything"; else -> "Search this pile" }) },
                     colors = fieldColors(), shape = RoundedCornerShape(Radius.md), modifier = Modifier.fillMaxWidth())
                 if (m.showLibrary) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    Chip("Approved", m.mode == QueueMode.DONE && libFilter == "good", { m.mode = QueueMode.DONE; libFilter = "good" })
+                    Chip("On the shelves", m.mode == QueueMode.DONE && libFilter == "good", { m.mode = QueueMode.DONE; libFilter = "good" })
                     Chip("Bad", m.mode == QueueMode.DONE && libFilter == "bad", { m.mode = QueueMode.DONE; libFilter = "bad" })
                     Chip("All", m.mode == QueueMode.ALL, { m.mode = QueueMode.ALL; libFilter = null })
                     listOf(QueueMode.CLAUDE, QueueMode.SOBAD).forEach { q ->
                         Chip("${q.label} · ${counts[q] ?: 0}", m.mode == q, { m.mode = q; libFilter = null }) }
                     if (m.curtainOpen) Chip(QueueMode.CURTAIN.label, m.mode == QueueMode.CURTAIN,
                         { m.mode = QueueMode.CURTAIN; libFilter = null }, C.curtain, Color.White)
+                }
+                if (m.showLibrary) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    Chip("Title A–Z", libSort == "title", { libSort = "title" })
+                    Chip("Year", libSort == "year", { libSort = "year" })
+                    Chip("Recently shelved", libSort == "newest", { libSort = "newest" })
                 }
                 if (m.showLibrary) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                     Chip("Any shelf", shelfFilter == null, { shelfFilter = null })
@@ -237,9 +264,9 @@ fun QueueScreen(m: AppModel) {
                     Row(Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(Radius.md))
                         .clickable {
                             m.exitSelectMode(); m.showLibrary = true; m.pile = null
-                            if (m.mode !in listOf(QueueMode.DONE, QueueMode.ALL)) m.mode = QueueMode.DONE
+                            m.mode = QueueMode.DONE; libFilter = "good"
                         }.padding(horizontal = Space.xs), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Library — everything on the shelves", color = C.gold,
+                        Text("On the shelves — every movie on TV", color = C.gold,
                             fontSize = Type.bodyLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         Text("›", color = C.gold, fontSize = Type.titleLarge)
                     }
@@ -292,16 +319,47 @@ fun QueueScreen(m: AppModel) {
                     }
                 }
                 LazyColumn(Modifier.weight(1f), state = m.queueListState) {
-                    items(rows, key = { r -> if (r is FileItem) r.id else "h:" + (r as Header).id }) { r ->
-                        if (r is FileItem) FileRow(m, r) else {
-                            val h = r as Header
-                            Text("${h.title} · ${h.count} file${if (h.count == 1) "" else "s"}".uppercase(), color = C.muted, fontSize = Type.bodySmall, letterSpacing = 1.2.sp,
-                                fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = Space.md, top = Space.md, bottom = Space.xs))
+                    if (onShelves) {
+                        items(shelvedMovies, key = { copies -> copies.first().id }) { copies ->
+                            ShelvedRow(m, copies) { confirmRemove = true }
+                        }
+                    } else {
+                        items(rows, key = { r -> if (r is FileItem) r.id else "h:" + (r as Header).id }) { r ->
+                            if (r is FileItem) FileRow(m, r) else {
+                                val h = r as Header
+                                Text("${h.title} · ${h.count} file${if (h.count == 1) "" else "s"}".uppercase(), color = C.muted, fontSize = Type.bodySmall, letterSpacing = 1.2.sp,
+                                    fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = Space.md, top = Space.md, bottom = Space.xs))
+                            }
                         }
                     }
                     if (shownList.isEmpty()) item {
                         EmptyState(if (m.search.isNotBlank()) "Nothing matches \"${m.search}\". Try fewer words."
+                                   else if (onShelves) "Nothing on the shelves yet. Approve tapes and they land here."
                                    else "Nothing here — this pile is done. Nice work.", Modifier.fillMaxWidth())
+                    }
+                }
+                if (confirmRemove) {
+                    val movies = shelvedMovies.count { copies -> copies.any { it.id in m.selected } }
+                    Dialog(onDismissRequest = { confirmRemove = false }) {
+                        Column(Modifier.clip(RoundedCornerShape(Radius.md)).background(C.panel).padding(Space.md),
+                            verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                            Text("Remove $movies movie${if (movies == 1) "" else "s"} from the shelves?",
+                                color = C.text, fontSize = Type.title, fontWeight = FontWeight.Bold)
+                            Text("They come off the TV and go back to your review piles — not marked Bad. " +
+                                "Match, cover and notes are kept, and Undo puts them back.",
+                                color = C.muted, fontSize = Type.body)
+                            Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                                VfButton("Keep them", onClick = { confirmRemove = false },
+                                    modifier = Modifier.weight(1f).height(52.dp),
+                                    container = C.panel2, content = C.text)
+                                VfButton("Remove", onClick = {
+                                        confirmRemove = false
+                                        val n = m.removeSelectedFromShelves()
+                                        if (n > 0) m.showToast("Removed $movies from shelves — back in review", durationMs = 6000)
+                                    }, modifier = Modifier.weight(1f).height(52.dp),
+                                    container = C.bad, content = C.onBad)
+                            }
+                        }
                     }
                 }
                 if (m.selectMode || m.selected.isNotEmpty()) {
@@ -309,7 +367,8 @@ fun QueueScreen(m: AppModel) {
                         .padding(horizontal = Space.sm, vertical = Space.xs),
                         verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (m.selected.isEmpty()) "Tap tapes to select"
+                            Text(if (m.selected.isEmpty()) "Tap movies to select"
+                                 else if (onShelves) "${shelvedMovies.count { c -> c.any { it.id in m.selected } }} movies selected"
                                  else "${m.selected.size} selected",
                                 color = C.text, fontSize = Type.body, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.weight(1f))
@@ -318,7 +377,13 @@ fun QueueScreen(m: AppModel) {
                             TextButton(onClick = { m.exitSelectMode() },
                                 modifier = Modifier.height(Touch.min)) { Text("Done") }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                        if (onShelves) {
+                            VfButton("Remove from shelves", onClick = { confirmRemove = true },
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                                container = C.bad, content = C.onBad, enabled = m.selected.isNotEmpty())
+                            Text("Off the TV, back to review — not marked Bad.",
+                                color = C.muted, fontSize = Type.bodySmall)
+                        } else Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                             VfButton("Bad", onClick = {
                                     val n = m.markSelectedBad(emptyList())
                                     if (n > 0) m.showToast("Marked $n bad", durationMs = 5000)
@@ -333,7 +398,7 @@ fun QueueScreen(m: AppModel) {
                         }
                     }
                 } else {
-                    val first = shownList.firstOrNull { m.decisionFor(it)?.status == null }
+                    val first = if (onShelves) null else shownList.firstOrNull { m.decisionFor(it)?.status == null }
                     if (first != null) VfButton(if (m.pile == Pile.READY) "Start stamping" else "Start reviewing",
                         onClick = { m.open(Screen.Review(first.id)) },
                         modifier = Modifier.fillMaxWidth().padding(Space.md).height(52.dp))
@@ -341,6 +406,64 @@ fun QueueScreen(m: AppModel) {
             }
         }
 
+    }
+}
+
+/**
+ * One shelved movie: poster first (what Brian sees on TV), title/year,
+ * shelf and copy count. Tap opens it to edit; long-press or Select ticks
+ * every shelved copy; Remove pulls the whole movie off the shelves.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ShelvedRow(m: AppModel, copies: List<FileItem>, onRemove: () -> Unit) {
+    val f = copies.first()
+    val movie = m.movieFor(f).first
+    val selecting = m.selectMode || m.selected.isNotEmpty()
+    val isSelected = copies.any { it.id in m.selected }
+    fun toggle() {
+        if (isSelected) copies.forEach { if (it.id in m.selected) m.toggleSelected(it.id) }
+        else copies.forEach { if (it.id !in m.selected) m.toggleSelected(it.id) }
+    }
+    val key = movie?.tmdbId?.takeIf { it > 0 }?.let { "tmdb:$it" } ?: "title:${f.titleId}"
+    val poster = m.boxArt.posterPicks[key]?.let { if (it.startsWith("https://")) it else "https://image.tmdb.org/t/p/w185$it" }
+        ?: movie?.imdbId?.let { "https://btttr.cc/poster-n/imdb/poster-default/$it.jpg?tag=none" }
+        ?: movie?.poster
+    Row(Modifier.fillMaxWidth()
+        .background(if (isSelected) C.panel2 else Color.Transparent)
+        .combinedClickable(
+            onClick = { if (selecting) toggle() else m.open(Screen.Review(f.id)) },
+            onLongClick = { m.enterSelectMode(); if (!isSelected) toggle() },
+        )
+        .padding(horizontal = Space.md, vertical = Space.xs),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+        if (selecting) {
+            Box(Modifier.size(24.dp).clip(RoundedCornerShape(Radius.md))
+                .background(if (isSelected) C.gold else Color.Transparent)
+                .border(2.dp, if (isSelected) C.gold else C.muted, RoundedCornerShape(Radius.md)),
+                contentAlignment = Alignment.Center) {
+                if (isSelected) Text("✓", color = C.onGold, fontSize = Type.body, fontWeight = FontWeight.Bold)
+            }
+        }
+        Box(Modifier.size(width = 48.dp, height = 72.dp).clip(RoundedCornerShape(Radius.sm)).background(C.panel2),
+            contentAlignment = Alignment.Center) {
+            if (poster != null) CoverImage(poster, Modifier.fillMaxSize())
+            else Text("No\npicture", color = C.muted, fontSize = Type.bodySmall)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+            Text(movie?.let { it.title + (it.year?.let { y -> " ($y)" } ?: "") } ?: f.titleName.ifBlank { f.name },
+                color = C.text, fontSize = Type.body, fontWeight = FontWeight.SemiBold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val shelf = m.boxArt.shelfMoves[key] ?: m.genresFor(f).firstOrNull()
+            Text(listOfNotNull(shelf, "${copies.size} cop${if (copies.size == 1) "y" else "ies"}",
+                mins(f.durationSec)).joinToString(" · "),
+                color = C.muted, fontSize = Type.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (!selecting) TextButton(onClick = {
+                m.enterSelectMode(); if (!isSelected) toggle(); onRemove()
+            }, modifier = Modifier.height(Touch.min)) {
+            Text("Remove", color = C.bad, fontWeight = FontWeight.Bold)
+        }
     }
 }
 

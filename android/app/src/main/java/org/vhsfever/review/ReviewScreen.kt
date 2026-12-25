@@ -127,8 +127,14 @@ fun ReviewScreen(m: AppModel, fileId: String) {
     }
     fun markBadOnce() {
         if (acted) return; acted = true
-        m.markBad(f, emptyList(), "", notes)
-        m.showToast("Marked bad")
+        if (d?.status == "good") {
+            // Remove from store: off the shelves, back to review — not Bad.
+            m.removeFromShelves(m.shelvedCopiesOf(f))
+            m.showToast("Removed from shelves — back in review", durationMs = 6000)
+        } else {
+            m.markBad(f, emptyList(), "", notes)
+            m.showToast("Marked bad")
+        }
         goNext()
     }
 
@@ -209,7 +215,7 @@ fun ReviewScreen(m: AppModel, fileId: String) {
                     border = androidx.compose.foundation.BorderStroke(1.dp, C.bad),
                     colors = ButtonDefaults.outlinedButtonColors(containerColor = C.badBg, contentColor = C.badText),
                     modifier = Modifier.weight(1f).height(52.dp)) {
-                    Text(if (d?.status == "good") "Remove from store" else "✕  Bad", fontWeight = FontWeight.Bold, fontSize = Type.bodyLarge)
+                    Text(if (d?.status == "good") "Remove from shelves" else "✕  Bad", fontWeight = FontWeight.Bold, fontSize = Type.bodyLarge)
                 }
                 Button(onClick = { markGoodOnce() }, shape = RoundedCornerShape(Radius.lg),
                     colors = ButtonDefaults.buttonColors(containerColor = C.good, contentColor = C.onGood),

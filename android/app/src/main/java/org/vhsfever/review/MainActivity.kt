@@ -90,7 +90,7 @@ class MainActivity : ComponentActivity() {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                             Text("✓  $msg", color = C.text, fontSize = Type.body)
-                            if (m.lastUndoLabel != null && (msg.startsWith("Marked") || msg.startsWith("Approved")))
+                            if (m.lastUndoLabel != null && (msg.startsWith("Marked") || msg.startsWith("Approved") || msg.startsWith("Removed")))
                                 VfLinkButton("Undo", onClick = {
                                     m.dismissToast()
                                     m.undoLast()?.let { id ->
