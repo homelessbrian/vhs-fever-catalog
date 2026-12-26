@@ -1,0 +1,10 @@
+# Batch 227: 8 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+americas-funniest-home-videos-s-32-e-01-summer-bummers-cats-and-mask-appeal_202602
+top-10-longest-roller-coasters-in-the-world-2014_202602
+most-largest-mr-incredible-becoming-big-2-hours-all-stars
+mr-incredible-becoming-canny-to-sad-2-hour-expanded-version-very-emotional-ultimate
+my-edited-video_202512
+nanny-911-s-03-e-01-the-morris-family
+nanny-911-s-02-e-01-the-tieso-family
+nanny-911-s-01-e-01-the-rock-family
