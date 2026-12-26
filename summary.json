@@ -1,0 +1,60 @@
+{
+  "pages_read": 69445,
+  "vhs_movies": 11578,
+  "bot_sure": 4271,
+  "waiting_for_review": 7180,
+  "behind_the_curtain": 127,
+  "files": 30461,
+  "genres": {
+    "Comedy": 1377,
+    "Drama": 1032,
+    "Animation": 962,
+    "Adventure": 893,
+    "Family": 787,
+    "Action": 660,
+    "Horror": 527,
+    "Documentary": 442,
+    "Fantasy": 327,
+    "Sci-Fi": 317,
+    "Crime": 314,
+    "Thriller": 279,
+    "No genre": 273,
+    "Music": 266,
+    "Romance": 209,
+    "Mystery": 160,
+    "History": 139,
+    "War": 68,
+    "Western": 39,
+    "TV Movie": 24
+  },
+  "kids_shelf": {
+    "kids' show": 475,
+    "short cartoon or family special": 304,
+    "learning or sing-along tape": 66,
+    "moved to Kids by Brian": 48,
+    "TMDB says it's for preschoolers": 11
+  },
+  "genre_source": {
+    "IMDb": 6057,
+    "TMDB (nothing from IMDb)": 1011
+  },
+  "imdb_lookups": 0,
+  "left_out": {
+    "not VHS": 11761,
+    "not a movie": 6637,
+    "taped off TV or a TV episode": 4149,
+    "TMDB says it's a TV show": 1068,
+    "kids' TV or series tape (not bot sure)": 992,
+    "doesn't play": 89,
+    "not in English": 63,
+    "shorter than 40 minutes": 44,
+    "home video (not bot sure)": 44,
+    "not in English (not bot sure)": 41,
+    "instructional tape (not bot sure)": 27
+  },
+  "tmdb_detail_lookups": 0,
+  "dropped_disc_image_only": 3,
+  "dvd_titles": 1232,
+  "dvd_files": 9589,
+  "built_at": "2026-12-26T18:15:49Z"
+}
