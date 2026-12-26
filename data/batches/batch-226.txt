@@ -1,0 +1,12 @@
+# Batch 226: 10 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+the-easter-bunny-is-comin-to-town-vhs-1991
+yardening-with-jeff-ball-how-to-care-for-your-lawn-1986-vhs
+your-new-vehicles-antilock-brake-system-how-it-works-for-you-1994-vhs
+well-heres-what-the-experts-think-vhs
+operating-tips-vhs
+winnie-the-pooh-seasons-of-giving-1999-fanmade-vhs-better-version
+disney-channel-nbc-and-nickelodeon-2003-to-2005-with-commercials
+east-enders-ep-194-25-dec-1986-dens-divorce-papers
+mickeys-twice-upon-a-christmas-2004-fanmade-vhs-better-version
+mickeys-once-upon-a-christmas-1999-fanmade-vhs-better-version
