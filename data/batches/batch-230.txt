@@ -1,0 +1,12 @@
+# Batch 230: 10 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+walt-disney-world-25th-anniversary-vacation-planner-1996-34m-25s-vhs
+walt-disney-world-25th-anniversary-vacation-planner-9-1996-33m-vhs
+california-swimsuit-spectacular-vhs_202612
+cartoon-favorites-woody-woodpecker-vhs
+ready-system-setup-nec-1992-vhs
+barneys-its-nice-to-meet-you-2002-2003-vhs-release
+alone-and-surviving-vhs-1992
+vhs-1984-vid-20261227-103135
+20261226_20261226_2215
+we-wish-you-a-turtles-christmas-vhs
