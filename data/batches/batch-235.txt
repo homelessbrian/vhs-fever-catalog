@@ -1,0 +1,14 @@
+# Batch 235: 12 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+the-party-professor-brochure-1990-vhs
+trip-into-the-supernatural-1995
+things-to-do-on-a-rainy-day-1985
+terry-seabrooke-magic-is-entertainment-1993
+sit-and-be-fit-1989
+planes-for-brains-1995
+love-life-again-viagra-stories-1999
+hand-and-power-tools-1988
+etiquette-survival-guide-1997
+cbs-fox-guide-to-home-videography-1983
+balloon-sculpture-made-easy-1996
+argon-quest-1990
