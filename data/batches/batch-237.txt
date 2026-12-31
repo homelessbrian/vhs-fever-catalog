@@ -1,0 +1,7 @@
+# Batch 237: 5 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+slb-out-and-about-vhs
+slb-animal-pals-vhs
+slb-making-news-vhs
+elephant-show-vol1-1993
+slb-sing-around-the-campfire-vhs
