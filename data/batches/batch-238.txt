@@ -1,0 +1,15 @@
+# Batch 238: 13 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+settlefish-topic-video-archive
+settlefish-the-plural-of-the-choir_202608
+settlefish-dance-a-while-upset_202608
+xeno-giraffe-dinosaur-ufos-episode-one-wolfmen-from-outer-space
+falszywe-20th-century-fox_202607
+my-edited-video_202607
+falszywe-20th-century-fox-4_202605
+temple-run-2-landscape-mode-20-millions_202604
+emo-diaries-chapter-three-the-moment-of-truth
+the-emo-diaries-chapter-2-a-million-miles-away
+the-emo-diaries-chapter-1-whats-mine-is-yours
+20th-century-fox-ripoffs_202603
+settlefish-the-quiet-choir
