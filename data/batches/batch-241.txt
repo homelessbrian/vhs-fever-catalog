@@ -1,0 +1,10 @@
+# Batch 241: 8 VHS Vault and outside-the-Vault pages that could hold a full-length VHS movie (English, 0.15-20 GB), newest first.
+# Skips pages already in the catalog or in an earlier batch. One Archive identifier per line.
+allegras-window-christmas-vhs
+slb-op-op-opposites-vhs
+01-opening_20261231_2307
+code-3-hostage-rescues
+01-opening_20261231
+martin-chuzzlewit-1994-episode-1
+tots-tv-at-the-dentist-and-other-stories-1999-uk-vhs
+slb-friends-forever-vhs
